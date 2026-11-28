@@ -35,6 +35,12 @@ export async function POST(req: NextRequest) {
       } catch (x: any) { await echec(String(x?.message || x)) }
     } else if (type === 'CallTransferFailed') {
       const motif = `${d.resultInformation?.message || d.resultInformation?.code || 'sans détail'}`
+      // L'appelant a raccroché pendant le transfert (28/11/2026, 13 h 45 : « The Call Has Been Cancelled », code 487) :
+      // il n'y a plus d'appel à transférer ni personne à secourir. Noté dans la liste, sans alerte ni nouvel essai.
+      if (/cancel/i.test(motif) || Number(d.resultInformation?.code) === 487) {
+        await sb.from('appels_entrants').update({ statut: 'echec', erreur: `Raccroché : l’appelant a raccroché pendant le transfert (${motif})`.slice(0, 300) }).eq('id', a.id)
+        continue
+      }
       // Trace pas encore écrite (refus arrivé très vite) : le premier essai était le plus complet dès qu'il y a un numéro.
       const fait = (a.contexte?.transfert || (a.numero ? { niveau: 1, refus: [] } : undefined)) as { niveau: NiveauTransfert; refus: string[] } | undefined
       // Refus après coup : l'appelant est toujours en ligne avec VD Soft. On retente aussitôt un cran plus simple

@@ -82,6 +82,30 @@ export async function GET(req: NextRequest) {
         id: `note:${n.id}`, debut: n.at, sens: 'note', perdu: false, service: null, numero_lisible: n.numero ? numeroLisible(n.numero) : 'Numéro à venir',
         duree_s: 0, resume: `Noté par ${nNoms[n.user_id] || '?'}`, lien: n.appel_id ? 'appel retrouvé' : 'l’appel sera retrouvé environ 30 min après la fin', motif: motifNote(n), note: true,
       }))
+      // Appels passés par VD Soft (lignes branchées : Fourrière…) : visibles dès la sonnerie, sans attendre le relevé
+      // de Microsoft (≈ 30 min après la fin). Ils disparaissent d'eux-mêmes quand l'appel relevé arrive sur la fiche
+      // (même numéro, à 5 minutes près). Olivier 26/11/2026 : « je ne vois pas l'appel dans le bloc appel ».
+      const { data: fm } = await sb.from('incoming_missions').select('client_phone').eq('id', mission).maybeSingle()
+      const numsFiche = [...((nums || []) as any[]).map(n => String(n.numero || '')), String((fm as any)?.client_phone || '')].filter(Boolean)
+      const depuis = new Date(Date.now() - 3 * 864e5).toISOString()
+      const { data: ae } = await sb.from('appels_entrants').select('id, debut, numero, file, statut, erreur, mission_id').gte('debut', depuis).order('debut', { ascending: false }).limit(200)
+      const huit = (x: string) => String(x || '').replace(/\D/g, '').slice(-8)
+      const sesNumeros = new Set(numsFiche.map(huit).filter(Boolean))
+      let nomsFiles: Record<string, string> = {}
+      try { const { lireConfigTel } = await import('@/lib/telephonie/entrant'); const c = await lireConfigTel(sb); nomsFiles = Object.fromEntries(Object.entries(c.files || {}).map(([k, v]: any) => [k, v?.nom || k])) } catch { /* libellé brut */ }
+      const directs = ((ae || []) as any[])
+        .filter(x => (x.mission_id && ids.includes(x.mission_id)) || (x.numero && sesNumeros.has(huit(x.numero))))
+        .filter(x => !out.some((o: any) => o.numero_lisible === numeroLisible(x.numero) && Math.abs(+new Date(o.debut) - +new Date(x.debut)) < 5 * 60e3))
+        .map(x => {
+          const raccroche = String(x.erreur || '').startsWith('Raccroché')
+          return {
+            id: `direct:${x.id}`, debut: x.debut, sens: 'entrant', perdu: raccroche, service: nomsFiles[x.file] || x.file || null,
+            numero_lisible: x.numero ? numeroLisible(x.numero) : 'Numéro masqué', duree_s: 0, provisoire: true,
+            resume: raccroche ? 'L’appelant a raccroché avant d’être mis en ligne' : x.statut === 'echec' ? 'Arrivé par VD Soft, transfert non abouti' : 'Arrivé par VD Soft',
+            lien: 'durée et personne qui a décroché : environ 30 min après la fin',
+          }
+        })
+      out.push(...(directs as any[]))
       const { data: mo } = await sb.from('app_settings').select('value').eq('key', 'appels_motifs').maybeSingle()
       let motifs: string[] = []; try { motifs = mo?.value ? JSON.parse(mo.value as any) : [] } catch { /* illisible */ }
       const me = (session.user as any).id as string

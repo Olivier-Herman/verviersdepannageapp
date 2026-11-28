@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { Phone, PhoneCall, X, Loader2 } from 'lucide-react'
 import { dureeTxt, quandTxt, pastilleSens } from '@/components/appels/format'
 
-interface A { id: string; debut: string; sens: string; perdu: boolean; service: string | null; numero_lisible: string; duree_s: number; resume: string; lien: string; motif?: string; note?: boolean }
+interface A { id: string; debut: string; sens: string; perdu: boolean; service: string | null; numero_lisible: string; duree_s: number; resume: string; lien: string; motif?: string; note?: boolean; provisoire?: boolean }
 interface D { appels: A[]; numeros: { numero8: string; numero: string }[]; motifs: string[]; numero_decroche: string | null }
 
 function FenetreEnAppel({ missionId, motifs, numero, onFerme, onFait }: { missionId: string; motifs: string[]; numero: string | null; onFerme: () => void; onFait: (msg: string) => void }) {
@@ -125,8 +125,8 @@ export default function AppelsFiche({ missionId }: { missionId: string }) {
                 <span className="text-xs text-ink-secondary">{a.resume} · {a.lien}</span>
               </span>
               <span className="flex items-center gap-1 justify-end">
-                <span className="text-ink-secondary">{a.note || a.perdu ? '—' : dureeTxt(a.duree_s)}</span>
-                {a.note ? null : confirme === a.id ? (
+                <span className="text-ink-secondary">{a.note || a.perdu || a.provisoire ? '—' : dureeTxt(a.duree_s)}</span>
+                {a.note || a.provisoire ? null : confirme === a.id ? (
                   <>
                     <button type="button" disabled={!!busy} onClick={() => agir({ action: 'detacher', appel_id: a.id }, a.id)} className="min-h-[44px] px-3 rounded-lg bg-red-700 text-white text-xs font-semibold disabled:opacity-40">
                       {busy === a.id ? <Loader2 size={14} className="animate-spin" /> : 'Détacher'}
