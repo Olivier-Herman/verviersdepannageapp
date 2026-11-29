@@ -53,8 +53,8 @@ export default function CheckVehiculeClient({ session }: { session: Session }) {
         <a href="/check-vehicule/convocations" className="block bg-surface border rounded-2xl p-4 hover:border-brand/40 transition flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center text-xl">📅</div>
           <div className="flex-1 min-w-0">
-            <p className="text-ink font-semibold text-sm">Convocations contrôle technique</p>
-            <p className="text-ink-muted text-xs">Scanner une convocation → agenda VD Soft + Outlook (rappel 1 mois avant)</p>
+            <p className="text-ink font-semibold text-sm"><T k="check_vehicle.convoc_title" /></p>
+            <p className="text-ink-muted text-xs"><T k="check_vehicle.convoc_sub" /></p>
           </div>
           <span className="text-ink-muted text-lg">›</span>
         </a>
@@ -67,8 +67,8 @@ export default function CheckVehiculeClient({ session }: { session: Session }) {
           <div>
             <p className="text-orange-300 font-semibold"><T k="check_vehicle.banner_title" /></p>
             <p className="text-orange-200 text-sm mt-1">
-              Véhicule <strong>{activeCheck.vehicle?.plate}</strong>
-              {activeCheck.claimed_by_user && ` · Responsable\u00a0: ${activeCheck.claimed_by_user.name}`}
+              <T k="check_vehicle.vehicle" /> <strong>{activeCheck.vehicle?.plate}</strong>
+              {activeCheck.claimed_by_user && <> · <T k="check_vehicle.responsible" />{'\u00a0'}: {activeCheck.claimed_by_user.name}</>}
             </p>
             <p className="text-orange-400 text-xs mt-1.5">
               <T k="check_vehicle.banner_subtitle" />
@@ -105,7 +105,7 @@ export default function CheckVehiculeClient({ session }: { session: Session }) {
           <div className="text-left">
             <p className="text-blue-400 text-xs font-semibold mb-1"><T k="check_vehicle.in_progress_tag" /></p>
             <p className="text-white font-medium">{c.vehicle?.name} — {c.vehicle?.plate}</p>
-            {c.claimed_by_user && <p className="text-zinc-400 text-xs mt-0.5">Responsable\u00a0: {c.claimed_by_user.name}</p>}
+            {c.claimed_by_user && <p className="text-zinc-400 text-xs mt-0.5"><T k="check_vehicle.responsible" />{'\u00a0'}: {c.claimed_by_user.name}</p>}
           </div>
           <ChevronRight className="text-blue-400 flex-shrink-0" size={18} />
         </button>

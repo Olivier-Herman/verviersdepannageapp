@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import AppShell from '@/components/layout/AppShell'
 import { T } from '@/lib/i18n/T'
+import { useT } from '@/lib/i18n/I18nProvider'
 import { useSheetStack } from '@/components/sheets/SheetStackProvider'
 import ScanButton from '@/components/ScanButton'
 import { Search, Loader2, Sparkles, Clock, X, ExternalLink, FileText, ArrowRight } from 'lucide-react'
@@ -85,6 +86,7 @@ function clearRecent() {
 
 export default function RechercheClient({ initialQuery, userRole, userName, userEmail, userId, userModules }: Props) {
   const router = useRouter()
+  const { t } = useT()
   const searchParams = useSearchParams()
   const { openVehicle, openInvoice, openEmail } = useSheetStack()
   const { data: session } = useSession()
@@ -153,14 +155,14 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
       try {
         const catsParam = activeCats.size > 0 ? `&cats=${Array.from(activeCats).join(',')}` : ''
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}&full=1${catsParam}`, { signal: ctl.signal })
-        if (!res.ok) { setError('Erreur recherche'); setResults({}); setTotal(0); return }
+        if (!res.ok) { setError(t('recherche.err_search')); setResults({}); setTotal(0); return }
         const j = await res.json()
         setResults(j.categories || {})
         setTotal(j.total || 0)
         pushRecent(trimmed)
         setRecent(getRecent())
       } catch (e: any) {
-        if (e.name !== 'AbortError') setError(e.message || 'Erreur réseau')
+        if (e.name !== 'AbortError') setError(e.message || t('recherche.err_net'))
       } finally {
         setLoading(false)
       }
@@ -236,7 +238,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
 
   return (
     <AppShell
-      title="Recherche"
+      title={t('search.title')}
       userRole={userRole}
       userName={userName}
       userEmail={userEmail || undefined}
@@ -290,14 +292,14 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     ref={inputRef}
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    placeholder="Plaque, VIN, client, adresse, n° facture, date..."
+                    placeholder={t('recherche.ph')}
                     className="flex-1 bg-transparent text-ink text-base lg:text-lg font-medium focus:outline-none placeholder:text-ink-faint placeholder:font-normal"
                   />
                   {query && (
                     <button
                       onClick={() => { setQuery(''); inputRef.current?.focus() }}
                       className="p-1.5 text-ink-muted hover:text-critical hover:rotate-90 transition-all duration-200 flex-shrink-0"
-                      title="Effacer"
+                      title={t('recherche.clear')}
                     >
                       <X size={18} />
                     </button>
@@ -320,7 +322,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
             {/* Sidebar filtres (sticky desktop) */}
             <aside className="lg:sticky lg:top-4 lg:self-start space-y-4">
               <div className="bg-surface border rounded-2xl p-4 space-y-3">
-                <p className="text-ink-muted text-xs uppercase tracking-wide font-semibold">Catégories</p>
+                <p className="text-ink-muted text-xs uppercase tracking-wide font-semibold">{t('recherche.categories')}</p>
                 <div className="space-y-1.5">
                   {CATEGORY_ORDER.map(cat => {
                     const meta   = CATEGORY_META[cat]
@@ -338,7 +340,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                       >
                         <span className="flex items-center gap-2">
                           <span>{meta.emoji}</span>
-                          <span className="text-xs lg:text-sm">{meta.label}</span>
+                          <span className="text-xs lg:text-sm">{t(`recherche.cat_${cat}`)}</span>
                         </span>
                         {count > 0 && (
                           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
@@ -354,7 +356,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     onClick={() => setActiveCats(new Set())}
                     className="w-full text-xs text-ink-muted hover:text-critical transition pt-1"
                   >
-                    ✕ Tout effacer
+                    {t('recherche.clear_all')}
                   </button>
                 )}
               </div>
@@ -364,13 +366,13 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                 <div className="bg-surface border rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <p className="text-ink-muted text-xs uppercase tracking-wide font-semibold flex items-center gap-1.5">
-                      <Clock size={12} /> Récentes
+                      <Clock size={12} /> {t('recherche.recent')}
                     </p>
                     <button
                       onClick={handleClearRecent}
                       className="text-[10px] text-ink-faint hover:text-critical transition"
                     >
-                      effacer
+                      {t('recherche.clear_lc')}
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -405,14 +407,14 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                   </div>
                   <div>
                     <h2 className="text-ink text-xl lg:text-2xl font-bold"><T k="search.title" /></h2>
-                    <p className="text-ink-muted text-sm mt-1">Tape au moins {MIN_LENGTH} caractères pour explorer toute l'app.</p>
+                    <p className="text-ink-muted text-sm mt-1">{t('recherche.type_min', { n: MIN_LENGTH })}</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto pt-3 text-left">
                     {[
-                      { icon: '🚗', label: 'Plaque tolérante',   ex: '1ABC123 = 1-abc-123' },
-                      { icon: '🔧', label: 'VIN partiel',         ex: 'WBA, 123XYZ' },
-                      { icon: '📅', label: 'Date',                 ex: '12/05, 2026-05-12' },
-                      { icon: '👤', label: 'Client, plaque, n°',  ex: 'Touring INV/2026/...' },
+                      { icon: '🚗', label: t('recherche.tip_plate'),   ex: '1ABC123 = 1-abc-123' },
+                      { icon: '🔧', label: t('recherche.tip_vin'),         ex: 'WBA, 123XYZ' },
+                      { icon: '📅', label: t('recherche.tip_date'),                 ex: '12/05, 2026-05-12' },
+                      { icon: '👤', label: t('recherche.tip_client'),  ex: 'Touring INV/2026/...' },
                     ].map((tip, i) => (
                       <div key={tip.label} className={`flex items-start gap-3 p-3 bg-surface-2 border rounded-xl rs-card-enter rs-stagger-${(i % 4) + 1}`}>
                         <span className="text-2xl flex-shrink-0">{tip.icon}</span>
@@ -433,8 +435,8 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     🔍
                   </div>
                   <p className="text-ink font-semibold text-lg"><T k="search.no_results" /></p>
-                  <p className="text-ink-muted text-sm">pour <span className="font-mono bg-surface-2 px-2 py-0.5 rounded">{query}</span></p>
-                  <p className="text-ink-faint text-xs">Vérifie l'orthographe ou élargis la recherche en retirant des filtres.</p>
+                  <p className="text-ink-muted text-sm">{t('recherche.for')} <span className="font-mono bg-surface-2 px-2 py-0.5 rounded">{query}</span></p>
+                  <p className="text-ink-faint text-xs">{t('recherche.check_spelling')}</p>
                 </div>
               )}
 
@@ -442,7 +444,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
               {hasQuery && !loading && total > 0 && (
                 <div className="flex items-center justify-between text-sm">
                   <p className="text-ink-muted">
-                    <span className="text-ink font-semibold">{total}</span> résultat{total > 1 ? 's' : ''} pour
+                    <span className="text-ink font-semibold">{total}</span> {t(total > 1 ? 'recherche.results_n' : 'recherche.results_1')}
                     <span className="font-mono bg-surface-2 px-1.5 py-0.5 rounded ml-1">{query}</span>
                   </p>
                 </div>
@@ -470,7 +472,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                   <section key={cat} className="rs-card-enter">
                     <div className={`flex items-center gap-2 px-1 mb-2`}>
                       <span className="text-lg">{meta.emoji}</span>
-                      <h3 className={`text-sm font-bold uppercase tracking-wide ${meta.text}`}>{meta.label}</h3>
+                      <h3 className={`text-sm font-bold uppercase tracking-wide ${meta.text}`}>{t(`recherche.cat_${cat}`)}</h3>
                       <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${meta.accent} font-medium border`}>{items.length}</span>
                       <div className="flex-1 h-px bg-border ml-2" />
                     </div>
@@ -528,15 +530,15 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                                     onClick={e => e.stopPropagation()}
                                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-surface-2 hover:bg-surface text-ink-secondary hover:text-ink border rounded-md transition"
                                   >
-                                    <FileText size={11} /> Fiche parc
+                                    <FileText size={11} /> {t('recherche.fiche_parc')}
                                   </a>
                                 )}
                                 <button
                                   onClick={e => { e.stopPropagation(); restituer(r) }}
                                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-gradient-to-r from-success to-emerald-500 hover:opacity-90 text-white rounded-md transition shadow-sm font-medium"
-                                  title="Ouvrir l'encaissement pour restituer ce véhicule"
+                                  title={t('recherche.restore_title')}
                                 >
-                                  🚗 Restituer
+                                  {t('recherche.restore')}
                                 </button>
                               </div>
                             )}

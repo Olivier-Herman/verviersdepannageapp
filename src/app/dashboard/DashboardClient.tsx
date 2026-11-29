@@ -13,6 +13,7 @@ import { chauffeurModules } from '@/lib/work-mode-view'
 import TalkieEntry from '@/components/personnel/TalkieEntry'
 import InterrupteurAssistants from '@/components/assistants/InterrupteurAssistants'
 import { T } from '@/lib/i18n/T'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 // ─────────────────────────────────────────────────────────
 // CONFIGURATION DES SECTIONS
@@ -53,20 +54,20 @@ interface ModuleItem {
 // `police_mission` est conditionnel sur hasTowsoft (1ère position si présent)
 const MAIN_ACTIONS: ActionItem[] = [
   // Olivier 17/10/2026 : la réunion bureau en un écran — Mobi seul (superadmin), ni Momo ni Jona.
-  { id: 'bureau_du_jour',  label: 'Bureau du jour',         subtitle: 'Agents · mails · états de frais · paiements', href: '/bureau-du-jour', icon: '🗂️', color: 'brand' },
+  { id: 'bureau_du_jour',  label: 'Bureau du jour',         subtitle: 'Agents · mails · états de frais · paiements', href: '/bureau-du-jour', icon: '🗂️', color: 'brand', i18nKey: 'dashboard.tile_bureau_label', i18nSubKey: 'dashboard.tile_bureau_subtitle' },
   // Olivier 17/11/2026 : accès direct aux paiements fournisseurs (Mobi : tri ; Momo : lot du jour de 14 h 30).
-  { id: 'paiements',       label: 'Paiements',              subtitle: 'Factures à payer · lot du jour', href: '/paiements', icon: '🏦', color: 'success' },
+  { id: 'paiements',       label: 'Paiements',              subtitle: 'Factures à payer · lot du jour', href: '/paiements', icon: '🏦', color: 'success', i18nKey: 'dashboard.tile_paiements_label', i18nSubKey: 'dashboard.tile_paiements_subtitle' },
   // Olivier 18/10/2026 : inventaire terrain des véhicules sans étiquette (tablette).
-  { id: 'releve_parc',     label: 'Relevé sans étiquette',  subtitle: 'Inventaire du parc · plaque ou châssis', href: '/fourriere/releve', icon: '📋', color: 'warning' },
+  { id: 'releve_parc',     label: 'Relevé sans étiquette',  subtitle: 'Inventaire du parc · plaque ou châssis', href: '/fourriere/releve', icon: '📋', color: 'warning', i18nKey: 'dashboard.tile_releve_label', i18nSubKey: 'dashboard.tile_releve_subtitle' },
   { id: 'police_mission',  label: 'Créer une mission',      subtitle: 'Police · Saisie · Mal Garée · SNC', href: '/mission/police', icon: '🚨', color: 'brand',   i18nKey: 'dashboard.tile_police_label',   i18nSubKey: 'dashboard.tile_police_subtitle' },
   { id: 'encaissement',    label: 'Encaissement Chauffeur', subtitle: 'Espèces · Carte · Virement',         href: '/encaissement',   icon: '💳', color: 'success', i18nKey: 'dashboard.tile_cash_label',     i18nSubKey: 'dashboard.tile_cash_subtitle' },
   { id: 'missions',        label: 'Dispatch Missions',      subtitle: 'Pipeline temps réel',                href: '/dispatch',       icon: '📡', color: 'info',    i18nKey: 'dashboard.tile_dispatch_label', i18nSubKey: 'dashboard.tile_dispatch_subtitle' },
   { id: 'driver_missions', label: 'Mes Missions',           subtitle: 'Mes interventions du jour',          href: '/mission',        icon: '🚗', color: 'warning', i18nKey: 'dashboard.tile_missions_label', i18nSubKey: 'dashboard.tile_missions_subtitle' },
   // Raccourci check camion pour tout le personnel (Olivier 30/09/2026).
   { id: 'truck_check',     label: 'Faire un check camion',  subtitle: 'État du camion, kilométrage et anomalies', href: '/check-vehicule/nouveau', icon: '🔧', color: 'info', i18nKey: 'dashboard.tile_truckcheck_label', i18nSubKey: 'dashboard.tile_truckcheck_subtitle' },
-  { id: 'matthieu',        label: 'La tête à Matthieu',     subtitle: 'Ton mécano de poche 🔧',             href: '/matthieu',       icon: '🔧', color: 'purple' },
+  { id: 'matthieu',        label: 'La tête à Matthieu',     subtitle: 'Ton mécano de poche 🔧',             href: '/matthieu',       icon: '🔧', color: 'purple', i18nSubKey: 'dashboard.tile_matthieu_subtitle' },
   // Olivier 28/09/2026 : fiche gardiennage quand un transporteur externe dépose un véhicule.
-  { id: 'gardiennage_arrivee', label: 'Véhicule apporté',   subtitle: 'Transporteur externe · gardiennage',  href: '/fourriere/gardiennage/nouveau', icon: '🅿️', color: 'purple' },
+  { id: 'gardiennage_arrivee', label: 'Véhicule apporté',   subtitle: 'Transporteur externe · gardiennage',  href: '/fourriere/gardiennage/nouveau', icon: '🅿️', color: 'purple', i18nKey: 'dashboard.tile_arrivee_label', i18nSubKey: 'dashboard.tile_arrivee_subtitle' },
   { id: 'avance_fonds',    label: 'Avance de Fonds',        subtitle: 'Demander une avance',                href: '/avance-fonds',   icon: '💰', color: 'success', i18nKey: 'dashboard.tile_advance_label',  i18nSubKey: 'dashboard.tile_advance_subtitle' },
 ]
 
@@ -145,10 +146,11 @@ export default function DashboardClient({
   const visibleModules = MODULES.filter(m => isVisible(m.id))
 
   const isEmpty = visibleActions.length === 0 && visibleModules.length === 0
+  const { t } = useT()
 
   return (
     <AppShell
-      title="Dashboard"
+      title={t('dashboard.page_title')}
       backHref="/dashboard"
       userRole={userRole}
       userName={session.user?.name ?? ''}

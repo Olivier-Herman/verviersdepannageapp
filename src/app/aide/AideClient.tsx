@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import AppShell from '@/components/layout/AppShell'
 import { BookOpen, Download, ExternalLink } from 'lucide-react'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 interface Guide {
   id:          string
@@ -12,12 +13,13 @@ interface Guide {
 }
 
 export default function AideClient({ guides, userName }: { guides: Guide[]; userName: string }) {
+  const { t } = useT()
   // Par defaut, ouvre le premier guide disponible
   const [activeId, setActiveId] = useState<string>(guides[0]?.id || '')
   const activeGuide = guides.find(g => g.id === activeId)
 
   return (
-    <AppShell title="Aide & Mode d'emploi" userName={userName}>
+    <AppShell title={t('aide.title')} userName={userName}>
       <div className="flex h-[calc(100vh-4rem)] overflow-hidden">
 
         {/* Sidebar : liste des guides disponibles */}
@@ -25,18 +27,17 @@ export default function AideClient({ guides, userName }: { guides: Guide[]; user
           <div className="p-4 border-b">
             <h2 className="text-ink text-lg font-bold flex items-center gap-2">
               <BookOpen size={20} />
-              Mode d&apos;emploi
+              {t('aide.guide_h')}
             </h2>
             <p className="text-ink-muted text-xs mt-1">
-              Documents disponibles selon ton profil. Cliquer pour consulter.
+              {t('aide.guide_sub')}
             </p>
           </div>
 
           <nav className="p-2 space-y-1">
             {guides.length === 0 && (
               <div className="p-4 text-ink-muted text-sm text-center">
-                Aucun mode d&apos;emploi disponible pour ton profil actuel.
-                Contacte un admin.
+                {t('aide.none')}
               </div>
             )}
             {guides.map(g => (
@@ -71,7 +72,7 @@ export default function AideClient({ guides, userName }: { guides: Guide[]; user
                 className="flex items-center gap-2 text-xs px-3 py-2 bg-surface-hover hover:bg-surface text-ink-secondary rounded-lg transition"
               >
                 <ExternalLink size={14} />
-                Ouvrir en plein écran
+                {t('aide.fullscreen')}
               </a>
               <a
                 href={activeGuide.file}
@@ -79,10 +80,10 @@ export default function AideClient({ guides, userName }: { guides: Guide[]; user
                 className="flex items-center gap-2 text-xs px-3 py-2 bg-surface-hover hover:bg-surface text-ink-secondary rounded-lg transition"
               >
                 <Download size={14} />
-                Télécharger (HTML)
+                {t('aide.download')}
               </a>
               <p className="text-ink-faint text-[10px] pt-2 leading-tight">
-                💡 Pour imprimer en PDF : ouvre en plein écran, puis Cmd+P → Enregistrer au format PDF.
+                {t('aide.print_hint')}
               </p>
             </div>
           )}
@@ -99,7 +100,7 @@ export default function AideClient({ guides, userName }: { guides: Guide[]; user
             />
           ) : (
             <div className="h-full flex items-center justify-center text-ink-muted text-sm">
-              Sélectionne un mode d&apos;emploi à gauche
+              {t('aide.select')}
             </div>
           )}
         </main>

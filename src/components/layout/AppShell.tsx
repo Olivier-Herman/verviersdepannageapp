@@ -31,7 +31,6 @@ import DispatchAlertBadge from '@/components/notifications/DispatchAlertBadge'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { useOnDutyPing } from '@/hooks/useOnDutyPing'
 import { useMissionGpsTracking } from '@/hooks/useMissionGpsTracking'
-import FacturationButtonAnnounce from '@/components/facturation/FacturationButtonAnnounce'
 import EspecesAlert from '@/components/especes/EspecesAlert'
 import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { Avatar } from '@/components/ui/Avatar'
@@ -230,7 +229,7 @@ export default function AppShell({
    <InShell.Provider value={true}>
    <NotificationsProvider userId={userId || null}>
     <WatchPairingBridge />
-    <FacturationButtonAnnounce userRole={navRole} userModules={navModules} />
+    {/* Annonce « Nouveau dans Facturation » (26/07/2026) retirée le 29/11/2026 : elle datait (Olivier). */}
     <EspecesAlert />
     <div className="min-h-screen flex">
 

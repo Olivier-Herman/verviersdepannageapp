@@ -6,8 +6,10 @@ import { useSearchParams } from 'next/navigation'
 import { useRouter }       from 'next/navigation'
 import AppShell            from '@/components/layout/AppShell'
 import AmbientBackground   from '@/components/AmbientBackground'
+import { useT }            from '@/lib/i18n/I18nProvider'
 
 function TGRTakeContent() {
+  const { t } = useT()
   const params    = useSearchParams()
   const router    = useRouter()
   const missionId = params.get('missionId')
@@ -31,7 +33,7 @@ function TGRTakeContent() {
       setMessage(data.takenBy)
     } catch (err: unknown) {
       setStatus('error')
-      setMessage(err instanceof Error ? err.message : 'Erreur inconnue')
+      setMessage(err instanceof Error ? err.message : t('tgr.unknown_err'))
     } finally {
       setTaking(false)
     }
@@ -39,7 +41,7 @@ function TGRTakeContent() {
 
   if (!missionId || !token) return (
     <div className="flex items-center justify-center min-h-[60vh]">
-      <p className="text-critical">Lien invalide</p>
+      <p className="text-critical">{t('tgr.invalid_link')}</p>
     </div>
   )
 
@@ -49,19 +51,18 @@ function TGRTakeContent() {
         <>
           <div className="text-6xl">🤝</div>
           <div>
-            <h2 className="text-ink font-bold text-xl mb-2">Prendre cette mission ?</h2>
+            <h2 className="text-ink font-bold text-xl mb-2">{t('tgr.take_q')}</h2>
             <p className="text-ink-secondary text-sm">
-              En confirmant, vous vous engagez à prendre en charge cette mission TGR.
-              Le demandeur sera notifié immédiatement.
+              {t('tgr.take_text')}
             </p>
           </div>
           <button onClick={handleTake} disabled={taking}
             className="w-full py-4 bg-success-fill hover:opacity-90 text-white rounded-2xl font-bold text-lg disabled:opacity-50">
-            {taking ? '⏳ En cours…' : '✅ Je prends la mission'}
+            {taking ? t('tgr.in_progress') : t('tgr.take_btn')}
           </button>
           <button onClick={() => router.push('/services/tgr')}
             className="w-full py-3 bg-surface border border text-ink-secondary rounded-xl text-sm">
-            Annuler
+            {t('tgr.cancel')}
           </button>
         </>
       )}
@@ -69,12 +70,12 @@ function TGRTakeContent() {
         <>
           <div className="text-7xl">✅</div>
           <div>
-            <h2 className="text-ink font-bold text-xl mb-2">Mission prise en charge !</h2>
-            <p className="text-ink-secondary text-sm">Le demandeur a été notifié. Prenez contact avec lui pour coordonner.</p>
+            <h2 className="text-ink font-bold text-xl mb-2">{t('tgr.taken_ok')}</h2>
+            <p className="text-ink-secondary text-sm">{t('tgr.taken_ok_text')}</p>
           </div>
           <button onClick={() => router.push('/services/tgr')}
             className="w-full py-3 bg-brand text-white rounded-xl font-semibold">
-            Retour aux missions
+            {t('tgr.back_missions')}
           </button>
         </>
       )}
@@ -82,12 +83,12 @@ function TGRTakeContent() {
         <>
           <div className="text-7xl">⚠️</div>
           <div>
-            <h2 className="text-ink font-bold text-xl mb-2">Mission déjà prise</h2>
-            <p className="text-ink-secondary text-sm">Un autre partenaire a été plus rapide.</p>
+            <h2 className="text-ink font-bold text-xl mb-2">{t('tgr.already')}</h2>
+            <p className="text-ink-secondary text-sm">{t('tgr.already_text')}</p>
           </div>
           <button onClick={() => router.push('/services/tgr')}
             className="w-full py-3 bg-surface border border text-ink-secondary rounded-xl text-sm">
-            Retour
+            {t('tgr.back_short')}
           </button>
         </>
       )}
@@ -97,7 +98,7 @@ function TGRTakeContent() {
           <p className="text-critical text-sm">{message}</p>
           <button onClick={() => router.push('/services/tgr')}
             className="w-full py-3 bg-surface border border text-ink-secondary rounded-xl text-sm">
-            Retour
+            {t('tgr.back_short')}
           </button>
         </>
       )}
@@ -106,12 +107,13 @@ function TGRTakeContent() {
 }
 
 export default function TGRTakePage() {
+  const { t } = useT()
   return (
-    <AppShell title="Prise de mission TGR">
+    <AppShell title={t('tgr.take_title_page')}>
       <AmbientBackground>
         <Suspense fallback={
           <div className="flex items-center justify-center min-h-[60vh]">
-            <p className="text-ink-muted">Chargement…</p>
+            <p className="text-ink-muted">{t('tgr.loading')}</p>
           </div>
         }>
           <TGRTakeContent />

@@ -44,9 +44,9 @@ export default function MissionReussie({ missionId, client, plaque, children }: 
         <div className="absolute inset-0 bg-gradient-to-b from-white/0 via-white/40 to-[#FAF8F6] dark:hidden" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-[#0D0716]/55 to-[#0D0716] hidden dark:block" />
       </div>
-      {/* Fermer : toujours visible en haut, même si le bouton du bas est sous le pli (Olivier 29/11/2026). */}
+      {/* Fermer : toujours visible en haut à gauche (à droite, le bouton « Sam » le cachait), même si le bouton du bas est sous le pli (Olivier 29/11/2026). */}
       <button type="button" onClick={() => router.push('/mission')} aria-label={t('fiche_v2.close')}
-        className="absolute z-10 right-4 top-[max(1rem,env(safe-area-inset-top))] w-12 h-12 rounded-full bg-surface/90 border shadow-card grid place-items-center text-ink text-2xl leading-none backdrop-blur">✕</button>
+        className="absolute z-10 left-4 top-[max(1rem,env(safe-area-inset-top))] w-12 h-12 rounded-full bg-surface/90 border shadow-card grid place-items-center text-ink text-2xl leading-none backdrop-blur">✕</button>
       <div className="relative w-full max-w-sm text-center space-y-1 pt-[26vh]">
         <div className="mx-auto w-20 h-20 rounded-full bg-success-soft border-2 border-success-fill grid place-items-center text-4xl shadow-[0_0_30px_rgb(var(--brand-rgb)/0.25)]">🏁</div>
         <p className="text-ink-muted text-sm pt-2">{t('fiche_v2.well_done')}</p>
@@ -60,7 +60,7 @@ export default function MissionReussie({ missionId, client, plaque, children }: 
         {b?.assistance === 'ok' && ligne('ok', t('fiche_v2.closure_ok', { a: b.assistanceNom || t('fiche_v2.the_assistance') }))}
         {b?.assistance === 'attente' && ligne('wait', t('fiche_v2.closure_wait', { a: b.assistanceNom || t('fiche_v2.the_assistance') }))}
         {b?.assistance === 'erreur' && ligne('ko', t('fiche_v2.closure_ko', { a: b.assistanceNom || t('fiche_v2.the_assistance') }))}
-        {b && ligne('ok', b.photos === 1 ? t('fiche_v2.photos_1') : t('fiche_v2.photos_n', { n: b.photos }))}
+        {b && b.photos > 0 && ligne('ok', b.photos === 1 ? t('fiche_v2.photos_1') : t('fiche_v2.photos_n', { n: b.photos }))}
         {attente > 0 && ligne('wait', t('fiche_v2.photos_waiting', { n: attente }))}
         {b?.encaisse != null && ligne('ok', t('fiche_v2.collected', { m: euros(b.encaisse) }))}
         {b && b.jour > 0 && ligne('ok', b.jour === 1 ? t('fiche_v2.today_1') : t('fiche_v2.today_n', { n: b.jour }))}

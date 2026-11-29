@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, X, Clock, MapPin, Truck } from 'lucide-react'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 interface Mission {
   id:                  string
@@ -20,10 +21,10 @@ interface Mission {
 }
 
 const UNAVAILABLE_REASONS = [
-  { value: 'intervention_police', label: 'Intervention police' },
-  { value: 'vehicule_panne',      label: 'Véhicule en panne' },
-  { value: 'pause',               label: 'Pause / repos' },
-  { value: 'autre',               label: 'Autre' },
+  { value: 'intervention_police', label: 'auto_dispatch.r_police' },
+  { value: 'vehicule_panne',      label: 'auto_dispatch.r_breakdown' },
+  { value: 'pause',               label: 'auto_dispatch.r_pause' },
+  { value: 'autre',               label: 'auto_dispatch.r_other' },
 ]
 
 export default function AutoDispatchResponseClient({
@@ -34,6 +35,7 @@ export default function AutoDispatchResponseClient({
   isInMission: boolean
 }) {
   const router = useRouter()
+  const { t } = useT()
   const [loading, setLoading]               = useState(false)
   const [showUnavailable, setShowUnavailable] = useState(false)
   const [reason, setReason]                 = useState('')
@@ -53,7 +55,7 @@ export default function AutoDispatchResponseClient({
       })
       const j = await r.json()
       if (!r.ok) {
-        alert('Erreur : ' + (j.error || r.status))
+        alert(t('auto_dispatch.err', { msg: j.error || r.status }))
         return
       }
       setDone(action === 'unavailable' ? 'refused' : 'accepted')
@@ -63,7 +65,7 @@ export default function AutoDispatchResponseClient({
         else router.push(`/mission/${mission.id}`)
       }, 2000)
     } catch (e: any) {
-      alert('Erreur réseau : ' + e.message)
+      alert(t('auto_dispatch.err_net', { msg: e.message }))
     } finally {
       setLoading(false)
     }
@@ -75,8 +77,8 @@ export default function AutoDispatchResponseClient({
         <div className="w-20 h-20 mx-auto mb-4 bg-success rounded-full flex items-center justify-center">
           <Check size={40} className="text-white" />
         </div>
-        <h1 className="text-ink text-2xl font-bold mb-2">Mission acceptée !</h1>
-        <p className="text-ink-muted">Redirection vers la mission…</p>
+        <h1 className="text-ink text-2xl font-bold mb-2">{t('auto_dispatch.accepted')}</h1>
+        <p className="text-ink-muted">{t('auto_dispatch.redirect')}</p>
       </div>
     )
   }
@@ -86,8 +88,8 @@ export default function AutoDispatchResponseClient({
         <div className="w-20 h-20 mx-auto mb-4 bg-ink-muted rounded-full flex items-center justify-center">
           <X size={40} className="text-white" />
         </div>
-        <h1 className="text-ink text-xl font-bold mb-2">OK, on prend note</h1>
-        <p className="text-ink-muted">Un autre chauffeur va être contacté.</p>
+        <h1 className="text-ink text-xl font-bold mb-2">{t('auto_dispatch.noted')}</h1>
+        <p className="text-ink-muted">{t('auto_dispatch.other_driver')}</p>
       </div>
     )
   }
@@ -103,7 +105,7 @@ export default function AutoDispatchResponseClient({
         {/* Header mission */}
         <div className="bg-surface border rounded-2xl p-5 mb-4 shadow-md">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-ink-faint text-xs uppercase tracking-wider">Nouvelle mission</span>
+            <span className="text-ink-faint text-xs uppercase tracking-wider">{t('auto_dispatch.new_mission')}</span>
             <span className="px-2 py-0.5 bg-brand-soft border border-brand text-brand rounded-md text-xs font-medium uppercase">
               {mission.mission_type}
             </span>
@@ -141,7 +143,7 @@ export default function AutoDispatchResponseClient({
             {isInMission ? (
               <>
                 <p className="text-ink-secondary text-sm text-center mb-3">
-                  Tu es en mission actuellement. Quand seras-tu dispo ?
+                  {t('auto_dispatch.in_mission')}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {[5, 10, 15, 30].map(min => (
@@ -150,7 +152,7 @@ export default function AutoDispatchResponseClient({
                       onClick={() => respond('available_in', { response_min: min })}
                       className="px-4 py-3 bg-brand hover:bg-brand-hover text-white rounded-xl font-bold transition disabled:opacity-50">
                       <Clock size={16} className="inline mr-1" />
-                      Dans {min} min
+                      {t('auto_dispatch.in_min', { n: min })}
                     </button>
                   ))}
                 </div>
@@ -160,19 +162,19 @@ export default function AutoDispatchResponseClient({
                 onClick={() => respond('accept')}
                 className="w-full px-4 py-4 bg-success hover:bg-success/90 text-white rounded-xl text-lg font-bold transition disabled:opacity-50">
                 <Check size={20} className="inline mr-2" />
-                Accepter la mission
+                {t('auto_dispatch.accept')}
               </button>
             )}
 
             <button disabled={loading}
               onClick={() => setShowUnavailable(true)}
               className="w-full px-4 py-3 bg-surface border border-critical/30 text-critical hover:bg-critical-soft rounded-xl text-sm font-medium transition disabled:opacity-50">
-              ✕ Pas disponible
+              {t('auto_dispatch.unavailable')}
             </button>
           </div>
         ) : (
           <div className="bg-surface border rounded-2xl p-4 space-y-3">
-            <h2 className="text-ink font-semibold">Motif</h2>
+            <h2 className="text-ink font-semibold">{t('auto_dispatch.reason')}</h2>
             {UNAVAILABLE_REASONS.map(r => (
               <label key={r.value}
                 className={`flex items-center gap-2 px-3 py-2 border rounded-xl cursor-pointer transition ${
@@ -182,13 +184,13 @@ export default function AutoDispatchResponseClient({
                   checked={reason === r.value}
                   onChange={e => setReason(e.target.value)}
                   className="text-brand" />
-                <span className="text-ink text-sm">{r.label}</span>
+                <span className="text-ink text-sm">{t(r.label)}</span>
               </label>
             ))}
             {reason === 'autre' && (
               <input value={customReason}
                 onChange={e => setCustomReason(e.target.value)}
-                placeholder="Précise…"
+                placeholder={t('auto_dispatch.specify')}
                 className="w-full bg-surface-2 border rounded-xl px-3 py-2 text-ink text-sm" />
             )}
 
@@ -196,13 +198,13 @@ export default function AutoDispatchResponseClient({
               <button type="button"
                 onClick={() => { setShowUnavailable(false); setReason(''); setCustomReason('') }}
                 className="flex-1 px-4 py-2 bg-surface-2 hover:bg-surface-hover border text-ink-secondary rounded-xl text-sm transition">
-                Annuler
+                {t('auto_dispatch.cancel')}
               </button>
               <button type="button"
                 disabled={loading || !reason}
                 onClick={() => respond('unavailable', { reason: reason === 'autre' ? customReason : reason })}
                 className="flex-1 px-4 py-2 bg-critical hover:bg-critical/80 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50">
-                Confirmer
+                {t('auto_dispatch.confirm')}
               </button>
             </div>
           </div>

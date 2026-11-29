@@ -9,6 +9,7 @@ import {
 import type { Session } from 'next-auth'
 import type { VehicleCheck, CheckTemplateItem, CheckItemResult } from '@/types'
 import AmbientBackground from '@/components/AmbientBackground'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 const CATEGORIES = ['Documents', 'Matériel', 'Carrosserie', 'Mécanique'] as const
 
@@ -20,6 +21,7 @@ export default function CheckDetailClient({
   session: Session
 }) {
   const router = useRouter()
+  const { t } = useT()
   const currentUserId = (session.user as any).id as string
 
   const [check, setCheck]               = useState<VehicleCheck | null>(null)
@@ -72,7 +74,7 @@ export default function CheckDetailClient({
     setError('')
     const res  = await fetch(`/api/check-vehicule/${checkId}/claim`, { method: 'POST' })
     const data = await res.json()
-    if (!res.ok) { setError(data.error || 'Erreur'); setClaiming(false); return }
+    if (!res.ok) { setError(data.error || t('check_detail.err')); setClaiming(false); return }
     setCheck(data.check)
     setResults(
       templateItems.map(item => ({
@@ -138,7 +140,7 @@ export default function CheckDetailClient({
   const handleSubmit = async () => {
     const unanswered = results.filter(r => r.ok === null)
     if (unanswered.length > 0) {
-      setError(`${unanswered.length} point(s) sans réponse. Veuillez cocher OK, Non-conforme ou N/A pour chaque item.`)
+      setError(t('check_detail.unanswered', { n: unanswered.length }))
       return
     }
     setSubmitting(true)
@@ -149,7 +151,7 @@ export default function CheckDetailClient({
       body:    JSON.stringify({ results, photos: generalPhotos, notes }),
     })
     const data = await res.json()
-    if (!res.ok) { setError(data.error || 'Erreur'); setSubmitting(false); return }
+    if (!res.ok) { setError(data.error || t('check_detail.err')); setSubmitting(false); return }
     router.push('/check-vehicule')
   }
 
@@ -161,7 +163,7 @@ export default function CheckDetailClient({
     )
   }
 
-  if (!check) return <div className="p-4 text-red-400">Contrôle introuvable.</div>
+  if (!check) return <div className="p-4 text-red-400">{t('check_detail.not_found')}</div>
 
   const nonConformeCount = results.filter(r => r.ok === false).length
   const okCount          = results.filter(r => r.ok === true).length
@@ -180,9 +182,9 @@ export default function CheckDetailClient({
             {check.vehicle?.name} — {check.vehicle?.plate}
           </h1>
           <p className="text-zinc-400 text-sm capitalize">
-            {check.status === 'completed' ? 'Terminé' :
-             check.status === 'in_progress' ? 'En cours' :
-             check.status === 'pending_claim' ? 'En attente de prise en charge' : 'Planifié'}
+            {check.status === 'completed' ? t('check_detail.st_completed') :
+             check.status === 'in_progress' ? t('check_detail.st_in_progress') :
+             check.status === 'pending_claim' ? t('check_detail.st_pending') : t('check_detail.st_scheduled')}
           </p>
         </div>
       </div>
@@ -192,28 +194,28 @@ export default function CheckDetailClient({
         <div className="flex items-center gap-2 text-sm text-zinc-400">
           <Calendar size={14} />
           <span>
-            Planifié le {new Date(check.scheduled_date).toLocaleDateString('fr-BE', {
+            {t('check_detail.scheduled_on', { date: new Date(check.scheduled_date).toLocaleDateString('fr-BE', {
               weekday: 'long', day: 'numeric', month: 'long'
-            })}
+            }) })}
           </span>
         </div>
         {check.claimed_by_user && (
           <div className="flex items-center gap-2 text-sm text-zinc-400">
             <User size={14} />
-            <span>Responsable : <span className="text-white">{check.claimed_by_user.name}</span></span>
+            <span>{t('check_detail.responsible')} <span className="text-white">{check.claimed_by_user.name}</span></span>
           </div>
         )}
         {check.triggered_by_user && (
           <div className="flex items-center gap-2 text-sm text-zinc-400">
             <ClipboardList size={14} />
-            <span>Déclenché par : {check.triggered_by_user.name}</span>
+            <span>{t('check_detail.triggered_by')} {check.triggered_by_user.name}</span>
           </div>
         )}
         {check.status === 'completed' && (
           <div className="flex items-center gap-4 pt-2 border-t border-border mt-1">
             <span className="text-green-400 text-sm font-medium">✅ {okCount} OK</span>
             {nonConformeCount > 0 && (
-              <span className="text-red-400 text-sm font-medium">❌ {nonConformeCount} Non-conforme(s)</span>
+              <span className="text-red-400 text-sm font-medium">❌ {t('check_detail.non_conform', { n: nonConformeCount })}</span>
             )}
           </div>
         )}
@@ -223,16 +225,16 @@ export default function CheckDetailClient({
       {canClaim && (
         <div className="bg-yellow-900/20 border border-yellow-600 rounded-xl p-6 text-center mb-6">
           <p className="text-4xl mb-3">🔍</p>
-          <p className="text-white font-semibold mb-1">Contrôle disponible</p>
+          <p className="text-white font-semibold mb-1">{t('check_detail.available')}</p>
           <p className="text-zinc-400 text-sm mb-4">
-            Prenez en charge ce contrôle pour commencer la vérification du véhicule.
+            {t('check_detail.available_hint')}
           </p>
           {error && <p className="text-red-400 text-sm mb-3">{error}</p>}
           <button onClick={handleClaim} disabled={claiming}
             className="bg-brand hover:bg-brand-dark text-white font-semibold px-8 py-3 rounded-xl transition disabled:opacity-50 flex items-center gap-2 mx-auto"
           >
             {claiming && <Loader2 className="animate-spin" size={18} />}
-            Je prends en charge ce contrôle
+            {t('check_detail.claim')}
           </button>
         </div>
       )}
@@ -241,7 +243,7 @@ export default function CheckDetailClient({
       {check.status === 'in_progress' && !isClaimedByMe && (
         <div className="bg-blue-900/20 border border-blue-700 rounded-xl p-4 mb-6 text-center">
           <p className="text-blue-300 text-sm">
-            Ce contrôle est pris en charge par <strong>{check.claimed_by_user?.name}</strong>.
+            {t('check_detail.claimed_by')} <strong>{check.claimed_by_user?.name}</strong>.
           </p>
         </div>
       )}
@@ -253,11 +255,11 @@ export default function CheckDetailClient({
           {/* Photos générales */}
           <div>
             <h2 className="text-white font-semibold mb-3 flex items-center gap-2">
-              <Camera size={18} className="text-brand" /> Photos du véhicule
+              <Camera size={18} className="text-brand" /> {t('check_detail.photos_title')}
             </h2>
             <div className="grid grid-cols-3 gap-2">
               {generalPhotos.map((url, i) => (
-                <img key={i} src={url} alt={`Photo ${i + 1}`}
+                <img key={i} src={url} alt={t('check_detail.photo_n', { n: i + 1 })}
                   className="w-full h-24 object-cover rounded-lg border border-border" />
               ))}
               {!isReadOnly && generalPhotos.length < 6 && (
@@ -266,7 +268,7 @@ export default function CheckDetailClient({
                     ? <Loader2 className="animate-spin text-zinc-400" size={20} />
                     : <Camera className="text-zinc-500" size={20} />
                   }
-                  <span className="text-zinc-500 text-xs mt-1">Ajouter</span>
+                  <span className="text-zinc-500 text-xs mt-1">{t('check_detail.add')}</span>
                   <input type="file" accept="image/*" className="hidden"
                     onChange={e => { if (e.target.files?.[0]) uploadPhoto(e.target.files[0], 'general') }} />
                 </label>
@@ -280,7 +282,7 @@ export default function CheckDetailClient({
             if (items.length === 0) return null
             return (
               <div key={cat}>
-                <h2 className="text-brand font-semibold text-xs uppercase tracking-wider mb-3">{cat}</h2>
+                <h2 className="text-brand font-semibold text-xs uppercase tracking-wider mb-3">{t(`check_detail.cat_${cat}`)}</h2>
                 <div className="space-y-2">
                   {items.map(item => (
                     <div key={item.item_id} className="bg-surface border border-border rounded-xl p-3">
@@ -290,17 +292,17 @@ export default function CheckDetailClient({
                         {!isReadOnly ? (
                           <div className="flex items-center gap-1.5 flex-shrink-0">
                             <button onClick={() => setItemValue(item.item_id, true)}
-                              title="OK"
+                              title={t('check_detail.ok')}
                               className={`p-1.5 rounded-lg transition ${item.ok === true ? 'bg-green-600 text-white' : 'bg-zinc-800 text-zinc-400 hover:text-green-400'}`}>
                               <CheckCircle2 size={18} />
                             </button>
                             <button onClick={() => setItemValue(item.item_id, false)}
-                              title="Non-conforme"
+                              title={t('check_detail.non_conform_title')}
                               className={`p-1.5 rounded-lg transition ${item.ok === false ? 'bg-red-700 text-white' : 'bg-zinc-800 text-zinc-400 hover:text-red-400'}`}>
                               <XCircle size={18} />
                             </button>
                             <button onClick={() => setItemValue(item.item_id, null)}
-                              title="N/A"
+                              title={t('check_detail.na')}
                               className={`p-1.5 rounded-lg transition ${item.ok === null ? 'bg-zinc-600 text-white' : 'bg-zinc-800 text-zinc-400 hover:text-zinc-300'}`}>
                               <MinusCircle size={18} />
                             </button>
@@ -319,7 +321,7 @@ export default function CheckDetailClient({
                           {!isReadOnly ? (
                             <textarea value={item.comment}
                               onChange={e => setItemComment(item.item_id, e.target.value)}
-                              placeholder="Décrivez le problème…" rows={2}
+                              placeholder={t('check_detail.describe')} rows={2}
                               className="w-full bg-zinc-800 text-white text-sm rounded-lg px-3 py-2 border border-border focus:outline-none focus:border-brand resize-none"
                             />
                           ) : (
@@ -331,13 +333,13 @@ export default function CheckDetailClient({
                                 ? <Loader2 className="animate-spin" size={14} />
                                 : <Camera size={14} />
                               }
-                              <span>Ajouter une photo</span>
+                              <span>{t('check_detail.add_photo')}</span>
                               <input type="file" accept="image/*" className="hidden"
                                 onChange={e => { if (e.target.files?.[0]) uploadPhoto(e.target.files[0], item.item_id) }} />
                             </label>
                           )}
                           {item.photo_url && (
-                            <img src={item.photo_url} alt="Preuve"
+                            <img src={item.photo_url} alt={t('check_detail.proof')}
                               className="w-full max-h-48 object-cover rounded-lg border border-border" />
                           )}
                         </div>
@@ -351,10 +353,10 @@ export default function CheckDetailClient({
 
           {/* Notes */}
           <div>
-            <h2 className="text-white font-semibold mb-2">Notes générales</h2>
+            <h2 className="text-white font-semibold mb-2">{t('check_detail.notes')}</h2>
             {!isReadOnly ? (
               <textarea value={notes} onChange={e => setNotes(e.target.value)}
-                placeholder="Observations supplémentaires…" rows={3}
+                placeholder={t('check_detail.notes_ph')} rows={3}
                 className="w-full bg-surface border border-border text-white rounded-xl px-4 py-3 focus:outline-none focus:border-brand resize-none"
               />
             ) : (
@@ -375,7 +377,7 @@ export default function CheckDetailClient({
                   ? <Loader2 className="animate-spin" size={20} />
                   : <CheckCircle2 size={20} />
                 }
-                Soumettre le contrôle
+                {t('check_detail.submit')}
               </button>
             </div>
           )}

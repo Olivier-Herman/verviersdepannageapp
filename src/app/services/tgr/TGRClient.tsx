@@ -4,23 +4,24 @@
 import { useState, useEffect, useRef } from 'react'
 import AppShell          from '@/components/layout/AppShell'
 import AmbientBackground from '@/components/AmbientBackground'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 // ── Types ──────────────────────────────────────────────────
 interface Brand  { id: number; name: string }
 interface VehicleMatch { id: number; plate: string; brand_text?: string; model_text?: string }
 
 const PRIORITY_OPTIONS = [
-  { value: 1, label: 'Priorité 1',  sub: 'Arval + Mercedes — J+1 ouvrable avant midi',      color: 'text-red-400' },
-  { value: 2, label: 'Priorité 2',  sub: 'Autres contrats — J+1 ouvrable dans la journée',   color: 'text-orange-400' },
-  { value: 3, label: 'Priorité 3',  sub: 'Dès que possible',                                  color: 'text-green-400' },
+  { value: 1, label: 'tgr.p1',  sub: 'tgr.p1_sub',      color: 'text-red-400' },
+  { value: 2, label: 'tgr.p2',  sub: 'tgr.p2_sub',   color: 'text-orange-400' },
+  { value: 3, label: 'tgr.p3',  sub: 'tgr.p3_sub',    color: 'text-green-400' },
 ]
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  pending:   { label: '⏳ En attente',  color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
-  accepted:  { label: '✅ Acceptée',    color: 'text-green-400',  bg: 'bg-green-500/10 border-green-500/30'  },
-  refused:   { label: '❌ Refusée',     color: 'text-red-400',    bg: 'bg-red-500/10 border-red-500/30'      },
-  taken:     { label: '🤝 Reprise',     color: 'text-blue-400',   bg: 'bg-blue-500/10 border-blue-500/30'    },
-  completed: { label: '✔️ Terminée',    color: 'text-ink-secondary',   bg: 'bg-ink-faint/10 border-zinc-500/30'    },
+  pending:   { label: 'tgr.st_pending',  color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
+  accepted:  { label: 'tgr.st_accepted',    color: 'text-green-400',  bg: 'bg-green-500/10 border-green-500/30'  },
+  refused:   { label: 'tgr.st_refused',     color: 'text-red-400',    bg: 'bg-red-500/10 border-red-500/30'      },
+  taken:     { label: 'tgr.st_taken',     color: 'text-blue-400',   bg: 'bg-blue-500/10 border-blue-500/30'    },
+  completed: { label: 'tgr.st_completed',    color: 'text-ink-secondary',   bg: 'bg-ink-faint/10 border-zinc-500/30'    },
 }
 
 type TGRView = 'list' | 'new'
@@ -64,6 +65,7 @@ function initPlacesAutocomplete(
 
 // ── Composant principal ────────────────────────────────────
 export default function TGRClient({ user }: { user: any }) {
+  const { t } = useT()
   const userRole    = (user as any)?.role ?? 'partner'
   const userName    = user?.name ?? ''
   const userModules = ((user as any)?.modules ?? []) as string[]
@@ -168,12 +170,12 @@ export default function TGRClient({ user }: { user: any }) {
   const handleSubmit = async () => {
     if (!plate || !brand || !model || !pickupAddress || !deliveryAddress) {
       const missing = []
-      if (!plate)           missing.push('immatriculation')
-      if (!brand)           missing.push('marque')
-      if (!model)           missing.push('modèle')
-      if (!pickupAddress)   missing.push('adresse de pick-up')
-      if (!deliveryAddress) missing.push('adresse de livraison')
-      setError(`Champs obligatoires manquants : ${missing.join(', ')}`)
+      if (!plate)           missing.push(t('tgr.f_plate'))
+      if (!brand)           missing.push(t('tgr.f_brand'))
+      if (!model)           missing.push(t('tgr.f_model'))
+      if (!pickupAddress)   missing.push(t('tgr.f_pickup'))
+      if (!deliveryAddress) missing.push(t('tgr.f_delivery'))
+      setError(t('tgr.missing', { list: missing.join(', ') }))
       return
     }
     setSubmitting(true); setError(null)
@@ -198,7 +200,7 @@ export default function TGRClient({ user }: { user: any }) {
       setSuccess(true)
       loadMissions()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erreur inconnue')
+      setError(err instanceof Error ? err.message : t('tgr.unknown_err'))
     } finally {
       setSubmitting(false)
     }
@@ -214,7 +216,7 @@ export default function TGRClient({ user }: { user: any }) {
 
   // ── LISTE ─────────────────────────────────────────────────
   if (view === 'list') return (
-    <AppShell title="TGR Touring" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('tgr.title')} userRole={userRole} userName={userName} userModules={userModules}>
       <AmbientBackground>
       <div className="px-4 lg:px-8 py-6 max-w-4xl ambient-fade-up">
 
@@ -224,23 +226,23 @@ export default function TGRClient({ user }: { user: any }) {
             <img src="/logo-touring.png" alt="Touring" className="h-8 w-auto object-contain" />
             <div className="w-px h-8 bg-surface-hover" />
             <div>
-              <p className="text-ink font-semibold text-sm">Transport & Remorquage</p>
-              <p className="text-ink-muted text-xs">{missions.length} mission{missions.length > 1 ? 's' : ''}</p>
+              <p className="text-ink font-semibold text-sm">{t('tgr.transport')}</p>
+              <p className="text-ink-muted text-xs">{t(missions.length > 1 ? 'tgr.mission_n' : 'tgr.mission_1', { n: missions.length })}</p>
             </div>
           </div>
           <button onClick={() => setView('new')}
             className="px-4 py-2 bg-brand text-white rounded-xl font-semibold text-sm hover:bg-brand/90">
-            + Nouvelle mission
+            {t('tgr.new_btn')}
           </button>
         </div>
 
         {loading ? (
-          <p className="text-ink-muted text-sm text-center py-8">Chargement…</p>
+          <p className="text-ink-muted text-sm text-center py-8">{t('tgr.loading')}</p>
         ) : missions.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-4xl mb-3">🚗</p>
-            <p className="text-ink font-medium mb-1">Aucune mission</p>
-            <p className="text-ink-faint text-sm">Cliquez sur + pour soumettre une nouvelle mission TGR</p>
+            <p className="text-ink font-medium mb-1">{t('tgr.empty')}</p>
+            <p className="text-ink-faint text-sm">{t('tgr.empty_hint')}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -256,14 +258,14 @@ export default function TGRClient({ user }: { user: any }) {
                       <p className="text-ink font-bold font-mono">{m.reference}</p>
                       <p className="text-ink-secondary text-sm">{m.plate} — {m.brand} {m.model}</p>
                     </div>
-                    <span className={`text-xs font-semibold ${cfg.color}`}>{cfg.label}</span>
+                    <span className={`text-xs font-semibold ${cfg.color}`}>{t(cfg.label)}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs text-ink-faint mt-1">
                     <span className="truncate max-w-[70%]">{m.pickup_address?.split(',')[0]} → {m.delivery_address?.split(',')[0]}</span>
-                    <span className={pri?.color}>{pri?.label}</span>
+                    <span className={pri?.color}>{pri && t(pri.label)}</span>
                   </div>
                   {isAdmin && m.partner && (
-                    <p className="text-ink-faint text-xs mt-1">Demandeur : {m.partner.name}</p>
+                    <p className="text-ink-faint text-xs mt-1">{t('tgr.requester', { name: m.partner.name })}</p>
                   )}
                   {m.distance_km && (
                     <p className="text-ink-faint text-xs mt-0.5">{m.distance_km} km</p>
@@ -289,21 +291,20 @@ export default function TGRClient({ user }: { user: any }) {
 
   // ── SUCCÈS ─────────────────────────────────────────────────
   if (success) return (
-    <AppShell title="Mission soumise" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('tgr.sent_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <AmbientBackground>
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center gap-6 max-w-md mx-auto ambient-fade-up">
         <div className="text-7xl ambient-sparkle">✅</div>
         <img src="/logo-touring.png" alt="Touring" className="h-6 w-auto opacity-60" />
         <div>
-          <h2 className="text-ink font-bold text-xl mb-2">Mission soumise !</h2>
+          <h2 className="text-ink font-bold text-xl mb-2">{t('tgr.sent_h')}</h2>
           <p className="text-ink-secondary text-sm">
-            Votre demande TGR a été transmise à Verviers Dépannage.
-            Vous serez notifié dès qu'elle sera traitée.
+            {t('tgr.sent_text')}
           </p>
         </div>
         <button onClick={resetForm}
           className="w-full max-w-xs py-3 bg-brand text-white rounded-xl font-semibold">
-          Retour aux missions
+          {t('tgr.back_missions')}
         </button>
       </div>
       </AmbientBackground>
@@ -312,10 +313,10 @@ export default function TGRClient({ user }: { user: any }) {
 
   // ── FORMULAIRE ─────────────────────────────────────────────
   return (
-    <AppShell title="Nouvelle mission TGR" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('tgr.new_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <AmbientBackground>
       <div className="lg:hidden px-4 pt-3 pb-1">
-        <button onClick={() => setView('list')} className="text-ink-secondary hover:text-ink text-sm">← Retour</button>
+        <button onClick={() => setView('list')} className="text-ink-secondary hover:text-ink text-sm">{t('tgr.back')}</button>
       </div>
       <div className="px-4 lg:px-8 py-4 max-w-xl flex flex-col gap-5 pb-10 ambient-fade-up">
 
@@ -323,31 +324,31 @@ export default function TGRClient({ user }: { user: any }) {
         <div className="flex items-center gap-3 bg-surface border border rounded-xl px-4 py-3">
           <img src="/logo-touring.png" alt="Touring" className="h-7 w-auto object-contain" />
           <div className="w-px h-6 bg-surface-hover" />
-          <p className="text-ink-secondary text-xs">Transport & Remorquage — Nouvelle mission</p>
+          <p className="text-ink-secondary text-xs">{t('tgr.new_sub')}</p>
         </div>
 
         {/* Référence dossier */}
         <div>
           <label className="block text-sm font-medium text-ink-secondary mb-1.5">
-            Référence dossier Touring{' '}
-            <span className="text-ink-faint">(ex: 2026BE131221 — optionnel)</span>
+            {t('tgr.ref_label')}{' '}
+            <span className="text-ink-faint">{t('tgr.ref_opt')}</span>
           </label>
           <input type="text" placeholder="2026BE131221" value={reference}
             onChange={e => setReference(e.target.value.toUpperCase())}
             className="w-full bg-surface border border rounded-xl px-4 py-3
                        text-ink font-mono placeholder-zinc-700 focus:outline-none focus:border-brand" />
           <p className="text-ink-faint text-xs mt-1">
-            Si vide, l'immatriculation sera utilisée comme référence sur le devis
+            {t('tgr.ref_hint')}
           </p>
         </div>
 
         {/* Véhicule */}
         <div className="bg-surface border border rounded-2xl p-4 flex flex-col gap-3">
-          <p className="text-ink-secondary text-xs font-semibold uppercase tracking-widest">Véhicule</p>
+          <p className="text-ink-secondary text-xs font-semibold uppercase tracking-widest">{t('tgr.vehicle')}</p>
 
           {/* Plaque + lookup */}
           <div>
-            <label className="block text-xs text-ink-muted mb-1">Immatriculation *</label>
+            <label className="block text-xs text-ink-muted mb-1">{t('tgr.plate_label')}</label>
             <div className="flex gap-2">
               <input type="text" autoCapitalize="characters" placeholder="1ABC234"
                 value={plate} onChange={e => { setPlate(e.target.value.toUpperCase()); setVehicleMatch(null); setVehicleConfirmed(false); setBrand(''); setModel('') }}
@@ -365,7 +366,7 @@ export default function TGRClient({ user }: { user: any }) {
           {/* Véhicule trouvé — confirmation */}
           {vehicleMatch && !vehicleConfirmed && (
             <div className="bg-surface border border-brand/30 rounded-xl p-3">
-              <p className="text-brand text-xs font-semibold mb-2">🚗 Véhicule identifié dans notre base</p>
+              <p className="text-brand text-xs font-semibold mb-2">{t('tgr.found')}</p>
               <p className="text-ink font-mono font-bold text-lg">{vehicleMatch.plate}</p>
               {(vehicleMatch.brand_text || vehicleMatch.model_text) ? (
                 <p className="text-ink-secondary text-sm mt-0.5">
@@ -373,10 +374,10 @@ export default function TGRClient({ user }: { user: any }) {
                 </p>
               ) : (
                 <p className="text-ink-faint text-xs mt-1 italic">
-                  Marque et modèle non renseignés — vous pourrez les saisir après confirmation
+                  {t('tgr.no_brand_model')}
                 </p>
               )}
-              <p className="text-ink-muted text-xs mt-2">S'agit-il bien de ce véhicule ?</p>
+              <p className="text-ink-muted text-xs mt-2">{t('tgr.is_it')}</p>
               <div className="flex gap-2 mt-2">
                 <button onClick={() => {
                   setVehicleConfirmed(true)
@@ -384,11 +385,11 @@ export default function TGRClient({ user }: { user: any }) {
                   if (vehicleMatch.model_text) setModel(vehicleMatch.model_text)
                 }}
                   className="flex-1 py-2.5 bg-green-700 text-ink rounded-xl text-sm font-bold">
-                  ✅ Oui, c'est ce véhicule
+                  {t('tgr.yes_it')}
                 </button>
                 <button onClick={() => { setVehicleMatch(null); setVehicleConfirmed(false) }}
                   className="flex-1 py-2.5 bg-surface-hover text-ink-secondary rounded-xl text-sm font-medium">
-                  Non, saisir manuellement
+                  {t('tgr.no_manual')}
                 </button>
               </div>
             </div>
@@ -407,7 +408,7 @@ export default function TGRClient({ user }: { user: any }) {
                 </div>
               </div>
               <button onClick={() => { setVehicleMatch(null); setVehicleConfirmed(false); setBrand(''); setModel('') }}
-                className="text-ink-faint hover:text-ink-secondary text-xs">Changer</button>
+                className="text-ink-faint hover:text-ink-secondary text-xs">{t('tgr.change')}</button>
             </div>
           )}
 
@@ -415,9 +416,9 @@ export default function TGRClient({ user }: { user: any }) {
           {(!vehicleMatch || !vehicleConfirmed || true) && (
             <>
               <div>
-                <label className="block text-xs text-ink-muted mb-1">Marque *</label>
+                <label className="block text-xs text-ink-muted mb-1">{t('tgr.brand_label')}</label>
                 {loadingBrands ? (
-                  <p className="text-ink-faint text-xs">Chargement…</p>
+                  <p className="text-ink-faint text-xs">{t('tgr.loading')}</p>
                 ) : (
                   <div className="flex gap-2">
                     <select value={brand}
@@ -430,13 +431,13 @@ export default function TGRClient({ user }: { user: any }) {
                       onFocus={loadBrands}
                       className="flex-1 bg-surface border border-strong rounded-xl px-4 py-2.5
                                  text-ink text-sm outline-none appearance-none focus:border-brand">
-                      <option value="">Sélectionner une marque…</option>
+                      <option value="">{t('tgr.pick_brand')}</option>
                       {brands.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
                     </select>
                     {!brands.length && (
                       <button onClick={loadBrands}
                         className="px-3 py-2.5 bg-surface-hover text-ink-secondary rounded-xl text-xs hover:bg-surface-2">
-                        Charger
+                        {t('tgr.load')}
                       </button>
                     )}
                   </div>
@@ -444,16 +445,16 @@ export default function TGRClient({ user }: { user: any }) {
               </div>
 
               <div>
-                <label className="block text-xs text-ink-muted mb-1">Modèle *</label>
+                <label className="block text-xs text-ink-muted mb-1">{t('tgr.model_label')}</label>
                 {models.length > 0 ? (
                   <select value={model} onChange={e => setModel(e.target.value)}
                     className="w-full bg-surface border border-strong rounded-xl px-4 py-2.5
                                text-ink text-sm outline-none appearance-none focus:border-brand">
-                    <option value="">Sélectionner un modèle…</option>
+                    <option value="">{t('tgr.pick_model')}</option>
                     {models.map(m => <option key={m.id} value={m.name}>{m.name}</option>)}
                   </select>
                 ) : (
-                  <input type="text" placeholder="Ex: Série 5 / Classe C"
+                  <input type="text" placeholder={t('tgr.model_ph')}
                     value={model} onChange={e => setModel(e.target.value)}
                     className="w-full bg-surface border border-strong rounded-xl px-4 py-2.5
                                text-ink placeholder-zinc-700 focus:outline-none focus:border-brand" />
@@ -464,19 +465,19 @@ export default function TGRClient({ user }: { user: any }) {
 
           {/* Roulant */}
           <div>
-            <label className="block text-xs text-ink-muted mb-2">État du véhicule *</label>
+            <label className="block text-xs text-ink-muted mb-2">{t('tgr.state_label')}</label>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setIsRolling(true)}
                 className={`py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isRolling ? 'bg-green-700 text-ink' : 'bg-surface border border-strong text-ink-secondary'
                 }`}>
-                🟢 Roulant
+                {t('tgr.rolling')}
               </button>
               <button onClick={() => setIsRolling(false)}
                 className={`py-2.5 rounded-xl text-sm font-medium transition-all ${
                   !isRolling ? 'bg-red-900 text-ink' : 'bg-surface border border-strong text-ink-secondary'
                 }`}>
-                🔴 Non roulant
+                {t('tgr.not_rolling')}
               </button>
             </div>
           </div>
@@ -485,16 +486,16 @@ export default function TGRClient({ user }: { user: any }) {
         {/* Adresses avec Google Places */}
         <div className="flex flex-col gap-3">
           <div>
-            <label className="block text-sm font-medium text-ink-secondary mb-1.5">Adresse de pick-up *</label>
-            <input ref={pickupRef} type="text" placeholder="Rue, ville, pays"
+            <label className="block text-sm font-medium text-ink-secondary mb-1.5">{t('tgr.pickup_label')}</label>
+            <input ref={pickupRef} type="text" placeholder={t('tgr.addr_ph')}
               value={pickupAddress}
               onChange={e => setPickupAddress(e.target.value)}
               className="w-full bg-surface border border rounded-xl px-4 py-3
                          text-ink placeholder-zinc-700 focus:outline-none focus:border-brand" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-ink-secondary mb-1.5">Adresse de livraison *</label>
-            <input ref={deliveryRef} type="text" placeholder="Rue, ville, pays"
+            <label className="block text-sm font-medium text-ink-secondary mb-1.5">{t('tgr.delivery_label')}</label>
+            <input ref={deliveryRef} type="text" placeholder={t('tgr.addr_ph')}
               value={deliveryAddress}
               onChange={e => setDeliveryAddress(e.target.value)}
               className="w-full bg-surface border border rounded-xl px-4 py-3
@@ -504,7 +505,7 @@ export default function TGRClient({ user }: { user: any }) {
 
         {/* Priorité */}
         <div>
-          <label className="block text-sm font-medium text-ink-secondary mb-2">Priorité *</label>
+          <label className="block text-sm font-medium text-ink-secondary mb-2">{t('tgr.priority_label')}</label>
           <div className="flex flex-col gap-2">
             {PRIORITY_OPTIONS.map(p => (
               <button key={p.value} onClick={() => setPriority(p.value as 1|2|3)}
@@ -514,9 +515,9 @@ export default function TGRClient({ user }: { user: any }) {
                     : 'bg-surface border text-ink-secondary hover:border-zinc-500'
                 }`}>
                 <p className={`font-semibold text-sm ${priority === p.value ? 'text-ink' : p.color}`}>
-                  {p.label}
+                  {t(p.label)}
                 </p>
-                <p className="text-ink-muted text-xs mt-0.5">{p.sub}</p>
+                <p className="text-ink-muted text-xs mt-0.5">{t(p.sub)}</p>
               </button>
             ))}
           </div>
@@ -525,10 +526,10 @@ export default function TGRClient({ user }: { user: any }) {
         {/* Remarques */}
         <div>
           <label className="block text-sm font-medium text-ink-secondary mb-1.5">
-            Remarques <span className="text-ink-faint">(optionnel)</span>
+            {t('tgr.remarks')} <span className="text-ink-faint">{t('tgr.optional')}</span>
           </label>
           <textarea rows={3}
-            placeholder="Spécificités, clés dans le véhicule, code portail, accès particulier…"
+            placeholder={t('tgr.remarks_ph')}
             value={remarks} onChange={e => setRemarks(e.target.value)}
             className="w-full bg-surface border border rounded-xl px-4 py-3
                        text-ink placeholder-zinc-700 focus:outline-none focus:border-brand resize-none" />
@@ -544,8 +545,8 @@ export default function TGRClient({ user }: { user: any }) {
           className="w-full py-4 bg-brand hover:bg-brand/90 disabled:bg-surface-2
                      text-ink rounded-2xl font-bold text-lg transition-colors">
           {submitting
-            ? <span className="flex items-center justify-center gap-2"><span className="animate-spin">⏳</span> Envoi…</span>
-            : '📤 Soumettre la mission TGR'}
+            ? <span className="flex items-center justify-center gap-2"><span className="animate-spin">⏳</span> {t('tgr.sending')}</span>
+            : t('tgr.submit')}
         </button>
       </div>
       </AmbientBackground>
@@ -559,6 +560,7 @@ function MissionModal({
 }: {
   mission: any; isAdmin: boolean; onClose: () => void; onRefresh: () => void
 }) {
+  const { t } = useT()
   const [acting, setActing] = useState(false)
   const [error,  setError]  = useState<string | null>(null)
   const cfg = STATUS_CONFIG[mission.status] ?? STATUS_CONFIG.pending
@@ -566,10 +568,10 @@ function MissionModal({
 
   const deadlineStr = mission.deadline_date
     ? `${new Date(mission.deadline_date).toLocaleDateString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long' })} ${
-        mission.deadline_slot === 'before_noon' ? 'avant midi' :
-        mission.deadline_slot === 'during_day'  ? 'dans la journée' : ''
+        mission.deadline_slot === 'before_noon' ? t('tgr.before_noon') :
+        mission.deadline_slot === 'during_day'  ? t('tgr.during_day') : ''
       }`
-    : 'Dès que possible'
+    : t('tgr.asap')
 
   const doAction = async (action: 'accept' | 'refuse') => {
     setActing(true); setError(null)
@@ -583,7 +585,7 @@ function MissionModal({
       if (!res.ok) throw new Error(data.error)
       onRefresh()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erreur')
+      setError(err instanceof Error ? err.message : t('tgr.err'))
     } finally {
       setActing(false)
     }
@@ -600,26 +602,26 @@ function MissionModal({
               <img src="/logo-touring.png" alt="Touring" className="h-4 w-auto opacity-70" />
             </div>
             <h2 className="text-ink font-bold text-lg font-mono">{mission.reference}</h2>
-            <span className={`text-xs font-semibold ${cfg.color}`}>{cfg.label}</span>
+            <span className={`text-xs font-semibold ${cfg.color}`}>{t(cfg.label)}</span>
           </div>
           <button onClick={onClose} className="text-ink-muted text-2xl">×</button>
         </div>
 
         <div className="space-y-2 mb-5">
           {[
-            ['Véhicule',    `${mission.plate} — ${mission.brand} ${mission.model}`],
-            ['État',        mission.is_rolling ? '🟢 Roulant' : '🔴 Non roulant'],
-            ['Pick-up',     mission.pickup_address],
-            ['Livraison',   mission.delivery_address],
-            ['Distance',    mission.distance_km ? `${mission.distance_km} km` : null],
-            ['Priorité',    pri?.label + ' — ' + pri?.sub],
-            ['Deadline',    deadlineStr],
-            ['Demandeur',   mission.partner?.name],
-            ['Accepté par', mission.acceptedBy?.name],
-            ['Repris par',  mission.taken_by_name],
-            ['Devis',       mission.odoo_quote_name],
-            ['Remarques',   mission.remarks],
-            ['Date',        new Date(mission.created_at).toLocaleString('fr-BE')],
+            [t('tgr.r_vehicle'),    `${mission.plate} — ${mission.brand} ${mission.model}`],
+            [t('tgr.r_state'),        mission.is_rolling ? t('tgr.rolling') : t('tgr.not_rolling')],
+            [t('tgr.r_pickup'),     mission.pickup_address],
+            [t('tgr.r_delivery'),   mission.delivery_address],
+            [t('tgr.r_distance'),    mission.distance_km ? `${mission.distance_km} km` : null],
+            [t('tgr.r_priority'),    pri ? t(pri.label) + ' — ' + t(pri.sub) : 'undefined — undefined'],
+            [t('tgr.r_deadline'),    deadlineStr],
+            [t('tgr.r_requester'),   mission.partner?.name],
+            [t('tgr.r_accepted_by'), mission.acceptedBy?.name],
+            [t('tgr.r_taken_by'),  mission.taken_by_name],
+            [t('tgr.r_quote'),       mission.odoo_quote_name],
+            [t('tgr.r_remarks'),   mission.remarks],
+            [t('tgr.r_date'),        new Date(mission.created_at).toLocaleString('fr-BE')],
           ].filter(r => r[1]).map(([label, value]) => (
             <div key={label as string} className="flex justify-between py-2 border-b border">
               <span className="text-ink-muted text-sm flex-shrink-0">{label}</span>
@@ -636,11 +638,11 @@ function MissionModal({
           <div className="flex gap-2">
             <button onClick={() => doAction('refuse')} disabled={acting}
               className="flex-1 py-3 bg-red-900/40 border border-red-800 text-red-300 rounded-xl font-medium text-sm disabled:opacity-50">
-              {acting ? '…' : '❌ Refuser'}
+              {acting ? '…' : t('tgr.refuse')}
             </button>
             <button onClick={() => doAction('accept')} disabled={acting}
               className="flex-1 py-3 bg-green-700 hover:bg-green-600 text-ink rounded-xl font-bold text-sm disabled:opacity-50">
-              {acting ? '…' : '✅ Accepter'}
+              {acting ? '…' : t('tgr.accept')}
             </button>
           </div>
         )}
