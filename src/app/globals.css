@@ -35,7 +35,7 @@
   --text-primary:   #1F1A17; /* presque noir, pas pur */
   --text-secondary: #4A413C;
   --text-muted:     #7A6F65;
-  --text-faint:     #A89E92;
+  --text-faint:     #8A8075;   /* plus foncé (relevé 29/11 : 2,5:1 trop pâle) */
 
   /* Ombres (chaudes, pas bleutées) */
   --shadow-sm:   0 1px 2px rgba(31, 26, 23, 0.06), 0 1px 3px rgba(31, 26, 23, 0.04);
@@ -131,7 +131,7 @@
    par EspaceChauffeur.tsx. Le bureau garde le sombre ci-dessus.
    Vice « sage » : fond foncé et texte bien lisible, le néon sur la marque.
    ───────────────────────────────────────────────────────── */
-.theme-dark.espace-chauffeur {
+.theme-dark.vice {
   --brand-rgb:       255 46 136;  /* rose néon */
   --brand-hover-rgb: 230 20 115;
   --brand-soft-rgb:  58 15 40;
@@ -152,7 +152,7 @@
   --text-primary:   #F4ECFF;
   --text-secondary: #CDBFE6;
   --text-muted:     #A291C2;
-  --text-faint:     #7A6A99;
+  --text-faint:     #9585B6;   /* plus clair (relevé 29/11) */
 
   --shadow-sm:   0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-md:   0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 46, 136, 0.06);
@@ -184,7 +184,15 @@
   /* Titres en caractères de jeu (police chargée dans layout.tsx) */
   --font-vice: var(--font-vice-titre);
 }
-.theme-dark.espace-chauffeur body { background-attachment: fixed; }
+.theme-dark.vice body { background-attachment: fixed; }
+/* Allure Vice aussi en mode clair, côté chauffeur (Olivier 29/11/2026, « mode clair aussi en allure Vice ») :
+   titres en caractères de jeu et marque rose, sur le fond clair habituel (lisible au soleil). */
+.theme-light.vice {
+  --brand-rgb:       214 19 106;
+  --brand-hover-rgb: 184 12 90;
+  --brand-soft-rgb:  253 228 240;
+  --font-vice: var(--font-vice-titre);
+}
 
 /* ─────────────────────────────────────────────────────────
    GLOBAL
@@ -198,6 +206,11 @@ html, body {
   height: 100%;
   overscroll-behavior: none;
 }
+/* Fond de la page « racine » aux couleurs du thème (Olivier 29/11/2026, « du flottement en haut et en bas ») : sur iPhone,
+   ce fond apparaît sous la barre d'état et quand on tire la page au-delà du haut ou du bas ; il restait blanc. */
+html { background: var(--bg-page); }
+/* Bande de la barre d'état (heure, batterie) toujours de la couleur de l'en-tête : le contenu qui défile ne passe plus dessous. */
+body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: var(--bg-surface); z-index: 25; pointer-events: none; }
 
 body {
   /* Couleurs pilotées par le thème (light/dark via classe sur <html>).
@@ -282,7 +295,7 @@ body {
 @media (orientation: landscape) and (max-width: 767px) {
   body::before {
     content: "";
-    position: fixed; inset: 0;
+    position: fixed; inset: 0; height: auto; pointer-events: auto;   /* plein écran, malgré la bande de barre d'état plus haut */
     background: #0f172a; z-index: 999998;
   }
   body::after {
@@ -348,3 +361,7 @@ body {
 /* Anciens champs repris tels quels dans les fenêtres au modèle commun (rendues hors de la zone). */
 .fenetre-reglages :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), select) { min-height: 44px; border-radius: .9rem; }
 .fenetre-reglages textarea { border-radius: .9rem; }
+
+/* Libellé de l'espace courant (barre des onglets du bureau revu) : néon en sombre, teinte foncée en clair. */
+.vd-teinte { color: var(--kc); }
+.theme-dark .vd-teinte { color: var(--k); }

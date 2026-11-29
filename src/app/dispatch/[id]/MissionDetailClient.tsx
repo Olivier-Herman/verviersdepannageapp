@@ -1,5 +1,6 @@
 'use client'
 
+import { estSaisie, levee as leveeSaisie } from '@/lib/parc/etat-sortie'
 import ContratAssistance from '@/components/missions/ContratAssistance'
 import { SNC_SUPPLEMENTS, normSupplements } from '@/lib/snc/supplements'
 import SamConversations from '@/components/sam/SamConversations'
@@ -2968,8 +2969,9 @@ export default function MissionDetailClient({
 
         {/* Bandeau "Levée de saisie non confirmée" — Olivier 2026-06-14 : remonté
             en alerte en haut de fiche (était enfoui dans le bloc Restituer). */}
-        {status === 'parked' && ['police_saisie', 'police_rodeo'].includes(initialMission.source)
-          && !(initialMission as any).police_levee_saisie_ok && (
+        {/* Règle unique (src/lib/parc/etat-sortie.ts, 29/11/2026) : la levée de l'encadré « Saisie » compte aussi. */}
+        {status === 'parked' && estSaisie(initialMission as any)
+          && !leveeSaisie(initialMission as any).presente && (
           <div className="px-4 lg:px-8 pt-4">
             <div className="border-2 rounded-xl p-4 flex items-start gap-3 bg-rose-50 border-rose-500">
               <span className="text-2xl">📋</span>
@@ -4243,8 +4245,8 @@ export default function MissionDetailClient({
                   currentTarifHtva={(initialMission as any).redelivery_imposed_htva ?? null}
                   onDone={() => router.refresh()}
                   saisieWarning={
-                    ['police_saisie', 'police_rodeo'].includes(initialMission.source)
-                    && !(initialMission as any).police_levee_saisie_ok
+                    estSaisie(initialMission as any)
+                    && !leveeSaisie(initialMission as any).presente
                   }
                 />
               )}
@@ -4356,8 +4358,7 @@ export default function MissionDetailClient({
                     onClick={() => {
                       if (exitBlocked) { setShowExitProcedure(true); return }
                       const src = initialMission.source
-                      const isSaisie = ['police_saisie', 'police_rodeo'].includes(src)
-                      const leveeManquante = isSaisie && !(initialMission as any).police_levee_saisie_ok
+                      const leveeManquante = estSaisie(initialMission as any) && !leveeSaisie(initialMission as any).presente
                       // Warning saisie : confirmer la levee
                       if (leveeManquante) {
                         if (!confirm('⚠ SAISIE\n\nLa levée de saisie est-elle bien confirmée (documents reçus du Parquet/Police) ?\n\nSi non, ne PAS restituer le véhicule.')) return

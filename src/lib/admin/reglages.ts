@@ -82,7 +82,7 @@ export const RUBRIQUES: ReglageRubrique[] = [
     ecrans: [
       { key: 'tarifs', label: 'Tarifs', desc: 'Grilles des assistances, transports, majorations horaires, évènements.',
         onglets: [
-          { href: '/admin/tarifs',           label: 'Assistances', mots: 'tarif grille forfait km prix assurance' },
+          { href: '/admin/tarifs',           label: 'Assistances', mots: 'tarif grille forfait km prix assurance', superadminOnly: true },
           { href: '/admin/tarifs-transport', label: 'Transport',   mots: 'transport rapatriement gabarit km' },
           { href: '/admin/surcharges',       label: 'Majorations', mots: 'surcharge majoration nuit weekend ferie horaire' },
           { href: '/admin/francofolies',     label: 'Évènements',  mots: 'francofolies spa evenement mal garee', superadminOnly: true },
@@ -109,7 +109,7 @@ export const RUBRIQUES: ReglageRubrique[] = [
       { key: 'accueil', label: 'Accueil', desc: 'Motifs de visite et d’appel, qui reçoit quoi, visites au comptoir, accès des experts.',
         onglets: [
           { href: '/admin/reception-motifs', label: 'Motifs',       mots: 'reception motif visite appel' },
-          { href: '/admin/competences',      label: 'Compétences',  mots: 'competence matrice reception' },
+          { href: '/admin/competences',      label: 'Compétences',  mots: 'competence matrice reception', superadminOnly: true },
           { href: '/admin/visites',          label: 'Visites',      mots: 'visite comptoir expertise bureau' },
           { href: '/admin/experts',          label: 'Experts',      mots: 'expert qr telephone' },
         ] },
@@ -146,7 +146,7 @@ export const RUBRIQUES: ReglageRubrique[] = [
       { key: 'preversions', label: 'Préversions', desc: 'Nouveautés en test et déploiement de la clôture « Action ».',
         onglets: [
           { href: '/admin/preversions', label: 'Nouveautés en test', mots: 'preversion test pilote', superadminOnly: true },
-          { href: '/admin/flux2',       label: 'Flux 2',             mots: 'flux 2 cloture action deploiement' },
+          { href: '/admin/flux2',       label: 'Flux 2',             mots: 'flux 2 cloture action deploiement', superadminOnly: true },
         ] },
     ],
   },
@@ -155,8 +155,8 @@ export const RUBRIQUES: ReglageRubrique[] = [
     ecrans: [
       { key: 'connexions', label: 'État des connexions', desc: 'Liaisons avec AXA et VAB, vérifications à la demande, erreurs.',
         onglets: [
-          { href: '/admin/axa',         label: 'AXA',           mots: 'axa go&assist connexion jeton' },
-          { href: '/admin/vab-console', label: 'VAB',           mots: 'vab comet' },
+          { href: '/admin/axa',         label: 'AXA',           mots: 'axa go&assist connexion jeton', superadminOnly: true },
+          { href: '/admin/vab-console', label: 'VAB',           mots: 'vab comet', superadminOnly: true },
           { href: '/admin/diagnostics', label: 'Vérifications', mots: 'diagnostic verification test mail comex graph', superadminOnly: true },
           { href: '/admin/logs',        label: 'Erreurs',       mots: 'erreur log bug', superadminOnly: true },
         ] },
@@ -164,7 +164,7 @@ export const RUBRIQUES: ReglageRubrique[] = [
         onglets: [
           { href: '/admin/sam-echanges', label: 'Sam / Sonic', mots: 'sam sonic chauffeur conversation', superadminOnly: true },
           { href: '/admin/max-echanges', label: 'Max',         mots: 'max bureau conversation', superadminOnly: true },
-          { href: '/admin/matthieu',     label: 'Matthieu',    mots: 'mecano matthieu conversation' },
+          { href: '/admin/matthieu',     label: 'Matthieu',    mots: 'mecano matthieu conversation', superadminOnly: true },
         ] },
       { key: 'chiffres', label: 'Chiffres', desc: 'Garde de nuit et utilisation de l’app par appareil.',
         onglets: [

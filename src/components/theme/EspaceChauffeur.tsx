@@ -17,12 +17,13 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { majCouleurBarre } from '@/lib/theme/couleur-barre'
 
 const CLE = 'vd_espace'
 const ROUTES_CHAUFFEUR = /^\/(mission|missions-dispo|encaissement|caisse|avance-fonds)(\/|$)/
 
-type Espace = { chauffeur: boolean; pilote: boolean; nouveautes: boolean; pret: boolean }
-const Ctx = createContext<Espace>({ chauffeur: false, pilote: false, nouveautes: false, pret: false })
+type Espace = { chauffeur: boolean; pilote: boolean; nouveautes: boolean; pret: boolean; bureauVice: boolean }
+const Ctx = createContext<Espace>({ chauffeur: false, pilote: false, nouveautes: false, pret: false, bureauVice: false })
 
 function lireCache(): { chauffeur: boolean; pilote: boolean } {
   try {
@@ -36,11 +37,12 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
   const path = usePathname() || ''
   const [etat, setEtat] = useState<{ chauffeur: boolean; pilote: boolean; pret: boolean }>({ chauffeur: false, pilote: false, pret: false })
 
+  const [bureauVice, setBureauVice] = useState(false)
   // Dernier état connu dès le montage, puis réponse du serveur.
-  useEffect(() => { setEtat(e => ({ ...e, ...lireCache() })) }, [])
+  useEffect(() => { setEtat(e => ({ ...e, ...lireCache() })); try { setBureauVice(localStorage.getItem('vd_vice_bureau') === '1') } catch {} }, [])
   useEffect(() => {
     if (status !== 'authenticated') {
-      if (status === 'unauthenticated') { try { localStorage.removeItem(CLE) } catch {} ; setEtat({ chauffeur: false, pilote: false, pret: true }) }
+      if (status === 'unauthenticated') { try { localStorage.removeItem(CLE); localStorage.removeItem('vd_vice_bureau') } catch {} ; setBureauVice(false); setEtat({ chauffeur: false, pilote: false, pret: true }) }
       return
     }
     let fini = false
@@ -49,6 +51,8 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
       .then(j => {
         if (fini || !j) return
         const chauffeur = !!j.chauffeur, pilote = !!j.pilote
+        try { localStorage.setItem('vd_vice_bureau', j.bureauVice ? '1' : '0') } catch {}
+        setBureauVice(!!j.bureauVice)
         try { localStorage.setItem(CLE, chauffeur ? (pilote ? 'chauffeur-pilote' : 'chauffeur') : pilote ? 'pilote' : 'bureau') } catch {}
         setEtat({ chauffeur, pilote, pret: true })
       })
@@ -58,11 +62,23 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
 
   // La classe suit la personne et la page.
   const actif = etat.chauffeur || (etat.pilote && ROUTES_CHAUFFEUR.test(path))
+  // Allure Vice : côté chauffeur, et sur tout le bureau pour les pilotes du bureau revu (29/11/2026).
+  const vice = actif || bureauVice
   useEffect(() => {
     document.documentElement.classList.toggle('espace-chauffeur', actif)
-  }, [actif])
+    document.documentElement.classList.toggle('vice', vice)
+    // Page reconstruite par React (texte différent serveur / navigateur) : on remet les classes perdues.
+    const html = document.documentElement
+    const obs = new MutationObserver(() => {
+      if (html.classList.contains('espace-chauffeur') !== actif) html.classList.toggle('espace-chauffeur', actif)
+      if (html.classList.contains('vice') !== vice) html.classList.toggle('vice', vice)
+    })
+    obs.observe(html, { attributes: true, attributeFilter: ['class'] })
+    majCouleurBarre()   // le sombre côté chauffeur (Vice) n'a pas la même couleur que le sombre du bureau
+    return () => obs.disconnect()
+  }, [actif, vice])
 
-  return <Ctx.Provider value={{ chauffeur: etat.chauffeur, pilote: etat.pilote, nouveautes: etat.pilote, pret: etat.pret }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ chauffeur: etat.chauffeur, pilote: etat.pilote, nouveautes: etat.pilote, pret: etat.pret, bureauVice }}>{children}</Ctx.Provider>
 }
 
 export const useEspaceChauffeur = () => useContext(Ctx)

@@ -268,7 +268,7 @@ export default function RelivraisonClient({ userRole, userName, userEmail, userM
               <span className={`ml-2 ${zone === z.key ? 'text-white/80' : 'text-ink-faint'}`}>{z.count}</span>
             </button>
           ))}
-          <span className="ml-auto hidden sm:inline-block bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-1.5 text-emerald-300 text-xs font-medium">
+          <span className="ml-auto hidden sm:inline-block bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-1.5 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
             🗺️ Tri par tournée
           </span>
         </div>

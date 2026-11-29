@@ -337,12 +337,12 @@ function RequisitoireCard({ item, onAttach, onIgnore, onCreateFiche, onRequalify
               <span className="text-xs text-purple-800 pb-1">La date pilote le gardiennage — vérifie-la avant de lever.</span>
             </div>
           )}
-          {raison && <div className="text-sm bg-sky-50 border border-sky-200 text-sky-900 rounded-xl px-3 py-2"><b>Pourquoi pas rattaché seul :</b> {raison}</div>}
+          {raison && <div className="text-sm bg-sky-50 border border-sky-200 text-sky-900 dark:bg-sky-500/10 dark:border-sky-500/30 dark:text-sky-200 rounded-xl px-3 py-2"><b>Pourquoi pas rattaché seul :</b> {raison}</div>}
           <div className="text-xs font-semibold text-ink-secondary uppercase tracking-wide">{habille && item.candidates.length ? 'Fiche proposée' : 'Fiches proposées'}</div>
           {item.candidates.length === 0 ? (
             <div className="text-sm text-ink-faint">Aucune fiche ne correspond automatiquement. Rattache manuellement ci-dessous.</div>
           ) : montres.map((c, ci) => (
-            <div key={c.mission_id} className={`flex items-center justify-between gap-3 border rounded-xl px-3 py-2 flex-wrap ${habille && ci === 0 ? 'border-emerald-300 bg-emerald-50/60' : ''}`}>
+            <div key={c.mission_id} className={`flex items-center justify-between gap-3 border rounded-xl px-3 py-2 flex-wrap ${habille && ci === 0 ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-500/10' : ''}`}>
               <div className="min-w-0 text-sm">
                 <span className="font-semibold text-ink">Fiche {c.mission_number || c.mission_id.slice(0, 8)}</span>
                 <span className="text-ink-secondary"> · {c.vehicle_plate || '—'} · {[c.vehicle_brand, c.vehicle_model].filter(Boolean).join(' ') || '—'}</span>

@@ -20,7 +20,7 @@ export default async function FourriereDomainePage() {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login?callbackUrl=/fourriere/domaine')
   const user = session.user as any
-  if (user.role !== 'superadmin') redirect('/dashboard?error=access_denied')
+  if (user.role !== 'superadmin' && !(user.modules || []).includes('domaine')) redirect('/dashboard?error=access_denied')   // accès « Domaine et ventes » (29/11/2026)
 
   // Préversion ma_journee (Q5, Olivier 11/11/2026) : écran à trois onglets.
   if (await isPreviewOn('ma_journee', user.role, user.id)) {

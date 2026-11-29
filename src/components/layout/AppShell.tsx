@@ -22,6 +22,8 @@ import MobileNavDrawer from './MobileNavDrawer'
 import NavPalette from './NavPalette'
 import AppNavMini from './AppNavMini'
 import MobileTabBar from './MobileTabBar'
+import ChromeVice from './ChromeVice'
+import { buildNavTree } from './nav-tree'
 import MenuBasChauffeur from '@/components/chauffeur/MenuBasChauffeur'
 import WorkModeButton from './WorkModeButton'
 import { chauffeurModules, type WorkMode } from '@/lib/work-mode-view'
@@ -193,14 +195,21 @@ export default function AppShell({
   // NOUVEL onglet — l'écran courant reste en place. window.open est appelé dans
   // le geste clavier lui-même, jamais après un await (sinon bloqué en pop-up).
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // Bureau sans menu latéral (préversion bureau_v2, 29/11/2026) : pas pour un chauffeur ni en mode Chauffeur.
+  const bureauVice = espace.bureauVice && !menuChauffeur && !enChauffeur
   useEffect(() => {
+    if (bureauVice) {
+      const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(true) } }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }
     if (!navV2) return
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); window.open('/recherche', '_blank', 'noopener') }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navV2])
+  }, [navV2, bureauVice])
   const { theme, toggleTheme, mounted } = useTheme()
   const { onDuty, setOnDuty, isLockedByDuty } = useOnDutyPing()
   // GPS piloté par les attributions (économie batterie) — monté UNE seule fois
@@ -222,6 +231,53 @@ export default function AppShell({
       <NotificationsProvider userId={userId || null}>
         <div>{children}</div>
       </NotificationsProvider>
+    )
+  }
+
+  if (bureauVice) {
+    return (
+     <InShell.Provider value={true}>
+     <NotificationsProvider userId={userId || null}>
+      <WatchPairingBridge />
+      <EspecesAlert />
+      <div className="min-h-screen flex flex-col">
+        <ChromeVice
+          modules={buildNavTree(visibleNav, navRole, navModules, true, navFlags)}
+          badges={navBadges}
+          userName={userName}
+          onPalette={() => setPaletteOpen(true)}
+          onEspaces={() => setDrawerOpen(true)}
+          outils={<>{work.available && <WorkModeButton mode={work.mode} />}<DispatchAlertBadge userRole={navRole} /><TruckSwitcherIcon /></>}
+          profil={<>
+            <UserBlock userName={userName} userRole={userRole} userId={userId} userEmail={userEmail} />
+            <StatusToggle onDuty={onDuty} setOnDuty={setOnDuty} isLockedByDuty={isLockedByDuty} />
+            <FooterActions theme={theme} toggleTheme={toggleTheme} mounted={mounted} />
+          </>}
+        />
+        <MobileNavDrawer
+          open={drawerOpen} onClose={() => setDrawerOpen(false)}
+          userName={userName} userRole={navRole} userRoles={navRoles} userEmail={userEmail} userId={userId} userModules={navModules}
+          navBadges={navBadges} navV2={true} espaces={true} flags={navFlags} navNow={navNow} navFavs={navFavs}
+          onToggleFavorite={toggleFavorite} onOpenPalette={() => { setDrawerOpen(false); setPaletteOpen(true) }}
+        />
+        <NavPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} espaces={true} flags={navFlags}
+          items={visibleNav} userRole={navRole} userModules={navModules} now={navNow} badges={navBadges} />
+        <VehicleCheckBanner />
+        <TruckCheckPopup />
+        <FinesMonthlyRecap />
+        <main className="flex-1 min-w-0 pb-24 lg:pb-6">
+          {/* Pas de titre de charpente : l'onglet allumé dit où l'on est et chaque page a déjà son grand titre (sinon deux fois « À facturer »). */}
+          {(headerExtra || ancienAff) && (
+            <div className="max-w-[1500px] mx-auto px-3 lg:px-6 pt-5 flex flex-wrap items-end gap-x-4 gap-y-2">
+              {ancienAff && <span className="rounded-full bg-stone-200 text-stone-800 text-xs font-semibold px-2 py-0.5">Ancien affichage</span>}
+              {headerExtra && <div className="flex-1 min-w-0">{headerExtra}</div>}
+            </div>
+          )}
+          {children}
+        </main>
+      </div>
+     </NotificationsProvider>
+     </InShell.Provider>
     )
   }
 
@@ -351,11 +407,20 @@ export default function AppShell({
             (Dashboard inclus) est accessible via le burger. */}
         <div className="lg:hidden bg-surface border-b px-4 pt-12 pb-3 safe-top sticky top-0 z-20">
           <div className="flex items-center gap-3 mb-2">
+            {/* Espace chauffeur revu (Olivier 29/11/2026) : pour un chauffeur, les trois lignes ramènent au tableau de bord
+                « menu de jeu » ; sur le tableau de bord lui-même, elles ouvrent le menu complet (comme « Plus »). */}
+            {menuChauffeur && espace.chauffeur && cheminAS !== '/dashboard' ? (
+              <Link href="/dashboard" aria-label="Tableau de bord"
+                className="w-10 h-10 flex items-center justify-center bg-surface-hover rounded-md text-ink flex-shrink-0">
+                <Menu size={18} />
+              </Link>
+            ) : (
             <button onClick={() => setDrawerOpen(true)}
               aria-label="Ouvrir le menu"
               className="w-10 h-10 flex items-center justify-center bg-surface-hover rounded-md text-ink flex-shrink-0">
               <Menu size={18} />
             </button>
+            )}
             <Link
               href="/dashboard"
               title="Retour au dashboard"
@@ -545,9 +610,8 @@ export function FooterActions({
     ? 'group relative w-full flex items-center justify-center p-2 rounded-md text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors'
     : 'flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors'
 
-  // Côté chauffeur, le sombre s'appelle « Vice » (Olivier 29/11/2026).
-  const { chauffeur } = useEspaceChauffeur()
-  const sombre = chauffeur ? 'Mode Vice' : 'Mode sombre'
+  // Les noms restent « Clair » et « Sombre » : l'allure Vice vaut pour les deux modes (Olivier 29/11/2026).
+  const sombre = 'Mode sombre'
   const themeLabel = theme === 'light' ? sombre : 'Mode clair'
 
   return (
@@ -560,7 +624,7 @@ export function FooterActions({
         className={btnCls}
       >
         {mounted && (theme === 'light' ? <Moon size={14} /> : <Sun size={14} />)}
-        {!collapsed && <span>{mounted ? (theme === 'light' ? (chauffeur ? 'Vice' : 'Sombre') : 'Clair') : 'Thème'}</span>}
+        {!collapsed && <span>{mounted ? (theme === 'light' ? 'Sombre' : 'Clair') : 'Thème'}</span>}
         {collapsed && <span className={TOOLTIP_CLS}>{themeLabel}</span>}
       </button>
       <button

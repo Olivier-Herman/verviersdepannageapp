@@ -66,7 +66,7 @@ export default function GardeConfigClient({ userRole, userName, userEmail, userM
         ))}
         {!cfg[k].length && <p className="text-ink-muted text-sm italic">Aucun chauffeur dans cette rotation.</p>}
       </div>
-      <select value="" onChange={e => { addTo(k, e.target.value); e.currentTarget.value = '' }} className="w-full bg-bg border rounded-lg px-3 py-2 text-sm text-ink">
+      <select value="" onChange={e => { addTo(k, e.target.value); e.currentTarget.value = '' }} className="w-full bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink">
         <option value="">+ Ajouter un chauffeur (peut être ajouté plusieurs fois)…</option>
         {drivers.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
       </select>
@@ -87,22 +87,22 @@ export default function GardeConfigClient({ userRole, userName, userEmail, userM
 
         <div className="bg-surface border rounded-2xl p-5 grid sm:grid-cols-2 gap-4">
           <label className="block"><span className="text-ink-muted text-xs">Semaine de référence (un lundi)</span>
-            <input type="date" value={cfg.anchor_monday} onChange={e => set('anchor_monday', e.target.value)} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
+            <input type="date" value={cfg.anchor_monday} onChange={e => set('anchor_monday', e.target.value)} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
             <span className="text-[11px] text-ink-muted">= la semaine où le 1er de chaque rotation est de garde.</span></label>
           <label className="block"><span className="text-ink-muted text-xs">Homme de nuit fixe (1er départ sauf mercredi)</span>
-            <select value={cfg.night_fixed || ''} onChange={e => set('night_fixed', e.target.value || null)} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink">
+            <select value={cfg.night_fixed || ''} onChange={e => set('night_fixed', e.target.value || null)} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink">
               <option value="">— aucun —</option>
               {drivers.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select></label>
           <div className="sm:col-span-2 flex flex-wrap items-end gap-3">
             <div className="flex items-center gap-1 text-ink-muted text-xs"><Sun size={13} /> Jour</div>
-            <input type="time" value={cfg.day_start} onChange={e => set('day_start', e.target.value)} className="bg-bg border rounded-lg px-2 py-1.5 text-sm text-ink" />
+            <input type="time" value={cfg.day_start} onChange={e => set('day_start', e.target.value)} className="bg-surface-2 border rounded-lg px-2 py-1.5 text-sm text-ink" />
             <span className="text-ink-muted">→</span>
-            <input type="time" value={cfg.day_end} onChange={e => set('day_end', e.target.value)} className="bg-bg border rounded-lg px-2 py-1.5 text-sm text-ink" />
+            <input type="time" value={cfg.day_end} onChange={e => set('day_end', e.target.value)} className="bg-surface-2 border rounded-lg px-2 py-1.5 text-sm text-ink" />
             <div className="flex items-center gap-1 text-ink-muted text-xs ml-4"><Moon size={13} /> Nuit</div>
-            <input type="time" value={cfg.night_start} onChange={e => set('night_start', e.target.value)} className="bg-bg border rounded-lg px-2 py-1.5 text-sm text-ink" />
+            <input type="time" value={cfg.night_start} onChange={e => set('night_start', e.target.value)} className="bg-surface-2 border rounded-lg px-2 py-1.5 text-sm text-ink" />
             <span className="text-ink-muted">→</span>
-            <input type="time" value={cfg.night_end} onChange={e => set('night_end', e.target.value)} className="bg-bg border rounded-lg px-2 py-1.5 text-sm text-ink" />
+            <input type="time" value={cfg.night_end} onChange={e => set('night_end', e.target.value)} className="bg-surface-2 border rounded-lg px-2 py-1.5 text-sm text-ink" />
           </div>
         </div>
 
@@ -126,17 +126,17 @@ export default function GardeConfigClient({ userRole, userName, userEmail, userM
             {!(cfg.exceptions || []).length && <p className="text-ink-muted text-sm italic">Aucune exception.</p>}
           </div>
           <div className="grid sm:grid-cols-2 gap-2">
-            <select value={exForm.scope} onChange={e => setExForm({ ...exForm, scope: e.target.value })} className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink">
+            <select value={exForm.scope} onChange={e => setExForm({ ...exForm, scope: e.target.value })} className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink">
               <option value="week">Semaine entière</option>
               <option value="night">Nuit précise (1er départ)</option>
             </select>
-            <input type="date" value={exForm.date} onChange={e => setExForm({ ...exForm, date: e.target.value })} className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
-            <select value={exForm.user_id} onChange={e => setExForm({ ...exForm, user_id: e.target.value })} className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink">
+            <input type="date" value={exForm.date} onChange={e => setExForm({ ...exForm, date: e.target.value })} className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
+            <select value={exForm.user_id} onChange={e => setExForm({ ...exForm, user_id: e.target.value })} className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink">
               <option value="">Remplaçant…</option>
               {drivers.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
-            <input value={exForm.note} onChange={e => setExForm({ ...exForm, note: e.target.value })} placeholder="Motif (optionnel)" className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
-            <button onClick={addException} disabled={!exForm.date || !exForm.user_id} className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-bg disabled:opacity-50"><Plus size={15} /> Ajouter l'exception</button>
+            <input value={exForm.note} onChange={e => setExForm({ ...exForm, note: e.target.value })} placeholder="Motif (optionnel)" className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
+            <button onClick={addException} disabled={!exForm.date || !exForm.user_id} className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-surface-2 disabled:opacity-50"><Plus size={15} /> Ajouter l'exception</button>
           </div>
           <p className="text-[11px] text-ink-muted mt-2">Pour une « semaine », n'importe quel jour de la semaine visée suffit (on prend le lundi). N'oublie pas d'<b>enregistrer</b>.</p>
         </div>

@@ -73,7 +73,13 @@ async function ancienAffichage(): Promise<boolean> {
 }
 
 export async function isPreviewOn(key: string, role: string | null | undefined, userId?: string | null): Promise<boolean> {
-  const mode = await getFlagMode(key)
+  let mode = await getFlagMode(key)
+  // Ouverture programmée (Olivier 29/11/2026 : « on ouvre à tout le monde demain à 8 h ») : en mode « all » avec une date
+  // d'application FUTURE, seuls les pilotes la voient jusqu'à cette date, puis tout le monde, sans autre intervention.
+  if (mode === 'all') {
+    const depuis = await getFlagAppliesFrom(key)
+    if (depuis && Date.now() < Date.parse(depuis)) mode = 'off'
+  }
   if (mode !== 'all' && await ancienAffichage()) return false
   return previewVisible(mode, role, userId, userId ? await getFlagPilots(key) : undefined)
 }

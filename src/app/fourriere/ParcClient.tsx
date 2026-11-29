@@ -109,9 +109,9 @@ export function readVehicle(v: V, opts: { zonesSeules?: boolean } = {}): Reading
   if (legacy) return { ...base, who: 'nous', headline: 'Fiche d\'avant VD Soft — à qualifier', detail: `Entré le ${fmtY(v.entered_at)} (${v.nights} nuits). Saisie, AVP, épave, ou déjà sorti ? Le choix se fait sur la fiche (source), le véhicule entre alors dans son circuit.`, primary: { label: 'Qualifier', kind: 'qualify', href: `/dispatch/${v.id}`, tone: 'brand' } }
   if (v.destruction) return { ...base, who: 'nous', headline: `Dossier de destruction ${v.destruction.status ? `· ${v.destruction.status}` : 'ouvert'}`, detail: 'Présentation, frais à la date de présentation, épaviste.', primary: { label: 'Ouvrir le dossier', kind: 'destruction', href: '/fourriere/destruction/dossiers', tone: 'ghost' } }
   if (opts.zonesSeules && v.domaine_remise_date && v.domaine_hors_zone) return { ...base, who: 'nous', headline: `Remis au Domaine le ${fmtY(v.domaine_remise_date)} — à mettre en zone ${v.zone_domaine || 'Domaine'}`, detail: 'Tous les véhicules remis se regroupent dans la zone Domaine. Écran Domaine › Remises : tous d\'un coup.', primary: { label: 'Changer de zone', kind: 'zone', tone: 'brand' } }
-  if (v.domaine_remise_date) return { ...base, who: 'eux', headline: `Remis au Domaine le ${fmtY(v.domaine_remise_date)} — enlèvement attendu`, detail: v.domaine_enlevement_date ? `Enlèvement prévu le ${fmtY(v.domaine_enlevement_date)}.` : 'Date d\'enlèvement pas encore connue.', primary: { label: 'Domaine', kind: 'link', href: '/fourriere/domaine', tone: 'ghost' } }
+  if (v.domaine_remise_date) return { ...base, who: 'eux', headline: `Remis au Domaine le ${fmtY(v.domaine_remise_date)} — enlèvement attendu`, detail: v.domaine_enlevement_date ? `Enlèvement prévu le ${fmtY(v.domaine_enlevement_date)}.` : 'Date d\'enlèvement pas encore connue.', primary: { label: 'Domaine', kind: 'link', href: '/fourriere/sorties?onglet=domaine', tone: 'ghost' } }
   if (v.redelivery) return { ...base, who: 'veille', headline: `Relivraison programmée${v.redelivery.at ? ` le ${fmtY(v.redelivery.at)}` : ''}`, detail: v.redelivery_address ? `Vers ${v.redelivery_address}.` : undefined }
-  if (v.abandon_at && !saisie) return { ...base, who: 'nous', headline: `Abandon signé le ${fmtY(v.abandon_at)} — épave ou vente ?`, detail: 'Le véhicule est à nous : destruction (dossier) ou mise en vente sur le site.', primary: { label: 'Mettre en vente', kind: 'sell', href: '/admin/ventes', tone: 'ghost' } }
+  if (v.abandon_at && !saisie) return { ...base, who: 'nous', headline: `Abandon signé le ${fmtY(v.abandon_at)} — épave ou vente ?`, detail: 'Le véhicule est à nous : destruction (dossier) ou mise en vente sur le site.', primary: { label: 'Mettre en vente', kind: 'sell', href: '/fourriere/sorties?onglet=ventes', tone: 'ghost' } }
   if (saisie) {
     if (!v.requisitoire_ok) {
       if (!v.officer_partner_id) return { ...base, who: 'nous', headline: 'Réquisitoire manquant — policier non identifié', detail: `${v.nights} nuits de gardiennage bloquées${v.officer_name ? ` · nom relevé : « ${v.officer_name} »` : ''}. Lie le policier (contact Odoo) ; le robot le relance ensuite, ou il se l'attribue via son portail.`, primary: { label: 'Identifier le policier', kind: 'officer', tone: 'brand' } }
@@ -134,10 +134,10 @@ export function readVehicle(v: V, opts: { zonesSeules?: boolean } = {}): Reading
 // Bande de couleur à gauche de la carte (habillage, préversion ma_journee) : qui a la main.
 const BAND: Record<Who, string> = { nous: 'border-l-amber-500', robot: 'border-l-violet-500', eux: 'border-l-sky-500', veille: 'border-l-slate-300' }
 const WHO: Record<Who, { label: string; cls: string; dot: string }> = {
-  nous:   { label: 'À nous',   cls: 'bg-amber-50 border-amber-300 text-amber-900',   dot: 'bg-amber-500' },
-  robot:  { label: 'Robot',    cls: 'bg-violet-50 border-violet-300 text-violet-900', dot: 'bg-violet-500' },
-  eux:    { label: 'Chez eux', cls: 'bg-sky-50 border-sky-300 text-sky-900',         dot: 'bg-sky-500' },
-  veille: { label: 'En veille', cls: 'bg-slate-50 border-slate-200 text-slate-700',  dot: 'bg-slate-400' },
+  nous:   { label: 'À nous',   cls: 'bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-500/10 dark:border-amber-500/40 dark:text-amber-200',   dot: 'bg-amber-500' },
+  robot:  { label: 'Robot',    cls: 'bg-violet-50 border-violet-300 text-violet-900 dark:bg-violet-500/10 dark:border-violet-500/40 dark:text-violet-200', dot: 'bg-violet-500' },
+  eux:    { label: 'Chez eux', cls: 'bg-sky-50 border-sky-300 text-sky-900 dark:bg-sky-500/10 dark:border-sky-500/40 dark:text-sky-200',         dot: 'bg-sky-500' },
+  veille: { label: 'En veille', cls: 'bg-slate-50 border-slate-200 text-slate-700 dark:bg-surface-2 dark:border-default dark:text-ink-secondary',  dot: 'bg-slate-400' },
 }
 const TONE = { brand: 'bg-brand hover:bg-brand-hover text-white', ghost: 'bg-surface hover:bg-surface-hover border text-ink', sky: 'bg-sky-600 hover:bg-sky-700 text-white' }
 const STEP: Record<StepState, { dot: string; text: string }> = {
@@ -169,6 +169,11 @@ function Timeline({ steps }: { steps: Step[] }) {
 type Filter = 'all' | Who
 export default function ParcClient({ userRole, userName, userEmail, userModules, journee = false }: { userRole: string; userName: string; userEmail?: string | null; userModules: string[]; journee?: boolean }) {
   const [rows, setRows] = useState<V[]>([])
+  // Un bouton ne s'affiche que si sa page s'ouvre pour la personne (Olivier 29/11/2026) :
+  // Domaine = superadmin ou accès « Domaine et ventes » ; mise en vente = admin, ou accès ventes, facturation, Domaine et ventes.
+  const peutDomaine = userRole === 'superadmin' || userModules.includes('domaine')
+  const peutVendre  = ['admin', 'superadmin'].includes(userRole) || ['ventes', 'facturation', 'domaine'].some(m => userModules.includes(m))
+  const boutonPermis = (p: Reading['primary']) => !p ? p : (p.href?.includes('onglet=domaine') && !peutDomaine) || (p.kind === 'sell' && !peutVendre) ? undefined : p
   const [zones, setZones] = useState<{ key: string; label: string; waiting?: boolean }[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<Filter>('nous')
@@ -244,7 +249,7 @@ export default function ParcClient({ userRole, userName, userEmail, userModules,
     catch (e: any) { setMsg(`⚠ ${e.message}`) } finally { setBusy(null) }
   }
   const primary = (v: V, r: Reading) => {
-    const p = r.primary; if (!p) return
+    const p = boutonPermis(r.primary); if (!p) return
     if (p.kind === 'officer') { setOfficerFor(officerFor === v.id ? null : v.id); setOfficerName(v.officer_name || '') }
     else if (p.kind === 'relance') relance(v)
     else if (p.kind === 'fiche') setFiche(v.id)
@@ -328,7 +333,7 @@ export default function ParcClient({ userRole, userName, userEmail, userModules,
           : visible.length === 0 ? (
             <div className="bg-surface border rounded-2xl p-10 text-center text-ink-muted"><p className="text-4xl mb-2">{filter === 'nous' ? '🎉' : '🚓'}</p><p className="font-medium text-ink">{q ? 'Aucun véhicule au parc pour cette recherche' : filter === 'nous' ? 'Rien ne nous attend' : 'Aucun véhicule ici'}</p>{journee && q && <Link href={`/fourriere/recherche?q=${encodeURIComponent(q)}`} className="inline-flex items-center mt-3 min-h-[44px] px-4 rounded-xl bg-brand text-white text-sm font-bold">Chercher aussi dans les véhicules sortis</Link>}</div>
           ) : visible.map(v => {
-            const r = readings.get(v.id)!; const who = WHO[r.who]; const isOpen = open.has(v.id); const p = r.primary
+            const r = readings.get(v.id)!; const who = WHO[r.who]; const isOpen = open.has(v.id); const p = boutonPermis(r.primary)
             return (
               <div key={v.id} className={journee ? `bg-surface border border-l-[8px] ${BAND[r.who]} rounded-2xl overflow-hidden shadow-sm` : 'bg-surface border rounded-2xl overflow-hidden'}>
                 <div className="px-4 pt-3.5 pb-3 flex items-start justify-between gap-3 flex-wrap">

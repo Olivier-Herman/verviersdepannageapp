@@ -17,6 +17,8 @@ import { buildDossier }      from '@/lib/dossier/build'
 import { loadMissionFiche }  from '@/lib/missions/load-fiche-props'
 import AppShell              from '@/components/layout/AppShell'
 import DossierGroups         from './DossierGroups'
+import EnteteDossierV2      from './EnteteDossierV2'
+import { lireEnteteV2 }      from '@/lib/dossier/entete-v2'
 
 export const dynamic    = 'force-dynamic'
 export const revalidate = 0
@@ -29,6 +31,7 @@ export default async function DossierPage({ params, searchParams }: { params: { 
 
   const allowed = role === 'superadmin' || (await isPreviewOn('dossier_view', role, u.id))
   const restitutionV2 = await isPreviewOn('restitution_v2', role, u.id)
+  const bureauV2 = await isPreviewOn('bureau_v2', role, u.id)   // refonte du bureau : Olivier Herman, Mobi, Jona (29/11/2026)
   if (!allowed) redirect(`/dispatch/${params.id}`)
 
   const sb = createAdminClient()
@@ -62,13 +65,22 @@ export default async function DossierPage({ params, searchParams }: { params: { 
     googleMapsKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
   }
 
+  const entete = bureauV2
+    ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), dossier.totals, !!(dossier as any).paid).catch(() => null)
+    : null
+  const vehicule = [dossier.vehicle?.brand, dossier.vehicle?.model].filter(Boolean).join(' ') || null
+
   // ?open=<mission_id> (QR étiquette → gardiennage en cours) ; sinon le dernier groupe.
   const openId = searchParams?.open || params.id
   const startCollapsed = searchParams?.open === 'none'   // recherche : tous les groupes repliés
 
   return (
     <AppShell title={`Dossier ${dossier.ref}`} userName={u.name || ''} userEmail={u.email || undefined} userId={u.id} userRole={role} userModules={u.modules || []}>
-      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} />
+      {/* La largeur du dossier ne pousse plus la page (téléphone : tout débordait à droite, en-tête compris). */}
+      <div className="w-full min-w-0 max-w-full overflow-x-hidden [contain:inline-size]">
+      {entete && <EnteteDossierV2 d={entete} plaque={dossier.vehicle?.plate || null} vehicule={vehicule} reference={dossier.ref} />}
+      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2} />
+      </div>
     </AppShell>
   )
 }

@@ -23,7 +23,7 @@ import { createAdminClient } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
 
-const MODULES = ['ventes', 'facturation']
+const MODULES = ['ventes', 'facturation', 'domaine']
 
 async function guard() {
   const session = await getServerSession(authOptions)

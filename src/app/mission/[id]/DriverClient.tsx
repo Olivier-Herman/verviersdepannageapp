@@ -1776,6 +1776,21 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
     finally { setLoading(false) }
   }
 
+  // « En route » touché sur le tableau de bord chauffeur (Olivier 29/11/2026) : la fiche s'ouvre avec ?go=on_way et fait
+  // exactement ce que fait son propre bouton « En route » (choix du GPS / copilote), une seule fois.
+  const goOnWayFait = useRef(false)
+  useEffect(() => {
+    if (goOnWayFait.current || isReadOnly || M.status !== 'accepted') return
+    const u = new URL(window.location.href)
+    if (u.searchParams.get('go') !== 'on_way') return
+    goOnWayFait.current = true
+    u.searchParams.delete('go'); window.history.replaceState(null, '', u.toString())
+    if (!rel && M.incident_address) setCopilote('on_way')
+    else if (initNav) api('on_way')
+    else setShowNav(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [M.status])
+
   // ── API silencieuse (sans reload — pour réordonnement) ───────────────────
   const apiSilent = async (action: string, extra = {}) => {
     try {

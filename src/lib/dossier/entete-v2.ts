@@ -1,0 +1,82 @@
+// En-tête du dossier revu (refonte du bureau, Olivier 29/11/2026, maquette LBVfTqq1NZH3jJXQGMu99c) : tout ce qui se lit
+// d'un coup d'œil avant les actions A, B, C. Lecture seule.
+//  - verdict : retenu ou peut sortir, avec la raison (règle unique src/lib/parc/etat-sortie.ts) ;
+//  - « ce qu'il faut pour sortir » : chaque condition, cochée ou non ;
+//  - remarques du bureau : toute remarque ÉCRITE PAR UNE PERSONNE (remarque classique ou de facturation, Olivier 29/11) ;
+//    les remarques automatiques (sans auteur) et celles de l'assistance ou du chauffeur n'allument pas le bandeau ;
+//  - paiement : assistance, frais de justice, payé, ou montant à encaisser (les dispatchers voient le tampon et ce montant,
+//    pas le détail des prix — Olivier 29/11).
+import { etatSortie, estSaisie, levee, type ConditionSortie, type EtatSortie } from '@/lib/parc/etat-sortie'
+import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-control'
+
+export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
+export interface EnteteDossierV2 {
+  auParc: boolean
+  etat: EtatSortie
+  raison: string
+  conditions: ConditionSortie[]
+  remarques: RemarqueBureau[]
+  paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
+  photos: string[]
+  fiche: { libelle: string; valeur: string }[]
+}
+
+export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean): Promise<EnteteDossierV2 | null> {
+  const { data: m } = await sb.from('incoming_missions')
+    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin')
+    .eq('id', rootId).maybeSingle()
+  if (!m) return null
+  const ids = missionIds.length ? missionIds : [rootId]
+  const [{ data: derogs }, ec, { data: r1 }, { data: r2 }, { data: legsParc }] = await Promise.all([
+    sb.from('derogation_requests').select('kind, status').eq('mission_id', rootId).eq('kind', 'blk').eq('status', 'approved'),
+    getExitControlState(sb, rootId).catch(() => null),
+    sb.from('mission_remarks').select('text, created_by, created_at').in('mission_id', ids).not('created_by', 'is', null).order('created_at', { ascending: false }).limit(15),
+    sb.from('mission_billing_remarks').select('text, created_by, created_at').in('mission_id', ids).not('created_by', 'is', null).order('created_at', { ascending: false }).limit(15),
+    sb.from('incoming_missions').select('id').in('id', ids).eq('status', 'parked').limit(1),
+  ])
+  const auParc = m.status === 'parked' || !!(legsParc || []).length
+  const e = etatSortie(m, {
+    blocageLeve: !!(derogs || []).length,
+    controleSortie: ec ? { arme: !!(ec as any).armed, autorise: !!(ec as any).allowed, raison: (ec as any).reason } : null,
+  })
+  const raison = e.etat === 'retenu'
+    ? e.manque.map(c => c.id === 'levee' ? (levee(m).presente ? `Saisie, ${c.detail.charAt(0).toLowerCase()}${c.detail.slice(1).replace(/\.$/, '')}` : 'Saisie sans levée au dossier')
+        : c.detail.replace(/\.$/, '')).join(' · ') + '.'
+    : estSaisie(m) ? 'Saisie levée : le propriétaire peut reprendre son véhicule.' : 'Rien ne retient ce véhicule.'
+
+  // Les notes automatiques de l'app (réquisitoire annexé, source changée, mail parti…) commencent par un pictogramme
+  // et portent le nom de la personne qui a déclenché l'action : elles ne sont pas des remarques du bureau.
+  const auto = (t: string) => /^\s*\p{Extended_Pictographic}/u.test(t)
+  const brut = [...((r1 || []) as any[]).map(r => ({ ...r, facturation: false })), ...((r2 || []) as any[]).map(r => ({ ...r, facturation: true }))]
+    .filter(r => !auto(String(r.text || ''))).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 4)
+  const auteurs = Array.from(new Set(brut.map(r => r.created_by)))
+  const { data: us } = auteurs.length ? await sb.from('users').select('id, name').in('id', auteurs) : { data: [] }
+  const nom = (id: string) => ((us || []) as any[]).find(u => u.id === id)?.name || '—'
+  const remarques: RemarqueBureau[] = brut.map(r => ({ texte: String(r.text || '').trim(), auteur: nom(r.created_by), quand: r.created_at, facturation: r.facturation }))
+
+  const fmt = (n: number) => n.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
+  let paiement: EnteteDossierV2['paiement']
+  if (estSaisie(m) && m.levee_saisie_payer !== 'client' && !(e.etat === 'libre' && totaux.due_tvac > 0.005))
+    paiement = { genre: 'frais_justice', titre: 'FRAIS DE JUSTICE', montant: null, detail: 'Porté sur l’état de frais : rien à réclamer à la personne.' }
+  // isAssistanceSource laisse passer les fiches parc, garage, inconnues ou reprises d'Odoo : elles montrent leur montant réel.
+  else if (isAssistanceSource(m.source) && !/^(legacy|fourriere|garage|unknown)/.test(String(m.source || '')))
+    paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: 'Pris en charge par l’assistance : rien à réclamer au client.' }
+  else if (paye) paiement = { genre: 'paye', titre: 'PAYÉ', montant: null, detail: 'Dossier réglé.' }
+  else if (totaux.due_tvac > 0.005) paiement = { genre: 'du', titre: 'NON PAYÉ', montant: totaux.due_tvac, detail: `À encaisser : ${fmt(totaux.due_tvac)} TVAC${totaux.collected > 0.005 ? ` · déjà encaissé ${fmt(totaux.collected)}` : ''}.` }
+  else paiement = { genre: 'rien', titre: 'RIEN À ENCAISSER', montant: null, detail: totaux.collected > 0.005 ? `Encaissé sur place : ${fmt(totaux.collected)}.` : 'Aucun montant dû pour l’instant.' }
+
+  // Fiche d'identité du véhicule (maquette : photo + quelques lignes).
+  const { data: srcCat } = await sb.from('mission_source_catalog').select('label').eq('key', m.source).maybeSingle()
+  const jour = (d?: string | null) => d ? new Date(d).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' }) : null
+  const place = [m.parc_zone_key, m.parc_row_number, m.parc_slot_index].filter((v: any) => v !== null && v !== undefined && v !== '').join(' · ')
+  const fiche = [
+    { libelle: 'Source', valeur: (srcCat as any)?.label || m.source || '' },
+    { libelle: 'Client', valeur: m.client_name || '' },
+    { libelle: 'Lieu', valeur: m.incident_city || '' },
+    { libelle: 'Au parc depuis', valeur: auParc ? (jour(m.parked_at || m.received_at) || '') : '' },
+    { libelle: 'Place', valeur: auParc ? place : '' },
+    { libelle: 'Châssis', valeur: m.vehicle_vin || '' },
+  ].filter(l => l.valeur)
+  const photos = Array.isArray(m.driver_photos) ? (m.driver_photos as any[]).filter(p => typeof p === 'string' && p.startsWith('https://')) : []
+  return { auParc, etat: e.etat, raison, conditions: e.conditions, remarques, paiement, photos, fiche }
+}

@@ -80,8 +80,8 @@ export default function PersonnelCalendar() {
                   <div key={di} className={`min-h-[64px] rounded-lg border p-1 ${weekend ? 'bg-surface-2/50' : 'bg-surface'} ${ds === todayStr ? 'ring-1 ring-brand' : ''}`}>
                     <div className={`text-[11px] mb-0.5 ${ds === todayStr ? 'text-brand font-bold' : 'text-ink-muted'}`}>{d}</div>
                     <div className="flex flex-col gap-0.5">
-                      {g?.weekly_garde_name && <span className="text-[9px] leading-tight px-1 py-0.5 rounded truncate bg-sky-500/15 text-sky-700 border border-sky-500/30" title={`Garde semaine (jour+nuit, 2e départ) : ${g.weekly_garde_name}`}>🛡 {prenom(g.weekly_garde_name)}</span>}
-                      {g?.night_first_name && <span className="text-[9px] leading-tight px-1 py-0.5 rounded truncate bg-indigo-500/15 text-indigo-700 border border-indigo-500/30" title={`1er départ nuit : ${g.night_first_name}`}>🌙 {prenom(g.night_first_name)}</span>}
+                      {g?.weekly_garde_name && <span className="text-[9px] leading-tight px-1 py-0.5 rounded truncate bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30" title={`Garde semaine (jour+nuit, 2e départ) : ${g.weekly_garde_name}`}>🛡 {prenom(g.weekly_garde_name)}</span>}
+                      {g?.night_first_name && <span className="text-[9px] leading-tight px-1 py-0.5 rounded truncate bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30" title={`1er départ nuit : ${g.night_first_name}`}>🌙 {prenom(g.night_first_name)}</span>}
                       {cg.slice(0, 2).map((e, j) => (
                         <span key={j} className={`text-[9px] leading-tight px-1 py-0.5 rounded truncate ${congeCls(e.status)}`} title={`${e.worker} — ${TYPE_LABEL[e.type] || e.type} (${e.status})`}>{prenom(e.worker)}</span>
                       ))}

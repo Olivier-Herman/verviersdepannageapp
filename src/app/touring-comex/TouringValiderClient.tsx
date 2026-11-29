@@ -96,8 +96,8 @@ export default function TouringValiderClient(props: { userRole: string; userName
   const FILTERS: { k: F; label: string; cls: string }[] = [
     { k: 'all',    label: 'en attente',      cls: 'bg-surface text-ink' },
     { k: 'ok',     label: 'd’accord',        cls: 'bg-emerald-50 text-emerald-800' },
-    { k: 'verify', label: 'à vérifier',      cls: 'bg-red-50 text-red-800' },
-    { k: 'other',  label: 'non rapprochés ou pas encore facturables', cls: 'bg-stone-100 text-stone-700' },
+    { k: 'verify', label: 'à vérifier',      cls: 'bg-red-50 text-red-800 dark:bg-red-500/15 dark:text-red-200' },
+    { k: 'other',  label: 'non rapprochés ou pas encore facturables', cls: 'bg-stone-100 text-stone-700 dark:bg-surface-2 dark:text-ink-secondary' },
   ]
 
   return (
@@ -142,8 +142,8 @@ export default function TouringValiderClient(props: { userRole: string; userName
               const k = kindOf(r)
               const delta = r.vd_montant != null ? Number(r.montant) - Number(r.vd_montant) : null
               const mx = Math.max(Number(r.montant || 0), Number(r.vd_montant || 0)) || 1
-              const tone = k === 'ok' ? 'border-emerald-300 border-l-emerald-600 bg-gradient-to-r from-emerald-50 to-surface to-60%'
-                : k === 'verify' ? 'border-red-300 border-l-red-600 bg-gradient-to-r from-red-50 to-surface to-60%' : 'border-stone-200 border-l-stone-400 bg-stone-50'
+              const tone = k === 'ok' ? 'border-emerald-300 border-l-emerald-600 bg-gradient-to-r from-emerald-50 dark:from-emerald-500/15 to-surface to-60%'
+                : k === 'verify' ? 'border-red-300 border-l-red-600 bg-gradient-to-r from-red-50 dark:from-red-500/15 to-surface to-60%' : 'border-stone-200 border-l-stone-400 bg-stone-50 dark:bg-surface-2 dark:border-default'
               return (
                 <div key={r.id} className={`grid gap-3 items-center border border-l-[8px] rounded-2xl px-4 py-3 grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[32px_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1.7fr)_auto] ${tone}`}>
                   <div>{facturable(r) && <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Sélectionner ${r.dossier}`} className="w-5 h-5 accent-emerald-600" />}</div>

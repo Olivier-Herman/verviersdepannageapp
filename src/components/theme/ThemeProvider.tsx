@@ -21,6 +21,7 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react'
+import { majCouleurBarre } from '@/lib/theme/couleur-barre'
 
 export type Theme = 'light' | 'dark'
 
@@ -43,9 +44,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Au mount : lire la classe déjà posée par le script anti-FOUC, synchroniser le state.
   useEffect(() => {
-    const isDark = document.documentElement.classList.contains('theme-dark')
+    // Le réglage enregistré fait foi (29/11/2026) : quand un écran dont le texte diffère entre serveur et navigateur
+    // (heures relatives du Dispatch, du dossier) est reconstruit par React, la classe posée au chargement disparaît ;
+    // relire la page faisait croire au clair et l'enregistrait (« le sombre saute sur le Dispatch »).
+    let saved: string | null = null
+    try { saved = localStorage.getItem(STORAGE_KEY) } catch {}
+    const isDark = saved === 'dark' || (saved !== 'light' && document.documentElement.classList.contains('theme-dark'))
     setThemeState(isDark ? 'dark' : 'light')
     setMounted(true)
+    majCouleurBarre()
   }, [])
 
   // À chaque changement de thème (toggle ou setTheme), maj DOM + localStorage.
@@ -55,6 +62,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     html.classList.remove('theme-light', 'theme-dark')
     html.classList.add(`theme-${theme}`)
     try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* private browsing */ }
+    majCouleurBarre()
+  }, [theme, mounted])
+
+  // Si la page est reconstruite et perd sa classe de thème, on la remet aussitôt.
+  useEffect(() => {
+    if (!mounted) return
+    const html = document.documentElement
+    const obs = new MutationObserver(() => {
+      if (!html.classList.contains(`theme-${theme}`)) { html.classList.remove('theme-light', 'theme-dark'); html.classList.add(`theme-${theme}`) }
+    })
+    obs.observe(html, { attributes: true, attributeFilter: ['class'] })
+    return () => obs.disconnect()
   }, [theme, mounted])
 
   const setTheme    = (t: Theme) => setThemeState(t)

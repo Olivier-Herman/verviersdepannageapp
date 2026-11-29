@@ -66,7 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             (localStorage 'vd_espace', tenu à jour par EspaceChauffeur.tsx). */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('vd_theme');if(t!=='light'&&t!=='dark')t='light';document.documentElement.classList.add('theme-'+t);var e=localStorage.getItem('vd_espace');if(e==='chauffeur'||e==='chauffeur-pilote'||(e==='pilote'&&/^\\/(mission|missions-dispo|encaissement|caisse|avance-fonds)(\\/|$)/.test(location.pathname)))document.documentElement.classList.add('espace-chauffeur');}catch(e){document.documentElement.classList.add('theme-light');}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('vd_theme');if(t!=='light'&&t!=='dark')t='light';document.documentElement.classList.add('theme-'+t);var e=localStorage.getItem('vd_espace');if(e==='chauffeur'||e==='chauffeur-pilote'||(e==='pilote'&&/^\\/(mission|missions-dispo|encaissement|caisse|avance-fonds)(\\/|$)/.test(location.pathname)))document.documentElement.classList.add('espace-chauffeur','vice');if(localStorage.getItem('vd_vice_bureau')==='1')document.documentElement.classList.add('vice');}catch(e){document.documentElement.classList.add('theme-light');}})();`,
           }}
         />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />

@@ -336,12 +336,12 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
               <ChartCard title="Missions par source">
                 <ResponsiveContainer width="100%" height={250}>
                   <PieChart>
-                    <Pie data={data.bySource} dataKey="count" nameKey="source" cx="50%" cy="50%" outerRadius={80} label>
+                    <Pie data={data.bySource} dataKey="count" nameKey="source" cx="50%" cy="50%" outerRadius={80} label={false}>
                       {data.bySource.map((entry, idx) => (
                         <Cell key={idx} fill={getSourceColorHex(entry.source.toLowerCase(), catalogSources)} />
                       ))}
                     </Pie>
-                    <Legend />
+                    <Legend wrapperStyle={{ color: 'var(--text-secondary)', fontSize: 12 }} />
                     <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>

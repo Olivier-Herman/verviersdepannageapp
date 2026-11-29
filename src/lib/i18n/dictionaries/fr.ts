@@ -2320,6 +2320,9 @@ export const fr = {
     restore_title: 'Ouvrir l\'encaissement pour restituer ce véhicule',
   },
   tableau_ch: {
+    to_accept:       'À accepter',
+    open:            'Ouvrir la fiche',
+    action_error:    'Pas pu enregistrer : réessaie ou ouvre la fiche.',
     next:            'ensuite',
     no_truck:        'Pas de camion choisi',
     cash_in_pocket:  'espèces en poche',

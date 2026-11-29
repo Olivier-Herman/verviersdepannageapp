@@ -116,7 +116,7 @@ export default function ReceptionConsoleClient({ userRole, userName, userEmail, 
           <div className="flex-1">
             <p className="text-ink-muted text-sm">File d'attente des visiteurs · mise à jour automatique</p>
           </div>
-          <span className="text-xs px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 font-bold whitespace-nowrap">● en direct</span>
+          <span className="text-xs px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40 font-bold whitespace-nowrap">● en direct</span>
         </div>
 
         <div className="grid lg:grid-cols-2 gap-5">

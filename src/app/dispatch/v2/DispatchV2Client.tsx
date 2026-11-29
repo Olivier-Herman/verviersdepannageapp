@@ -19,6 +19,7 @@ import { HighwaySiabisModal, shouldOfferSiabis } from '../HighwaySiabisModal'
 import { getSourceLabel, getSourceColor, getSourceColorHex, type SourceDisplay } from '@/lib/missions/source-display'
 import { pollWhenVisible } from '@/lib/client/poll'
 import FicheComplete from './FicheComplete'
+import './dispatch-vice.css'
 import dynamic from 'next/dynamic'
 const CarteDispatch = dynamic(() => import('./CarteDispatch'), { ssr: false, loading: () => <p className="text-stone-500 text-sm">Chargement de la carte…</p> })
 
@@ -163,13 +164,14 @@ function Planning({ missions, chauffeurs, etats, sources, now, selId, onSel, onD
     }
     const fin = finReelle || (enCours ? now : debut + 30 * 60_000)
     return <button key={m.id} type="button" onClick={() => onSel(m)} title={sansSuivi ? `${lib} (encodée sur place, sans suivi des étapes)` : lib} style={{ left: `${pct(debut)}%`, width: `${Math.max(1, pct(fin) - pct(debut))}%` }}
-      className={`absolute top-1 bottom-1 rounded-md text-white text-[11px] font-bold px-1.5 overflow-hidden whitespace-nowrap text-left ${enCours ? '' : 'opacity-45'} ${couleur(m)}${sel}`}>{lib}</button>
+      className={`absolute top-1 bottom-1 rounded-md text-white text-[11px] font-bold px-1.5 overflow-hidden whitespace-nowrap text-left ${enCours ? '' : 'opacity-60'} ${couleur(m)}${sel}`}>{lib}</button>
   })
   return (
     <div className="flex flex-col gap-1.5 pt-1">
       <div className="grid grid-cols-[170px_minmax(0,1fr)] items-center">
         <span />
-        <div className="flex justify-between text-[11px] text-stone-500 tabular-nums">{heures.map(x => <span key={x}>{x} h</span>)}</div>
+        {/* Heures sur une ligne ; une heure sur deux quand la journée est longue (Olivier 29/11 : « 2 h » coupé en deux lignes). */}
+        <div className="flex justify-between text-[11px] text-stone-500 tabular-nums whitespace-nowrap">{heures.map((x, i) => <span key={x} className={heures.length > 14 && i % 2 ? 'invisible' : ''}>{x}h</span>)}</div>
       </div>
       {lignes.length === 0 && <p className="text-stone-500 text-sm">Aucun chauffeur en service ni attribué aujourd'hui.</p>}
       {lignes.map(c => {
@@ -181,7 +183,7 @@ function Planning({ missions, chauffeurs, etats, sources, now, selId, onSel, onD
             <div onDragOver={ev => { if (ev.dataTransfer.types.includes('text/vd-mission')) { ev.preventDefault(); setCible(c.id) } }} onDragLeave={() => setCible(x => (x === c.id ? null : x))}
               onDrop={ev => { ev.preventDefault(); setCible(null); const id = ev.dataTransfer.getData('text/vd-mission'); if (id) onDepot(id, c.id) }}
               className={`relative h-10 rounded-lg ${cible === c.id ? 'ring-2 ring-emerald-600' : ''}`}
-              style={{ background: `repeating-linear-gradient(90deg,#f5f5f4 0,#f5f5f4 calc(${100 / (hFin - hDebut)}% - 1px),#e7e5e4 calc(${100 / (hFin - hDebut)}% - 1px),#e7e5e4 ${100 / (hFin - hDebut)}%)` }}>
+              style={{ background: `repeating-linear-gradient(90deg,var(--plan-a,#f5f5f4) 0,var(--plan-a,#f5f5f4) calc(${100 / (hFin - hDebut)}% - 1px),var(--plan-b,#e7e5e4) calc(${100 / (hFin - hDebut)}% - 1px),var(--plan-b,#e7e5e4) ${100 / (hFin - hDebut)}%)` }}>
               <span className="absolute -top-1 -bottom-1 w-0.5 bg-red-600 z-10 pointer-events-none" style={{ left: `${pct(now)}%` }} />
               {blocs(c)}
             </div>
@@ -311,7 +313,7 @@ const Source = ({ m, sources }: { m: M; sources: SourceDisplay[] }) => (
   <span className={`px-2 py-0.5 rounded-md text-[11.5px] font-bold text-white whitespace-nowrap ${getSourceColor(m.source, sources)}`}>{getSourceLabel(m.source, sources)}</span>
 )
 const Plaque = ({ m }: { m: M }) => m.vehicle_plate
-  ? <span className="font-mono font-bold text-[12.5px] border-[1.5px] border-ink rounded px-1.5 bg-white text-stone-900 whitespace-nowrap">{m.vehicle_plate}</span>
+  ? <span className="vd-plaque font-mono font-bold text-[12.5px] border-[1.5px] border-ink rounded px-1.5 bg-white text-stone-900 whitespace-nowrap">{m.vehicle_plate}</span>
   : <span className="text-ink-muted text-xs">plaque inconnue</span>
 const Btn = ({ children, onClick, ton = 'o', disabled, grand }: { children: React.ReactNode; onClick: () => void; ton?: 'p' | 'g' | 'o' | 'd'; disabled?: boolean; grand?: boolean }) => (
   <button type="button" onClick={e => { e.stopPropagation(); onClick() }} disabled={disabled}
@@ -404,7 +406,7 @@ const DetailTel = ({ m }: { m: M }) => (
 const Section = ({ titre, sous, nb, vide, children }: { titre: string; sous: string; nb: number; vide: string; children: React.ReactNode }) => (
   <>
     <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-stone-100 text-[12px] font-extrabold uppercase tracking-wide text-stone-800">
-      <span>{titre} <span className="normal-case tracking-normal font-semibold text-stone-500 ml-1">{sous}</span></span>
+      <span><span style={{ fontFamily: 'var(--font-vice, inherit)', fontWeight: 400, fontSize: 15, letterSpacing: '.06em' }}>{titre}</span> <span className="normal-case tracking-normal font-semibold text-stone-500 ml-1">{sous}</span></span>
       <span className="bg-white rounded-full px-2.5 tabular-nums">{nb}</span>
     </div>
     {nb === 0 ? <p className="text-stone-500 text-[13px] px-2.5">{vide}</p> : children}
@@ -666,7 +668,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
           .vd-volet { grid-area: volet; position: static !important; inset: auto !important; width: auto !important; z-index: auto !important; box-shadow: none !important; }
           .vd-volet-vide { display: flex !important; }
         }`}</style>
-      <div className="p-2.5 lg:p-3 flex flex-col gap-2.5 min-w-0 max-w-full [contain:inline-size]">
+      <div className="dispatch-vice p-2.5 lg:p-3 flex flex-col gap-2.5 min-w-0 max-w-full [contain:inline-size]">
         {/* Repères du jour */}
         <div className="flex flex-wrap gap-2 items-center rounded-2xl px-3 py-2.5 text-white" style={{ background: 'linear-gradient(135deg,#1b1220 0%,#4a1230 55%,#E11D2E 100%)' }}>
           {([['À traiter', n, '#fca5a5'], ['En retard', enRetard, '#fcd34d'], ['En cours', nCours, null]] as const).map(([l, v, c]) => (
