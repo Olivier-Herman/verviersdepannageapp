@@ -225,7 +225,7 @@ export async function runVabImport(opts: { mode: VabImportMode }): Promise<VabIm
         // action VAB sur un dossier dont la fiche est déjà terminée (completed /
         // to_invoice) ou annulée/ignorée doit créer une NOUVELLE fiche, pas être
         // avalée dans l'ancienne (sinon la mission n'arrive jamais dans le dispatch).
-        const FICHE_COLS = 'id, mission_type, destination_name, destination_address, redelivery_address, status, assigned_to, mission_number, vab_assignment_ids, vehicle_plate, source, remarks_billing, vab_vr, pause_released_at'
+        const FICHE_COLS = 'id, mission_type, destination_name, destination_address, redelivery_address, status, assigned_to, mission_number, vab_assignment_ids, vehicle_plate, source, remarks_billing, vab_vr, pause_released_at, external_id, incident_address, incident_lat, client_name, client_phone'
         const incomingPlate = detail.vehiclePlate?.replace(/\s/g, '').toUpperCase() || null
         const { data: existingRows } = await sb.from('incoming_missions')
           .select(FICHE_COLS)
@@ -377,7 +377,23 @@ export async function runVabImport(opts: { mode: VabImportMode }): Promise<VabIm
             upd.redelivery_address = relivTarget
           }
 
-          const destAdded = !!(upd.destination_name || upd.destination_address || upd.redelivery_address)
+          // Fiche née d'un mail VAB réduit à « voir notre message en annexe » (JJJ53X, 29/11/2026) : ni lieu, ni client,
+          // et un n° de DOSSIER en external_id. La fiche Comet a tout : on comble les trous (jamais d'écrasement) et
+          // l'external_id devient l'affectation, pour que pointages, adresse et clôture visent la bonne page Comet.
+          const lieu = [detail.fromStreet, [detail.fromZip, detail.fromCity].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+          if (lieu && !(fiche as any).incident_address) {
+            upd.incident_address = lieu
+            if (detail.fromCity) upd.incident_city = detail.fromCity
+            const gps = String(detail.fromLocationFreeText || '').match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/)
+            if (gps && (fiche as any).incident_lat == null) { upd.incident_lat = Number(gps[1]); upd.incident_lng = Number(gps[2]) }
+          }
+          if (detail.fromName && !(fiche as any).client_name) upd.client_name = detail.fromName
+          if (detail.fromPhone && !(fiche as any).client_phone) upd.client_phone = detail.fromPhone
+          const lieuComble = !!upd.incident_address
+          const idsFiche: string[] = Array.isArray((fiche as any).vab_assignment_ids) ? (fiche as any).vab_assignment_ids : []
+          if (assignmentId && !idsFiche.length && String((fiche as any).external_id || '') !== String(assignmentId)) upd.external_id = String(assignmentId)
+
+          const destAdded = !!(upd.destination_name || upd.destination_address || upd.redelivery_address || lieuComble)
           // Un AssignmentId encore inconnu sur une fiche du même véhicule est déjà
           // un changement en soi : c'est une nouvelle action VAB sur cette
           // intervention. Sans ça, on créait une 2e fiche que le dispatch

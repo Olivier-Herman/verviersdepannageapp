@@ -95,7 +95,9 @@ export async function syncVabStep(sb: any, missionId: string, upToStep: VabStep)
   // 12/09/2026). Le critère est l'existence d'un AssignmentId, pas la source.
   const ids: string[] = Array.isArray(m?.vab_assignment_ids) ? m.vab_assignment_ids : []
   if (!m || (String(m.source).toLowerCase() !== 'vab' && !ids.length)) return false
-  const aid = String(m.external_id || '').match(/\d+/)?.[0] || ids[0]
+  // L'external_id n'est l'affectation que s'il figure parmi les actions liées (sinon c'est un n° de dossier, 29/11/2026).
+  const { vabAidFiche } = await import('@/lib/cloture/transform/vab')
+  const aid = vabAidFiche(m.external_id, ids)
   if (!aid) return false
   const upTo = ORDER.indexOf(upToStep)
 

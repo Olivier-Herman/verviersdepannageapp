@@ -30,6 +30,23 @@ export function vabAssignmentId(externalId: string | null | undefined): string |
   return digits.length >= 6 ? digits : null
 }
 
+/**
+ * Le bon AssignmentId d'une fiche. L'external_id n'en est un que s'il figure dans les actions VAB liées à la fiche
+ * (vab_assignment_ids) ou s'il n'y en a aucune. Un mail VAB réduit à « voir notre message en annexe » donnait le n° de
+ * DOSSIER (35457844) au lieu de l'affectation (57021538) : Comet répondait « page vide » et ni l'adresse, ni les
+ * pointages, ni la demande de remorquage ne passaient (JJJ53X, 29/11/2026).
+ */
+export function vabAidFiche(externalId: string | null | undefined, ids: string[] | null | undefined): string | null {
+  const aid = vabAssignmentId(externalId)
+  const liste = (Array.isArray(ids) ? ids : []).map(String).filter(Boolean)
+  if (!liste.length || (aid && liste.includes(aid))) return aid || liste[0] || null
+  return liste[0]
+}
+async function aidCorrige(missionId: string, externalId: string | null | undefined): Promise<string | null> {
+  const { data } = await createAdminClient().from('incoming_missions').select('vab_assignment_ids').eq('id', missionId).maybeSingle()
+  return vabAidFiche(externalId, (data as any)?.vab_assignment_ids)
+}
+
 async function acquireLock(missionId: string): Promise<boolean> {
   const sb = createAdminClient()
   const { data } = await sb.from('app_settings').select('value').eq('key', LOCK_KEY).maybeSingle()
@@ -71,7 +88,7 @@ export async function runVabOnSite(input: VabOnSiteInput): Promise<void> {
     sb.from('mission_logs').insert({ mission_id: input.missionId, actor_id: input.actorId ?? null, action, notes, metadata })
       .then(() => {}, () => {})
 
-  const assignmentId = vabAssignmentId(input.externalId)
+  const assignmentId = await aidCorrige(input.missionId, input.externalId)
   if (!assignmentId) { await log('vab_onsite_skipped', 'VAB : AssignmentId introuvable dans external_id', { externalId: input.externalId }); return }
 
   // Déjà fait ? (double validation, reprise du chauffeur…)
@@ -320,7 +337,7 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     }
   }
 
-  const assignmentId = vabAssignmentId(input.externalId)
+  const assignmentId = await aidCorrige(input.missionId, input.externalId)
   if (!assignmentId) { await log('vab_close_skipped', 'VAB : AssignmentId introuvable dans external_id', { externalId: input.externalId }); return }
 
   const { data: m } = await sb.from('incoming_missions').select('vab_closed_at, mission_type, panne_motif, panne_motif_label').eq('id', input.missionId).maybeSingle()
@@ -626,7 +643,7 @@ export async function runVabTowCloseLegacy(input: VabTowCloseInput): Promise<voi
   const log = (action: string, notes: string, metadata: any = {}) =>
     sb.from('mission_logs').insert({ mission_id: input.missionId, actor_id: input.actorId ?? null, action, notes, metadata })
       .then(() => {}, () => {})
-  const assignmentId = vabAssignmentId(input.externalId)
+  const assignmentId = await aidCorrige(input.missionId, input.externalId)
   if (!assignmentId) return
   const started = Date.now()
   try {

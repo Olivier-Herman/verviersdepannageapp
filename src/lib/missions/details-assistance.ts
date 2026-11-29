@@ -103,7 +103,9 @@ const court = (o: any) => JSON.stringify(o ?? {}).slice(0, 1500)
 async function lireVab(m: any): Promise<DetailsAssistance | null> {
   const ids: string[] = Array.isArray(m.vab_assignment_ids) ? m.vab_assignment_ids : []
   if (String(m.source).toLowerCase() !== 'vab' && m.source_format !== 'vab-scraper' && !ids.length) return null
-  const aid = String(m.external_id || '').match(/\d+/)?.[0] || ids[0]
+  // L'external_id n'est l'affectation que s'il figure parmi les actions liées (sinon c'est un n° de dossier, 29/11/2026).
+  const { vabAidFiche } = await import('@/lib/cloture/transform/vab')
+  const aid = vabAidFiche(m.external_id, ids)
   if (!aid) return null
   try {
     const { loginVab, vabDetailUrl, fetchVabMissionDetail } = await import('@/lib/vab/scraper')
