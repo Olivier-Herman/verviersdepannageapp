@@ -55,3 +55,6 @@
 
 /* La plaque reste une plaque : fond blanc, texte noir, quel que soit le thème. */
 .dispatch-vice .vd-plaque { background: #fff !important; color: #111 !important; border-color: #c0182b !important; }
+
+/* Planning des chauffeurs : bandes horaires aux couleurs du thème (Olivier 29/11 : « l'affichage du planning est mauvais »). */
+.theme-dark.vice .dispatch-vice { --plan-a: var(--bg-surface-2); --plan-b: var(--border); }

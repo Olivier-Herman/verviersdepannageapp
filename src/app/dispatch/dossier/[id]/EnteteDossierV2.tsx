@@ -5,6 +5,7 @@
 //  - à gauche : le véhicule (photo, fiche d'identité) et « ce qu'il faut pour sortir » ;
 //  - à droite : le paiement (tampon, montant à encaisser sans le détail des prix).
 import { Fragment } from 'react'
+import { PhotoPrincipale, Vignettes } from './PhotosDossier'
 import type { EnteteDossierV2 as Donnees } from '@/lib/dossier/entete-v2'
 
 const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
@@ -58,9 +59,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
         <section className="rounded-2xl border bg-surface p-4 min-w-0">
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-4">
             {d.photos[0]
-              ? <a href={d.photos[0]} target="_blank" rel="noopener noreferrer" className="block rounded-xl h-44 sm:h-auto sm:aspect-[4/3] bg-surface-2 bg-cover bg-center relative" style={{ backgroundImage: `url("${d.photos[0]}")` }} aria-label="Ouvrir la photo">
-                  <span className="absolute right-2 bottom-2 rounded-lg bg-black/70 text-white text-xs px-2 py-0.5">{d.photos.length} photo{d.photos.length > 1 ? 's' : ''}</span>
-                </a>
+              ? <PhotoPrincipale photos={d.photos} />
               : <div className="rounded-xl h-28 sm:h-auto sm:aspect-[4/3] bg-surface-2 grid place-items-center text-4xl text-ink-muted" aria-hidden>🚗</div>}
             <div className="min-w-0">
               <h3 className="text-3xl leading-none tracking-wide text-ink" style={VICE}>{vehicule || 'Véhicule'}</h3>
@@ -68,11 +67,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm mt-3">
                 {d.fiche.map(l => <Fragment key={l.libelle}><dt className="text-ink-muted">{l.libelle}</dt><dd className="text-ink font-medium truncate">{l.valeur}</dd></Fragment>)}
               </dl>
-              {d.photos.length > 1 && (
-                <div className="flex gap-2 mt-3 flex-wrap">
-                  {d.photos.slice(1).map(p => <a key={p} href={p} target="_blank" rel="noopener noreferrer" className="w-16 aspect-[4/3] rounded-lg border bg-cover bg-center" style={{ backgroundImage: `url("${p}")` }} aria-label="Ouvrir la photo" />)}
-                </div>
-              )}
+              <Vignettes photos={d.photos} />
             </div>
           </div>
           {d.auParc && (
@@ -94,7 +89,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
           <span className="border-[3px] rounded-xl px-3 py-1 rotate-[-5deg] text-center text-2xl leading-tight tracking-wider" style={VICE}>{d.paiement.titre}</span>
           <div className="min-w-0">
             {d.paiement.montant != null && <p className="text-3xl leading-none" style={VICE}>{d.paiement.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</p>}
-            <p className="text-sm text-ink-secondary mt-1">{d.paiement.detail}</p>
+            <p className="text-sm text-gray-700 mt-1">{d.paiement.detail}</p>
           </div>
         </section>
       </div>

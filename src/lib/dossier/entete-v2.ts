@@ -77,6 +77,6 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     { libelle: 'Place', valeur: auParc ? place : '' },
     { libelle: 'Châssis', valeur: m.vehicle_vin || '' },
   ].filter(l => l.valeur)
-  const photos = Array.isArray(m.driver_photos) ? (m.driver_photos as any[]).filter(p => typeof p === 'string' && p.startsWith('https://')).slice(0, 5) : []
+  const photos = Array.isArray(m.driver_photos) ? (m.driver_photos as any[]).filter(p => typeof p === 'string' && p.startsWith('https://')) : []
   return { auParc, etat: e.etat, raison, conditions: e.conditions, remarques, paiement, photos, fiche }
 }

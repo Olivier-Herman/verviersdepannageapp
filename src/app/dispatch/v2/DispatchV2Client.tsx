@@ -164,13 +164,14 @@ function Planning({ missions, chauffeurs, etats, sources, now, selId, onSel, onD
     }
     const fin = finReelle || (enCours ? now : debut + 30 * 60_000)
     return <button key={m.id} type="button" onClick={() => onSel(m)} title={sansSuivi ? `${lib} (encodée sur place, sans suivi des étapes)` : lib} style={{ left: `${pct(debut)}%`, width: `${Math.max(1, pct(fin) - pct(debut))}%` }}
-      className={`absolute top-1 bottom-1 rounded-md text-white text-[11px] font-bold px-1.5 overflow-hidden whitespace-nowrap text-left ${enCours ? '' : 'opacity-45'} ${couleur(m)}${sel}`}>{lib}</button>
+      className={`absolute top-1 bottom-1 rounded-md text-white text-[11px] font-bold px-1.5 overflow-hidden whitespace-nowrap text-left ${enCours ? '' : 'opacity-60'} ${couleur(m)}${sel}`}>{lib}</button>
   })
   return (
     <div className="flex flex-col gap-1.5 pt-1">
       <div className="grid grid-cols-[170px_minmax(0,1fr)] items-center">
         <span />
-        <div className="flex justify-between text-[11px] text-stone-500 tabular-nums">{heures.map(x => <span key={x}>{x} h</span>)}</div>
+        {/* Heures sur une ligne ; une heure sur deux quand la journée est longue (Olivier 29/11 : « 2 h » coupé en deux lignes). */}
+        <div className="flex justify-between text-[11px] text-stone-500 tabular-nums whitespace-nowrap">{heures.map((x, i) => <span key={x} className={heures.length > 14 && i % 2 ? 'invisible' : ''}>{x}h</span>)}</div>
       </div>
       {lignes.length === 0 && <p className="text-stone-500 text-sm">Aucun chauffeur en service ni attribué aujourd'hui.</p>}
       {lignes.map(c => {
@@ -182,7 +183,7 @@ function Planning({ missions, chauffeurs, etats, sources, now, selId, onSel, onD
             <div onDragOver={ev => { if (ev.dataTransfer.types.includes('text/vd-mission')) { ev.preventDefault(); setCible(c.id) } }} onDragLeave={() => setCible(x => (x === c.id ? null : x))}
               onDrop={ev => { ev.preventDefault(); setCible(null); const id = ev.dataTransfer.getData('text/vd-mission'); if (id) onDepot(id, c.id) }}
               className={`relative h-10 rounded-lg ${cible === c.id ? 'ring-2 ring-emerald-600' : ''}`}
-              style={{ background: `repeating-linear-gradient(90deg,#f5f5f4 0,#f5f5f4 calc(${100 / (hFin - hDebut)}% - 1px),#e7e5e4 calc(${100 / (hFin - hDebut)}% - 1px),#e7e5e4 ${100 / (hFin - hDebut)}%)` }}>
+              style={{ background: `repeating-linear-gradient(90deg,var(--plan-a,#f5f5f4) 0,var(--plan-a,#f5f5f4) calc(${100 / (hFin - hDebut)}% - 1px),var(--plan-b,#e7e5e4) calc(${100 / (hFin - hDebut)}% - 1px),var(--plan-b,#e7e5e4) ${100 / (hFin - hDebut)}%)` }}>
               <span className="absolute -top-1 -bottom-1 w-0.5 bg-red-600 z-10 pointer-events-none" style={{ left: `${pct(now)}%` }} />
               {blocs(c)}
             </div>
