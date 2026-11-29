@@ -1314,6 +1314,21 @@ export const fr = {
     couvert:     'Couvert',
     non_couvert: 'Non couvert',
   },
+  driver_list: {
+    st_assigned:     'À accepter',
+    st_accepted:     'Acceptée',
+    st_in_progress:  'En cours',
+    st_delivering:   'En livraison',
+    st_parked:       'En dépôt',
+    st_other:        'Mission',
+    new_mission:     'Nouvelle mission',
+    locked:          'Client, adresse et véhicule visibles après « Accepter »',
+    unknown_client:  'Client inconnu',
+    instructions_1:  '1 instruction du dispatch',
+    instructions_n:  '{n} instructions du dispatch',
+    previous_driver: 'Message du chauffeur précédent',
+    in_progress:     'En cours',
+  },
 }
 
 export type Dictionary = typeof fr

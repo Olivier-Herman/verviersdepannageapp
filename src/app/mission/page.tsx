@@ -15,6 +15,8 @@ import MissionsDuJourEasterEgg from '@/components/mission/MissionsDuJourEasterEg
 import { isPreviewOn } from '@/lib/feature-flags'
 import LiveActivityCleanup from '@/components/mission/LiveActivityCleanup'
 import PointagesAttente from '@/components/missions/PointagesAttente'
+import CarteMission, { type MissionCarte } from '@/components/chauffeur/CarteMission'
+import { T } from '@/lib/i18n/T'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,7 +53,7 @@ export default async function MissionListPage() {
 
   const { data: missions } = await supabase
     .from('incoming_missions')
-    .select('id, mission_number, external_id, dossier_number, source, mission_type, status, client_name, vehicle_plate, vehicle_brand, vehicle_model, incident_address, incident_city, received_at, assigned_at, completed_at, parked_at, awaiting_payment, amount_to_collect, payment_amount, paused_at, pause_until')
+    .select('id, mission_number, external_id, dossier_number, source, mission_type, incident_type, incident_description, parent_mission_id, status, client_name, vehicle_plate, vehicle_brand, vehicle_model, incident_address, incident_city, received_at, assigned_at, completed_at, parked_at, awaiting_payment, amount_to_collect, payment_amount, paused_at, pause_until')
     .eq('assigned_to', user.id)
     // Olivier 2026-06-17 : une mission 'parked' est en parc (fourrière) → elle
     // sort de la liste active du chauffeur. On garde le cas awaiting_payment
@@ -76,6 +78,27 @@ export default async function MissionListPage() {
     .gte('updated_at', new Date(Date.now() - 2 * 864e5).toISOString()).limit(30)
   // Assistant vocal (Olivier 20/09/2026) — pilote Franck via le flag voice_assistant.
   const voiceOn = await isPreviewOn('voice_assistant', String((session.user as any).role || ''), user.id)
+
+  // Espace chauffeur revu (Olivier 29/11/2026, chantier « Vice ») : nouvelles cartes pour les pilotes
+  // de `chauffeur_v2` (Franck, Olivier Herman, Mobi). Les autres gardent l'ancienne carte.
+  const nouveautes = await isPreviewOn('chauffeur_v2', String((session.user as any).role || ''), user.id)
+  let sources: { key: string; label: string; display_color_hex: string | null }[] = []
+  const instrParMission = new Map<string, number>()
+  const parentsAvecMessage = new Set<string>()
+  if (nouveautes && active.length) {
+    const ids = active.map(m => m.id)
+    const parents = Array.from(new Set(active.map(m => (m as any).parent_mission_id).filter(Boolean))) as string[]
+    const [cat, instr, par] = await Promise.all([
+      supabase.from('mission_source_catalog').select('key, label, display_color_hex'),
+      // Instructions du dispatch pas encore lues par le chauffeur.
+      supabase.from('mission_driver_instructions').select('mission_id').in('mission_id', ids).is('acknowledged_at', null),
+      // Message laissé à la clôture par le chauffeur de l'enlèvement (affiché en grand sur la fiche de relivraison).
+      parents.length ? supabase.from('incoming_missions').select('id, closing_notes').in('id', parents) : Promise.resolve({ data: [] as any[] }),
+    ])
+    sources = (cat.data || []) as any
+    for (const r of (instr.data || []) as any[]) instrParMission.set(r.mission_id, (instrParMission.get(r.mission_id) || 0) + 1)
+    for (const r of (par.data || []) as any[]) if (String(r.closing_notes || '').trim()) parentsAvecMessage.add(r.id)
+  }
 
   // Easter egg : missions du chauffeur AUJOURD'HUI + RECORD PERSO (meilleure journée).
   // On récupère les dates d'assignation (léger : timestamps only), on groupe par
@@ -136,7 +159,21 @@ export default async function MissionListPage() {
 
           {active.length > 0 && (
             <div>
-              <h2 className="text-ink-muted text-xs font-semibold uppercase tracking-widest mb-3">En cours</h2>
+              <h2 className="text-ink-muted text-xs font-semibold uppercase tracking-widest mb-3">{nouveautes ? <T k="driver_list.in_progress" /> : 'En cours'}</h2>
+              {nouveautes ? (
+                <div className="space-y-3">
+                  {active.map(m => {
+                    const src = sources.find(x => x.key === m.source)
+                    return (
+                      <CarteMission key={m.id} m={m as unknown as MissionCarte}
+                        source={src?.label || String(m.source || '').replace(/_/g, ' ')}
+                        couleur={src?.display_color_hex || 'rgb(var(--brand-rgb))'}
+                        instructions={instrParMission.get(m.id) || 0}
+                        messageChauffeur={!!(m as any).parent_mission_id && parentsAvecMessage.has((m as any).parent_mission_id)} />
+                    )
+                  })}
+                </div>
+              ) : (
               <div className="space-y-2">
                 {active.map(m => {
                   const st = STATUS_LABELS[m.status] || { label: m.status, color: 'text-ink-secondary' }
@@ -165,6 +202,7 @@ export default async function MissionListPage() {
                   )
                 })}
               </div>
+              )}
             </div>
           )}
 

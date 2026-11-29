@@ -55,7 +55,7 @@ function LoginContent() {
     const sessionRes = await fetch('/api/auth/session')
     const session = await sessionRes.json()
     if (session?.user?.mustChangePassword) router.push('/change-password')
-    else router.push('/dashboard')
+    else router.push('/')
   }
 
   return (
@@ -96,7 +96,7 @@ function LoginContent() {
 
         <div className="flex flex-col gap-3">
           {/* Microsoft M365 */}
-          <button onClick={() => { setLoading(true); signIn('azure-ad', { callbackUrl: '/dashboard' }) }}
+          <button onClick={() => { setLoading(true); signIn('azure-ad', { callbackUrl: '/' }) }}
             disabled={loading}
             className="w-full flex items-center gap-3 bg-surface border hover:bg-surface-hover hover:border-strong text-ink rounded-md px-4 py-3.5 transition-colors disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 21 21" fill="none" className="flex-shrink-0">
@@ -110,7 +110,7 @@ function LoginContent() {
 
           {/* Google — caché dans l'app native (Google bloque OAuth dans WebView) */}
           {!isCapacitor && (
-          <button onClick={() => { setLoading(true); signIn('google', { callbackUrl: '/dashboard' }) }}
+          <button onClick={() => { setLoading(true); signIn('google', { callbackUrl: '/' }) }}
             disabled={loading}
             className="w-full flex items-center gap-3 bg-surface border hover:bg-surface-hover hover:border-strong text-ink rounded-md px-4 py-3.5 transition-colors disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" className="flex-shrink-0">
@@ -124,7 +124,7 @@ function LoginContent() {
           )}
 
           {/* Sign in with Apple — obligatoire pour App Store iOS si autres OAuth presents */}
-          <button onClick={() => { setLoading(true); signIn('apple', { callbackUrl: '/dashboard' }) }}
+          <button onClick={() => { setLoading(true); signIn('apple', { callbackUrl: '/' }) }}
             disabled={loading}
             className="w-full flex items-center gap-3 bg-black hover:bg-zinc-900 text-white rounded-md px-4 py-3.5 transition-colors disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="flex-shrink-0">
