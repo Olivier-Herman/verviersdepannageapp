@@ -2323,7 +2323,7 @@ export const fr = {
     next:            'ensuite',
     no_truck:        'Pas de camion choisi',
     cash_in_pocket:  'espèces en poche',
-    stars_label:     '{n} mission(s) réussie(s) aujourd’hui',
+    stars_label:     '{n} mission(s) réussie(s) aujourd’hui sur 10',
     current_mission: 'Mission en cours',
     no_current:      'Aucune mission en cours',
     no_current_hint: 'Les missions te seront notifiées',

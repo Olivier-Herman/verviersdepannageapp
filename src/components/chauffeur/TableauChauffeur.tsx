@@ -29,7 +29,8 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
   const total = cles.length || 6
   const typeCle = m ? ({ rel: 'mission_detail.lock_type_rel', rem: 'mission_detail.lock_type_rem', dsp: 'mission_detail.lock_type_dsp', autre: 'mission_detail.lock_type_other' } as const)[typeMission(m)] : null
   const vehicule = m ? [m.vehicle_brand, m.vehicle_model].filter(Boolean).join(' ') : ''
-  const etoiles = Math.min(5, d.reussiesJour)
+  // Une demi-étoile par mission réussie : cinq étoiles pleines = 10 missions, l'objectif du jour (Olivier 29/11/2026).
+  const demis = Math.min(10, d.reussiesJour)
 
   return (
     <div className="tbc">
@@ -46,7 +47,7 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
             <b>€ {euros(d.especes)}</b>
             <span>{t('tableau_ch.cash_in_pocket')}</span>
             <div className="tbc-etoiles" role="img" aria-label={t('tableau_ch.stars_label', { n: d.reussiesJour })}>
-              {[0, 1, 2, 3, 4].map(i => <i key={i} className={i < etoiles ? '' : 'off'} />)}
+              {[0, 1, 2, 3, 4].map(i => <i key={i} className={demis >= 2 * i + 2 ? '' : demis === 2 * i + 1 ? 'demi' : 'off'} />)}
             </div>
           </div>
         </div>
@@ -102,7 +103,7 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
   --photo:url(/chauffeur/connexion-nuit.webp); }
 .tbc-photo { position:absolute; inset:0 0 auto 0; height:440px; background:var(--photo) center/cover no-repeat; }
 .tbc-voile { position:absolute; inset:0 0 auto 0; height:740px; background:var(--voile); }
-.tbc-in { position:relative; max-width:560px; margin:0 auto; padding:18px 14px 28px; }
+.tbc-in { position:relative; max-width:560px; margin:0 auto; padding:18px 14px calc(28px + var(--vd-tabbar-h, 0px)); }
 .tbc-hud { display:flex; align-items:center; gap:10px; padding:4px 2px 0; }
 .tbc-avatar { width:48px; height:48px; border-radius:50%; flex:none; background:linear-gradient(135deg,var(--rose),#ff8a3d); display:grid; place-items:center;
   font:400 21px var(--font-vice-titre),Impact,sans-serif; color:#fff; box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--rose); }
@@ -115,6 +116,7 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
 .tbc-etoiles { display:flex; gap:3px; justify-content:flex-end; margin-top:3px; }
 .tbc-etoiles i { width:11px; height:11px; clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); background:var(--jaune); }
 .tbc-etoiles i.off { background:var(--ligne); }
+.tbc-etoiles i.demi { background:linear-gradient(90deg,var(--jaune) 50%,var(--ligne) 50%); }
 .tbc-encours { display:block; margin-top:170px; border-radius:18px; overflow:hidden; border:1px solid var(--ligne); background:var(--carte); backdrop-filter:blur(8px); color:var(--t1); text-decoration:none; box-shadow:0 10px 30px -14px rgba(0,0,0,.45); }
 .tbc-h { display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:linear-gradient(90deg,var(--rose),#ff8a3d); color:#fff;
   font:400 15px var(--font-vice-titre),Impact,sans-serif; letter-spacing:.06em; text-transform:uppercase; }
@@ -135,8 +137,10 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
 .tbc-ou { padding:4px 12px 11px; font-size:13px; color:var(--t2); }
 .tbc-ou b { color:var(--t1); }
 @keyframes tbc-cl { 50% { opacity:.35 } }
-.tbc-vide .tbc-h { background:linear-gradient(90deg,var(--t3),var(--t2)); }
-.tbc-vide .tbc-go { background:var(--t2); box-shadow:none; }
+.tbc-vide .tbc-h { background:linear-gradient(90deg,#5d5273,#7a6c92); }
+.theme-dark .tbc-vide .tbc-h { background:linear-gradient(90deg,#36224f,#5a3d7a); }
+.tbc-vide .tbc-go { background:#5d5273; box-shadow:none; }
+.theme-dark .tbc-vide .tbc-go { background:#5a3d7a; }
 .tbc-titre { display:flex; justify-content:space-between; align-items:baseline; padding:18px 2px 8px; }
 .tbc-titre b { font:400 15px var(--font-vice-titre),Impact,sans-serif; letter-spacing:.14em; color:var(--t2); text-transform:uppercase; }
 .tbc-titre span { font:600 11px var(--font-mono),monospace; color:var(--t3); }

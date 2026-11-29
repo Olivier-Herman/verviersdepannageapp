@@ -2307,7 +2307,7 @@ export const sq: Dictionary = {
     next:            'pastaj',
     no_truck:        'Asnjë kamion i zgjedhur',
     cash_in_pocket:  'para në xhep',
-    stars_label:     '{n} mision(e) të kryera sot',
+    stars_label:     '{n} mision(e) të kryera sot nga 10',
     current_mission: 'Misioni aktual',
     no_current:      'Asnjë mision në vazhdim',
     no_current_hint: 'Misionet do të të njoftohen',

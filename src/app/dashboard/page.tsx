@@ -57,7 +57,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: R
         { id: 'aide', href: '/aide', ico: '❓', cle: 'tableau_ch.t_help', sousCle: 'tableau_ch.s_help', couleur: '#8f7eb3' },
       ].filter(Boolean) as Tuile[]
       return (
-        <AppShell title="VD Soft" userRole={String(user.role || '')} userName={String(user.name || '')} userModules={user.modules || []}>
+        <AppShell title="" userRole={String(user.role || '')} userName={String(user.name || '')} userModules={user.modules || []}>
           <TableauChauffeur d={d} tuiles={tuiles} />
         </AppShell>
       )

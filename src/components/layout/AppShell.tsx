@@ -368,7 +368,8 @@ export default function AppShell({
             <TruckSwitcherIcon />
             <GlobalSearch shortcut={!navV2} />
           </div>
-          <h1 className="font-display text-ink font-bold text-lg select-none">{title}</h1>
+          {/* Sans titre (tableau de bord chauffeur en menu de jeu, 29/11/2026) : pas de ligne vide sous l'en-tête. */}
+          {title && <h1 className="font-display text-ink font-bold text-lg select-none">{title}</h1>}
           {ancienAff && <span className="ml-2 rounded-full bg-stone-200 text-stone-800 text-[11px] font-semibold px-2 py-0.5">Ancien</span>}
           {headerExtra}
         </div>
