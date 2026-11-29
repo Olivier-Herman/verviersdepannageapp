@@ -513,7 +513,7 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     const { closeVabCodeScreen } = await import('@/lib/vab/close-codes')
 
     const { data: f } = await sb.from('incoming_missions')
-      .select('vehicle_mileage, vehicle_vin, vehicle_vin_partial, mission_type, destination_name, destination_address, panne_motif, parked_at, parc_zone_key, status, depot_depart_id')
+      .select('vehicle_mileage, vehicle_vin, vehicle_vin_partial, mission_type, destination_name, destination_address, redelivery_address, panne_motif, parked_at, parc_zone_key, status, depot_depart_id')
       .eq('id', input.missionId).maybeSingle()
     const km  = String((f as any)?.vehicle_mileage ?? '').replace(/\D+/g, '')
     const vin = String((f as any)?.vehicle_vin ?? '').trim()
@@ -528,10 +528,12 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     let destName = String((f as any)?.destination_name || '')
     let destAddr = String((f as any)?.destination_address || '')
     if (auParc) {
-      const { data: dep } = (f as any)?.depot_depart_id
-        ? await sb.from('depots').select('name, address').eq('id', (f as any).depot_depart_id).maybeSingle()
-        : await sb.from('depots').select('name, address').eq('is_default', true).eq('active', true).maybeSingle()
-      if (dep?.address) { destName = `Dépôt ${dep.name || ''}`.trim(); destAddr = dep.address }
+      // Olivier 29/11/2026 (1DXU171) : « l'adresse à indiquer à VAB est toujours l'adresse finale de destination. Le
+      // passage par le dépôt est interne. » Remplace la consigne du 12/09 (« rem avec adresse dépôt »). Fiche au parc :
+      // la destination finale est l'adresse de relivraison ; absente ou incomplète, la demande ne part pas (« adresse
+      // illisible » → le chauffeur et le dispatch sont prévenus, le filet réessaie quand elle change). Jamais le dépôt.
+      destName = ''
+      destAddr = String((f as any)?.redelivery_address || '')
     }
 
     // ── LE MOTIF DE LA FICHE DEVIENT LE CODE PANNE DE VAB ────────────────────
@@ -648,8 +650,14 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
       { assignmentId, steps: étapes, error: codes.error ?? null, seconds: secs2, tow, ...(adresseIllisible != null ? { adresseIllisible } : {}) },
     )
     if (adresseIllisible != null) {
-      const { demanderAdresseLivraison } = await import('@/lib/cloture/adresse-livraison')
-      await demanderAdresseLivraison(input.missionId, adresseIllisible).catch(() => {})
+      if (auParc) {
+        // L'adresse finale est celle de relivraison : c'est elle que le dispatch complète (pas l'adresse de livraison
+        // du chauffeur, qui est notre dépôt).
+        await alerteComet(input.missionId, 'adresse finale incomplète', `La demande de remorquage n'est pas partie : l'adresse de relivraison « ${adresseIllisible || '—'} » n'a pas de rue ou de code postal. Complète-la sur la fiche (VAB veut toujours la destination finale) ; l'envoi se refait tout seul.`)
+      } else {
+        const { demanderAdresseLivraison } = await import('@/lib/cloture/adresse-livraison')
+        await demanderAdresseLivraison(input.missionId, adresseIllisible).catch(() => {})
+      }
     }
     // La preuve d'une demande de remorquage, c'est la MISSION de remorquage dans la liste de VAB — pas l'absence
     // d'erreur au formulaire (30 demandes parties sans destination du 01/10 au 29/11/2026, VAB ne créait rien).

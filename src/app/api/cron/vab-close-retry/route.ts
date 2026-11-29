@@ -77,7 +77,7 @@ async function handleGET(req: Request) {
     const vr = tous.filter(a => estVehiculeRemplacementVab(types[a]))
     const ouverts = tous.filter(a => !vr.includes(a))
     const sb = createAdminClient()
-    const COLS = 'id, vehicle_plate, external_id, status, assigned_to, mission_type, panne_motif, vab_assignment_ids, vab_closed_at, source, destination_address'
+    const COLS = 'id, vehicle_plate, external_id, status, assigned_to, mission_type, panne_motif, vab_assignment_ids, vab_closed_at, source, destination_address, redelivery_address'
 
     // ── HORS LISTE ≠ SOLDÉ (Olivier 13/10/2026) ──────────────────────────────
     // VAB retire parfois un dossier de sa liste alors que sa page reste ouverte (2EVV422,
@@ -176,7 +176,7 @@ async function handleGET(req: Request) {
     // du 06 au 09/11/2026). Le chauffeur a été prévenu ; on attend qu'elle change (Olivier 09/11/2026).
     for (let i = candidats.length - 1; i >= 0; i--) {
       const c = candidats[i]
-      if (adresseRefusée.has(c.id) && adresseRefusée.get(c.id) === String(c.destination_address || '')) candidats.splice(i, 1)
+      if (adresseRefusée.has(c.id) && [String(c.destination_address || ''), String((c as any).redelivery_address || '')].includes(adresseRefusée.get(c.id)!)) candidats.splice(i, 1)
     }
     // Recul : après 3 échecs, on n'insiste qu'une fois par heure (le compte VAB
     // était mobilisé toutes les 15 min pour rien, 12/09/2026).
