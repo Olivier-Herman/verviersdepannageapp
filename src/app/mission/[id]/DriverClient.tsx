@@ -55,6 +55,10 @@ import { cleanVin, isPlausibleVin } from '@/lib/mecano/vin'
 import { useSourceLabel } from '@/lib/missions/source-tags-client'
 import AddressSuggestions from '@/components/AddressSuggestions'
 import MamieJosiane, { etapeJosiane } from '@/components/mission/MamieJosiane'
+import { useEspaceChauffeur } from '@/components/theme/EspaceChauffeur'
+import BarreEtapes from '@/components/chauffeur/BarreEtapes'
+import PourToi from '@/components/chauffeur/PourToi'
+import MissionReussie from '@/components/chauffeur/MissionReussie'
 import PinInput from '@/components/ui/PinInput'
 
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
@@ -2762,6 +2766,8 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   // type, l'assistance et la commune ; le client, l'adresse, la plaque et la navigation s'ouvrent
   // à « Accepter ». S'il ne peut pas la faire, il la rend au dispatch avec un motif.
   const verrouille = M.status === 'assigned' && !isReadOnly && !!currentUserId && (M as any).assigned_to === currentUserId
+  // Espace chauffeur revu (Olivier 29/11/2026, chantier « Vice ») : préversion `chauffeur_v2` (Franck, Olivier, Mobi).
+  const { nouveautes } = useEspaceChauffeur()
   const sourceVerrou = useSourceLabel(M.source) || M.source || ''
   const [verrouNow, setVerrouNow] = useState(() => Date.now())
   const [refusEcran, setRefusEcran] = useState<null | 'motif' | 'envoi' | 'fait'>(null)
@@ -4109,6 +4115,21 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   )
 
   // ── Mission terminee (to_invoice = cloturee, en attente facturation cote bureau) ──
+  if ((M.status === 'completed' || M.status === 'to_invoice') && nouveautes && !isReadOnly) return (
+    <MissionReussie missionId={M.id} client={M.client_name} plaque={plate(M.vehicle_plate)}>
+      {photosApresPaiementOuvert(M as any) && (
+        <PhotosApresPaiement missionId={M.id} completedAt={(M as any).completed_at}
+          amount={Number(M.payment_amount || 0)} mode={(M as any).payment_mode || null}
+          photos={Array.isArray((M as any).driver_photos) ? (M as any).driver_photos : []} />
+      )}
+      {isRemorquage(mType) && !!M.destination_address && !adresseComplete(M.destination_address)
+        && (!M.completed_at || Date.now() - Date.parse(M.completed_at) < 14 * 864e5) && (
+        <CompleterAdresseTerminee missionId={M.id} current={M.destination_address || null} />
+      )}
+      <button onClick={() => router.push('/mission')} className="w-full min-h-[52px] py-3 bg-brand hover:bg-brand-hover text-white rounded-2xl font-vice text-lg tracking-wide shadow-brand">{t('finished_missions.back')}</button>
+      <MamieJosiane step={josianeStep} missionId={M.id} onClose={() => setJosianeStep(null)} />
+    </MissionReussie>
+  )
   if (M.status === 'completed' || M.status === 'to_invoice') return (
     <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 px-4 py-12">
       <div className="w-16 h-16 bg-green-600/20 border border-green-500/30 rounded-full flex items-center justify-center text-3xl">✅</div>
@@ -4214,11 +4235,16 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
           <NumeroClientSam missionId={M.id} nomClient={M.client_name} onTrouve={tel => setM(m => ({ ...m, client_phone: tel } as any))} />
         )}
         {/* Stepper visuel : étapes du workflow chauffeur */}
-        <Stepper status={M.status} onSite={onSite} loaded={loaded} isRem={rem} isRel={rel} />
+        {nouveautes
+          ? <BarreEtapes status={M.status} onSite={onSite} loaded={loaded} isRem={rem} isRel={rel} />
+          : <Stepper status={M.status} onSite={onSite} loaded={loaded} isRem={rem} isRel={rel} />}
       </div>
 
       {/* Pointages faits sans réseau, envoyés au retour du réseau (28/10/2026) */}
       {!isReadOnly && <PointagesAttente missionId={M.id} onEnvoye={reloadMission} />}
+
+      {/* Pour toi (Olivier 29/11/2026) : instructions du dispatch et remarques de l'assistance, visibles toute la mission. */}
+      {nouveautes && <PourToi missionId={M.id} remarqueAssistance={M.remarks_general} className="mx-4 mt-3" />}
 
       {/* Geofence : suggestion « Sur place ? » quand arrivé + à l'arrêt > 4 min */}
       {geoSuggest && geoSuggest.kind === geoKind && (
@@ -5309,7 +5335,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
         )}
 
         {/* Remarques */}
-        {M.remarks_general && (
+        {M.remarks_general && !nouveautes && (
           <div className="bg-surface border border rounded-2xl p-4">
             <p className="text-ink-muted text-xs uppercase tracking-widest font-medium mb-1">Remarques</p>
             <p className="text-ink text-sm">{M.remarks_general}</p>
