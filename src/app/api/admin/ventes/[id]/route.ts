@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic'
 
 async function guard() {
   const session = await getServerSession(authOptions)
-  const acc = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation'] })
+  const acc = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation', 'domaine'] })
   return acc.ok ? acc : null
 }
 

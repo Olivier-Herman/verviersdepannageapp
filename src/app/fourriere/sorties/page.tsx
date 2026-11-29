@@ -16,15 +16,16 @@ import { isPreviewOn } from '@/lib/feature-flags'
 
 export const dynamic = 'force-dynamic'
 
-export default async function SortiesPage() {
+export default async function SortiesPage({ searchParams }: { searchParams?: { onglet?: string } }) {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login?callbackUrl=/fourriere/sorties')
   const user = session.user as any
   const role: string = user.role || ''
   const modules: string[] = user.modules || []
   if (!(['admin', 'superadmin'].includes(role) || modules.includes('fourriere'))) redirect('/dashboard?error=fourriere_required')
-  const canDomaine = role === 'superadmin'
-  const canVentes  = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation'] }).ok
+  // Accès « Domaine et ventes » (module domaine, Olivier 29/11/2026 : Jona peut ouvrir le Domaine et la mise en vente).
+  const canDomaine = role === 'superadmin' || modules.includes('domaine')
+  const canVentes  = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation', 'domaine'] }).ok
 
   const sb = createAdminClient()
   const since60 = new Date(Date.now() - 60 * 86400000).toISOString()
@@ -39,7 +40,7 @@ export default async function SortiesPage() {
     sb.from('incoming_missions').select('id', { count: 'exact', head: true }).eq('status', 'parked').eq('dossier_leg', false).not('domaine_remise_date', 'is', null),
   ])
   return (
-    <SortiesClient userRole={role} userName={user.name || ''} userEmail={user.email || ''} userModules={modules}
+    <SortiesClient ongletInitial={searchParams?.onglet} userRole={role} userName={user.name || ''} userEmail={user.email || ''} userModules={modules}
       sales={ventes.sales} abandons={ventes.abandons} canDomaine={canDomaine} canVentes={canVentes}
       counts={{ avp: avp.count || 0, dossiers: dossiers.count || 0, domaine: domaine.count || 0, ventes: ventes.sales.length }}
       habille={habille} />

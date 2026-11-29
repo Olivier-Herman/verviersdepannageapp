@@ -23,7 +23,7 @@ const BUCKET = 'ventes-photos'
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
-  const acc = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation'] })
+  const acc = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation', 'domaine'] })
   if (!acc.ok) return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
 
   const sb = createAdminClient()
