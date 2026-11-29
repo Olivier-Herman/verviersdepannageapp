@@ -118,7 +118,8 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
   const lastFiche = [...initial.legs].reverse().find(l => l.kind !== 'out')
   const [open, setOpen] = useState<Set<string>>(() => startCollapsed ? new Set() : new Set([initialTarget?.letter, initialTarget?.kind === 'out' ? lastFiche?.letter : undefined].filter(Boolean) as string[]))
   const [embed, setEmbed] = useState<Set<string>>(() => {
-    if (mobile || startCollapsed) return new Set()
+    // Bureau revu : la fiche complète ne s'ouvre plus d'office (la page faisait 7 000 px), un appui la déplie.
+    if (mobile || startCollapsed || bureauV2) return new Set()
     const t = initialTarget && initialTarget.kind !== 'out' ? initialTarget : lastFiche
     return new Set(t ? [t.letter] : [])
   })
@@ -215,7 +216,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
   return (
     <div className={`${compact ? 'px-2 py-3' : 'px-3 lg:px-6 py-5'} space-y-3 max-w-full overflow-x-hidden ${mobile ? 'break-words [&_.font-mono]:break-all' : ''}`}>
 
-      {isSuperadmin && !compact && (
+      {isSuperadmin && !compact && !bureauV2 && (
         <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-2">
           <span className="text-amber-700 dark:text-amber-300 text-xs font-semibold">🧪 Preview « Vue dossier » — visible par toi seul tant que le flag est sur « Moi »</span>
           <div className="flex items-center gap-1">
@@ -225,6 +226,9 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
           </div>
         </div>
       )}
+
+      {/* Bureau revu : d'abord TOUT ce qui est commun au dossier, puis les actions A, B, C (Olivier 29/11/2026). */}
+      {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
 
       {/* ── En-tête du dossier ── */}
       <div className="bg-surface border rounded-2xl overflow-hidden">
@@ -243,11 +247,11 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
                 </span>
               )}
             </h1>
-            <p className="text-ink-secondary text-sm mt-0.5">{vehicle}{d.vehicle.plate ? <> · <span className="font-mono">{d.vehicle.plate}</span></> : null}{d.vehicle.vin ? <span className="text-ink-faint"> · VIN <span className="font-mono">{d.vehicle.vin}</span></span> : null}</p>
-            <p className="text-ink-muted text-xs mt-0.5">{d.client.name ? `Client sur place : ${d.client.name}${d.client.phone ? ' · ' + d.client.phone : ''}` : 'Client sur place : —'} · reçu le {fmt(d.received_at)}</p>
+            {!bureauV2 && <><p className="text-ink-secondary text-sm mt-0.5">{vehicle}{d.vehicle.plate ? <> · <span className="font-mono">{d.vehicle.plate}</span></> : null}{d.vehicle.vin ? <span className="text-ink-faint"> · VIN <span className="font-mono">{d.vehicle.vin}</span></span> : null}</p>
+            <p className="text-ink-muted text-xs mt-0.5">{d.client.name ? `Client sur place : ${d.client.name}${d.client.phone ? ' · ' + d.client.phone : ''}` : 'Client sur place : —'} · reçu le {fmt(d.received_at)}</p></>}
             {/* Olivier 08/09/2026 : bloc relivraison en tête de dossier, entre le client
                 sur place et le fil de suivi. Même adresse (racine) que dans les groupes. */}
-            {(() => { const rootLeg = d.legs.find(l => l.mission_id === d.root_id) || d.legs[0]; return rootLeg && rootLeg.kind !== 'rel' && rootLeg.kind !== 'out' ? (
+            {!bureauV2 && (() => { const rootLeg = d.legs.find(l => l.mission_id === d.root_id) || d.legs[0]; return rootLeg && rootLeg.kind !== 'rel' && rootLeg.kind !== 'out' ? (
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs bg-surface-2 border rounded-xl px-3 py-1.5">
                 <span className="text-ink-muted font-semibold">🚚 Relivraison</span>
                 <span className="min-w-0 flex-1"><EditableAddress value={rootLeg.redelivery_address} field="redelivery" missionId={d.root_id} gmKey={shared.googleMapsKey} onSaved={refresh} placeholder="adresse de relivraison à définir" /></span>
@@ -331,12 +335,11 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
         </div>
       </div>
 
+      {bureauV2 && <h2 className="text-2xl tracking-wide text-ink pt-3 px-1" style={{ fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }}>LES ACTIONS DU DOSSIER <small className="text-sm text-ink-muted font-sans tracking-normal">ce qui est propre à chaque intervention</small></h2>}
       {!mobile && <div className="flex flex-wrap gap-3 text-[11px] text-ink-muted px-1">
         {(Object.keys(KIND) as Array<keyof typeof KIND>).map(k => <span key={k}><i className={`inline-block w-2.5 h-2.5 rounded-sm mr-1 align-[-1px] ${KIND[k].dot}`} />{KIND[k].label}</span>)}
         <span><i className="inline-block w-2.5 h-2.5 rounded-full border border-dashed border-ink-faint mr-1 align-[-1px]" />Mail reçu, sans action</span>
       </div>}
-
-      {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
 
       {/* ── Groupes + événements ── */}
       {timeline.map((it, i) => it.ev ? (
