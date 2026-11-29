@@ -229,12 +229,6 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
       )}
 
       {/* Bureau revu : d'abord TOUT ce qui est commun au dossier, puis les actions A, B, C (Olivier 29/11/2026). */}
-      {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
-      {bureauV2 && fiches[d.root_id] && (
-        <CommunDossier fiche={fiches[d.root_id]} userModules={shared.userModules || []} userRole={shared.userRole || ''}
-          logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
-            .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))} />
-      )}
 
       {/* ── En-tête du dossier ── */}
       <div className="bg-surface border rounded-2xl overflow-hidden">
@@ -341,6 +335,12 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
         </div>
       </div>
 
+      {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
+      {bureauV2 && fiches[d.root_id] && (
+        <CommunDossier fiche={fiches[d.root_id]} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
+          logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
+            .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))} />
+      )}
       {bureauV2 && canBill && !mobile && <EstimationTable d={d} me="" />}
       {bureauV2 && <h2 className="text-2xl tracking-wide text-ink pt-3 px-1" style={{ fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }}>LES ACTIONS DU DOSSIER <small className="text-sm text-ink-muted font-sans tracking-normal">ce qui est propre à chaque intervention</small></h2>}
       {!mobile && <div className="flex flex-wrap gap-3 text-[11px] text-ink-muted px-1">

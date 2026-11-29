@@ -67,11 +67,13 @@ function ChampPolice({ missionId, champ, valeur, libelle }: { missionId: string;
   )
 }
 
-export default function CommunDossier({ fiche, logs, userModules, userRole }: {
+export default function CommunDossier({ fiche, logs, userModules, userRole, entree }: {
   fiche: any                     // { mission, parcZoneType } de la fiche racine (load-fiche-props)
   logs: any[]                    // historique de TOUTES les fiches du dossier
   userModules: string[]
   userRole: string
+  /** Entrée au parc si la fiche racine ne la porte pas (début du gardiennage). */
+  entree?: string | null
 }) {
   const router = useRouter()
   const m = fiche?.mission
@@ -95,7 +97,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole }: {
               {place && <span className="block text-xs font-semibold mt-1">{place}</span>}
             </div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-ink-muted">Entrée au parc</dt><dd className="text-ink font-semibold">{jour(m.parked_at) || '—'}</dd>
+              <dt className="text-ink-muted">Entrée au parc</dt><dd className="text-ink font-semibold">{jour(m.parked_at || entree) || '—'}</dd>
               <dt className="text-ink-muted">Sortie du parc</dt><dd className="text-ink font-semibold">{jour(m.parc_exit_at) || 'toujours au parc'}</dd>
               <dt className="text-ink-muted">Clé</dt><dd className="text-ink font-semibold flex items-center gap-2">
                 <KeyTag keyLocation={m.key_location} hook={m.saisie_key_hook} />
