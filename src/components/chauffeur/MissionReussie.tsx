@@ -7,6 +7,7 @@
 //  - nombre de missions terminées aujourd'hui (sans classement entre chauffeurs).
 // Les compléments de l'ancien écran (photos après paiement, adresse à compléter, retour) sont passés en enfants.
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useT } from '@/lib/i18n/I18nProvider'
 import { lister } from '@/lib/photos/attente'
 
@@ -16,6 +17,7 @@ const euros = (n: number) => n.toLocaleString('fr-BE', { minimumFractionDigits: 
 
 export default function MissionReussie({ missionId, client, plaque, children }: { missionId: string; client?: string | null; plaque?: string | null; children?: React.ReactNode }) {
   const { t } = useT()
+  const router = useRouter()
   const [b, setB] = useState<Bilan | null>(null)
   const [attente, setAttente] = useState(0)
   useEffect(() => {
@@ -34,8 +36,18 @@ export default function MissionReussie({ missionId, client, plaque, children }: 
   )
 
   return (
-    <div className="min-h-screen bg-page flex flex-col items-center px-4 pt-14 pb-[calc(2rem+var(--talkie-space,0px))] gap-5">
-      <div className="w-full max-w-sm text-center space-y-1">
+    <div className="relative min-h-screen bg-page flex flex-col items-center px-4 pt-14 pb-[calc(2rem+var(--talkie-space,0px))] gap-5 overflow-hidden">
+      {/* Photo d'un plateau Verviers Dépannage chargé (vraie photo retouchée), jour ou heure bleue selon le mode. */}
+      <div aria-hidden className="absolute inset-x-0 top-0 h-[62vh] pointer-events-none">
+        <img src="/chauffeur/reussie-jour.webp" alt="" className="absolute inset-0 w-full h-full object-cover dark:hidden" />
+        <img src="/chauffeur/reussie-nuit.webp" alt="" className="absolute inset-0 w-full h-full object-cover hidden dark:block" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/0 via-white/40 to-[#FAF8F6] dark:hidden" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-[#0D0716]/55 to-[#0D0716] hidden dark:block" />
+      </div>
+      {/* Fermer : toujours visible en haut, même si le bouton du bas est sous le pli (Olivier 29/11/2026). */}
+      <button type="button" onClick={() => router.push('/mission')} aria-label={t('fiche_v2.close')}
+        className="absolute z-10 right-4 top-[max(1rem,env(safe-area-inset-top))] w-12 h-12 rounded-full bg-surface/90 border shadow-card grid place-items-center text-ink text-2xl leading-none backdrop-blur">✕</button>
+      <div className="relative w-full max-w-sm text-center space-y-1 pt-[26vh]">
         <div className="mx-auto w-20 h-20 rounded-full bg-success-soft border-2 border-success-fill grid place-items-center text-4xl shadow-[0_0_30px_rgb(var(--brand-rgb)/0.25)]">🏁</div>
         <p className="text-ink-muted text-sm pt-2">{t('fiche_v2.well_done')}</p>
         <h1 className="font-vice text-[34px] leading-none tracking-wide text-ink">{t('fiche_v2.mission_success')}</h1>
@@ -43,7 +55,7 @@ export default function MissionReussie({ missionId, client, plaque, children }: 
         {b?.encaisse != null && <p className="font-vice text-3xl text-success pt-1">{euros(b.encaisse)}</p>}
       </div>
 
-      <ul className="w-full max-w-sm space-y-2">
+      <ul className="relative w-full max-w-sm space-y-2">
         {!b && <li className="text-center text-ink-muted text-sm py-2">{t('fiche_v2.loading')}</li>}
         {b?.assistance === 'ok' && ligne('ok', t('fiche_v2.closure_ok', { a: b.assistanceNom || t('fiche_v2.the_assistance') }))}
         {b?.assistance === 'attente' && ligne('wait', t('fiche_v2.closure_wait', { a: b.assistanceNom || t('fiche_v2.the_assistance') }))}
@@ -54,7 +66,7 @@ export default function MissionReussie({ missionId, client, plaque, children }: 
         {b && b.jour > 0 && ligne('ok', b.jour === 1 ? t('fiche_v2.today_1') : t('fiche_v2.today_n', { n: b.jour }))}
       </ul>
 
-      <div className="w-full max-w-sm flex flex-col items-center gap-4">{children}</div>
+      <div className="relative w-full max-w-sm flex flex-col items-center gap-4">{children}</div>
     </div>
   )
 }

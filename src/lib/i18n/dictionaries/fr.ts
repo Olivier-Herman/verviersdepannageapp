@@ -1357,6 +1357,7 @@ export const fr = {
     collected:        '{m} encaissés',
     today_1:          '1re mission terminée aujourd’hui',
     today_n:          '{n}e mission terminée aujourd’hui',
+    close:            'Fermer',
   },
   driver_menu: {
     missions: 'Missions',

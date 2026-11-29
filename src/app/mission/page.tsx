@@ -150,7 +150,13 @@ export default async function MissionListPage() {
 
           {active.length === 0 && (
             <div className="text-center py-16 text-ink-faint">
-              <p className="text-4xl mb-4">🚗</p>
+              {nouveautes ? (
+                // Espace chauffeur revu (Olivier 29/11/2026) : photo d'un plateau Verviers Dépannage au lieu de l'emoji.
+                <div aria-hidden className="mx-auto mb-5 w-full max-w-xs aspect-square overflow-hidden rounded-3xl shadow-card border">
+                  <img src="/chauffeur/vide-jour.webp" alt="" className="w-full h-full object-cover dark:hidden" />
+                  <img src="/chauffeur/vide-nuit.webp" alt="" className="w-full h-full object-cover hidden dark:block" />
+                </div>
+              ) : <p className="text-4xl mb-4">🚗</p>}
               <p className="font-medium text-ink mb-1"><T k="mission_page.none_title" /></p>
               <p className="text-sm mb-6"><T k="mission_page.none_hint" /></p>
               <NewInterventionButton variant="cta" />

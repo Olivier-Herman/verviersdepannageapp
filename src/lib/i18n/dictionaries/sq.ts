@@ -1341,6 +1341,7 @@ export const sq: Dictionary = {
     collected:        '{m} të arkëtuara',
     today_1:          'Misioni i 1-rë i përfunduar sot',
     today_n:          'Misioni i {n}-të i përfunduar sot',
+    close:            'Mbyll',
   },
   driver_menu: {
     missions: 'Misionet',
