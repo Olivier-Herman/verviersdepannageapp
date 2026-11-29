@@ -56,7 +56,7 @@ export default function InterrupteurAssistants({ partie }: { partie?: 'bandeau' 
   const vert = 'text-emerald-800', orange = 'text-orange-800'
 
   const bandeau = pause && partie !== 'bloc' && (
-        <div className="rounded-2xl border-2 border-orange-600 bg-orange-50 px-4 py-3 flex gap-3 items-start">
+        <div className="rounded-2xl border-2 border-orange-600 bg-orange-50 dark:bg-orange-500/10 px-4 py-3 flex gap-3 items-start">
           <span aria-hidden="true" className="mt-0.5 text-orange-700 font-black">II</span>
           <div>
             <p className="font-bold text-orange-900">

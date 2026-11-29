@@ -20,6 +20,11 @@ const TEINTE: Record<string, string> = {
   operations: '#ff2e88', fourriere: '#ff4d5e', facturation: '#2de2e6', finance: '#3dff8a',
   equipe: '#ffb347', achats: '#c39bff', reglages: '#8f7eb3',
 }
+// En mode clair, ces néons ne se lisent pas sur fond blanc : version foncée de chaque teinte (relevé du 29/11).
+const TEINTE_CLAIR: Record<string, string> = {
+  operations: '#c2185b', fourriere: '#c0182b', facturation: '#0e7490', finance: '#047857',
+  equipe: '#b45309', achats: '#6d28d9', reglages: '#5b4a85',
+}
 export const VICE_TITRE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
 
 /** L'onglet qui correspond le mieux à l'adresse (le plus long début commun). */
@@ -117,7 +122,7 @@ export default function ChromeVice({ modules, badges, userName, onPalette, onEsp
         {courant && onglets.length > 0 && (
           <nav aria-label="Écrans de l'espace" className="border-t bg-surface">
             <div className="max-w-[1500px] mx-auto px-3 lg:px-6 flex items-center gap-1 overflow-x-auto py-1.5">
-              <span className="shrink-0 pr-2 text-sm font-bold text-ink" style={{ ...VICE_TITRE, color: TEINTE[courant.m.key] }}>
+              <span className="shrink-0 pr-2 text-sm font-bold vd-teinte" style={{ ...VICE_TITRE, ['--k' as any]: TEINTE[courant.m.key], ['--kc' as any]: TEINTE_CLAIR[courant.m.key] }}>
                 {courant.m.icon} {courant.m.label.toUpperCase()}
               </span>
               {onglets.map(s => {

@@ -102,11 +102,11 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
 
         {editing ? (
           <div className="bg-surface border rounded-2xl p-5 space-y-4">
-            <input value={editing.label} onChange={e => setEditing({ ...editing, label: e.target.value })} placeholder="Intitulé (ex. 6H de Spa 2026)" className="w-full bg-bg border rounded-lg px-3 py-2 text-sm text-ink font-medium" />
+            <input value={editing.label} onChange={e => setEditing({ ...editing, label: e.target.value })} placeholder="Intitulé (ex. 6H de Spa 2026)" className="w-full bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink font-medium" />
 
             {/* Client Odoo */}
             <div>
-              <div className="flex items-center gap-2 bg-bg border rounded-lg px-3 py-2">
+              <div className="flex items-center gap-2 bg-surface-2 border rounded-lg px-3 py-2">
                 <Search size={15} className="text-ink-muted" />
                 <input value={q} onChange={e => { setQ(e.target.value); setEditing({ ...editing, client_odoo_id: null }) }} placeholder="Rechercher le client Odoo…" className="flex-1 bg-transparent text-sm text-ink outline-none" />
                 {editing.client_odoo_id && <span className="text-xs text-emerald-600">✓ {editing.client_name}</span>}
@@ -115,7 +115,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
                 <div className="border rounded-lg mt-1 max-h-40 overflow-auto">
                   {results.map((c: any) => (
                     <button key={c.id} onClick={() => { setEditing({ ...editing, client_odoo_id: c.id, client_name: c.name }); setQ(c.name); setResults([]) }}
-                      className="block w-full text-left px-3 py-2 text-sm text-ink hover:bg-bg">{c.name}</button>
+                      className="block w-full text-left px-3 py-2 text-sm text-ink hover:bg-surface-2">{c.name}</button>
                   ))}
                 </div>
               )}
@@ -126,9 +126,9 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
               <div className="flex flex-col gap-2">
                 {editing.days.map((d: Day, i: number) => (
                     <div key={i} className="flex flex-wrap items-center gap-2 bg-surface-2/50 border rounded-xl p-2">
-                      <input type="date" value={d.date} onChange={e => setDay(i, { date: e.target.value })} className="bg-bg border rounded-lg px-2 py-1.5 text-sm text-ink" />
+                      <input type="date" value={d.date} onChange={e => setDay(i, { date: e.target.value })} className="bg-surface-2 border rounded-lg px-2 py-1.5 text-sm text-ink" />
                       <label className="flex items-center gap-1 text-xs text-ink-muted">Dép.
-                        <input type="number" min={1} value={d.nb} onChange={e => setDay(i, { nb: Number(e.target.value) })} className="w-12 bg-bg border rounded-lg px-1 py-1.5 text-sm text-ink text-center" /></label>
+                        <input type="number" min={1} value={d.nb} onChange={e => setDay(i, { nb: Number(e.target.value) })} className="w-12 bg-surface-2 border rounded-lg px-1 py-1.5 text-sm text-ink text-center" /></label>
                       <button onClick={() => setDay(i, { jour: !d.jour })} title="Forfait jour (08h-18h)" className={`inline-flex items-center gap-1 px-2 h-8 rounded-lg border text-xs ${d.jour ? 'bg-amber-500/20 text-amber-600 border-amber-400' : 'text-ink-muted'}`}><Sun size={14} /> Jour</button>
                       <button onClick={() => setDay(i, { nuit: !d.nuit })} title="Forfait nuit (18h-08h)" className={`inline-flex items-center gap-1 px-2 h-8 rounded-lg border text-xs ${d.nuit ? 'bg-indigo-500/20 text-indigo-600 border-indigo-400' : 'text-ink-muted'}`}><Moon size={14} /> Nuit</button>
                       <button onClick={() => removeDay(i)} className="ml-auto p-1.5 text-ink-muted/60 hover:text-red-500"><X size={14} /></button>
@@ -140,11 +140,11 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
                           return (
                             <div key={si} className="flex items-center gap-1.5 flex-wrap">
                               <span className="text-[11px] text-ink-muted">Suppl. de</span>
-                              <input type="time" value={s.from} onChange={e => setSupp(i, si, { from: e.target.value })} className="bg-bg border rounded-lg px-1.5 py-1 text-sm text-ink" />
+                              <input type="time" value={s.from} onChange={e => setSupp(i, si, { from: e.target.value })} className="bg-surface-2 border rounded-lg px-1.5 py-1 text-sm text-ink" />
                               <span className="text-[11px] text-ink-muted">à</span>
-                              <input type="time" value={s.to} onChange={e => setSupp(i, si, { to: e.target.value })} className="bg-bg border rounded-lg px-1.5 py-1 text-sm text-ink" />
+                              <input type="time" value={s.to} onChange={e => setSupp(i, si, { to: e.target.value })} className="bg-surface-2 border rounded-lg px-1.5 py-1 text-sm text-ink" />
                               <label className="flex items-center gap-1 text-[11px] text-ink-muted">×
-                                <input type="number" min={1} value={s.nb} onChange={e => setSupp(i, si, { nb: Number(e.target.value) })} title="Nb de dépanneuses pour ce supplément" className="w-11 bg-bg border rounded-lg px-1 py-1 text-sm text-ink text-center" /> dép.</label>
+                                <input type="number" min={1} value={s.nb} onChange={e => setSupp(i, si, { nb: Number(e.target.value) })} title="Nb de dépanneuses pour ce supplément" className="w-11 bg-surface-2 border rounded-lg px-1 py-1 text-sm text-ink text-center" /> dép.</label>
                               {h > 0 && <span className="text-xs font-medium text-emerald-600">= {h} h × {s.nb || d.nb}</span>}
                               <button onClick={() => removeSupp(i, si)} className="p-1 text-ink-muted/50 hover:text-red-400"><X size={12} /></button>
                             </div>
@@ -159,12 +159,12 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
                         {(d.drivers || []).map((pid: string) => (
                           <span key={pid} className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700">{nameOfP(pid)} <button onClick={() => toggleDriver(i, pid)}><X size={10} /></button></span>
                         ))}
-                        <select value="" onChange={e => { if (e.target.value) toggleDriver(i, e.target.value); e.currentTarget.value = '' }} className="text-[11px] bg-bg border rounded px-1.5 py-1 text-ink">
+                        <select value="" onChange={e => { if (e.target.value) toggleDriver(i, e.target.value); e.currentTarget.value = '' }} className="text-[11px] bg-surface-2 border rounded px-1.5 py-1 text-ink">
                           <option value="">+ ajouter</option>
                           {personnel.filter(p => !(d.drivers || []).includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </select>
                       </div>
-                      <input value={d.note || ''} onChange={e => setDay(i, { note: e.target.value })} placeholder="Note du jour (affichée sous la section du devis)" className="w-full bg-bg border rounded-lg px-2 py-1.5 text-xs text-ink" />
+                      <input value={d.note || ''} onChange={e => setDay(i, { note: e.target.value })} placeholder="Note du jour (affichée sous la section du devis)" className="w-full bg-surface-2 border rounded-lg px-2 py-1.5 text-xs text-ink" />
                     </div>
                 ))}
               </div>
@@ -172,7 +172,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
               <p className="text-[11px] text-ink-muted mt-1">Forfait (jour/nuit) et supplément (× heures de la plage) sont multipliés par le nb de dépanneuses. La plage « de‑à » justifie le supplément sur le devis. Produits : Course 650 €, Heure suppl. 75 €/h.</p>
             </div>
 
-            <textarea value={editing.notes || ''} onChange={e => setEditing({ ...editing, notes: e.target.value })} rows={2} placeholder="Notes (optionnel)" className="w-full bg-bg border rounded-lg px-3 py-2 text-sm text-ink resize-none" />
+            <textarea value={editing.notes || ''} onChange={e => setEditing({ ...editing, notes: e.target.value })} rows={2} placeholder="Notes (optionnel)" className="w-full bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink resize-none" />
 
             {msg && <p className="text-sm">{msg}</p>}
             {editing.odoo_sale_order_name && (
@@ -180,8 +180,8 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
             )}
 
             <div className="flex flex-wrap gap-2">
-              <button onClick={save} disabled={!!busy} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-lg border hover:bg-bg disabled:opacity-50"><Save size={15} /> {busy === 'save' ? 'Enregistrement…' : 'Enregistrer'}</button>
-              <button onClick={() => setEditing(null)} className="text-sm px-3.5 py-2 rounded-lg border hover:bg-bg ml-auto">Fermer</button>
+              <button onClick={save} disabled={!!busy} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-lg border hover:bg-surface-2 disabled:opacity-50"><Save size={15} /> {busy === 'save' ? 'Enregistrement…' : 'Enregistrer'}</button>
+              <button onClick={() => setEditing(null)} className="text-sm px-3.5 py-2 rounded-lg border hover:bg-surface-2 ml-auto">Fermer</button>
             </div>
             {(() => {
               const noClient = !editing.client_odoo_id
@@ -206,7 +206,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
                   <div className="font-semibold text-ink text-sm truncate">{w.label}</div>
                   <div className="text-ink-muted text-xs">{w.client_name || '— client à définir —'} · {(w.days || []).length} jour(s){w.odoo_sale_order_name ? ` · devis ${w.odoo_sale_order_name}` : ''}</div>
                 </div>
-                <button onClick={() => edit(w)} className="text-sm px-3 py-1.5 rounded-lg border hover:bg-bg">Ouvrir</button>
+                <button onClick={() => edit(w)} className="text-sm px-3 py-1.5 rounded-lg border hover:bg-surface-2">Ouvrir</button>
                 <button onClick={() => del(w.id)} className="p-1.5 text-ink-muted/60 hover:text-red-500"><Trash2 size={15} /></button>
               </div>
             ))}

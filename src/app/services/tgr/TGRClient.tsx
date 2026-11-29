@@ -11,16 +11,16 @@ interface Brand  { id: number; name: string }
 interface VehicleMatch { id: number; plate: string; brand_text?: string; model_text?: string }
 
 const PRIORITY_OPTIONS = [
-  { value: 1, label: 'tgr.p1',  sub: 'tgr.p1_sub',      color: 'text-red-400' },
-  { value: 2, label: 'tgr.p2',  sub: 'tgr.p2_sub',   color: 'text-orange-400' },
-  { value: 3, label: 'tgr.p3',  sub: 'tgr.p3_sub',    color: 'text-green-400' },
+  { value: 1, label: 'tgr.p1',  sub: 'tgr.p1_sub',      color: 'text-red-700 dark:text-red-400' },
+  { value: 2, label: 'tgr.p2',  sub: 'tgr.p2_sub',   color: 'text-orange-700 dark:text-orange-400' },
+  { value: 3, label: 'tgr.p3',  sub: 'tgr.p3_sub',    color: 'text-green-700 dark:text-green-400' },
 ]
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  pending:   { label: 'tgr.st_pending',  color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
-  accepted:  { label: 'tgr.st_accepted',    color: 'text-green-400',  bg: 'bg-green-500/10 border-green-500/30'  },
-  refused:   { label: 'tgr.st_refused',     color: 'text-red-400',    bg: 'bg-red-500/10 border-red-500/30'      },
-  taken:     { label: 'tgr.st_taken',     color: 'text-blue-400',   bg: 'bg-blue-500/10 border-blue-500/30'    },
+  pending:   { label: 'tgr.st_pending',  color: 'text-yellow-700 dark:text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/30' },
+  accepted:  { label: 'tgr.st_accepted',    color: 'text-green-700 dark:text-green-400',  bg: 'bg-green-500/10 border-green-500/30'  },
+  refused:   { label: 'tgr.st_refused',     color: 'text-red-700 dark:text-red-400',    bg: 'bg-red-500/10 border-red-500/30'      },
+  taken:     { label: 'tgr.st_taken',     color: 'text-blue-700 dark:text-blue-400',   bg: 'bg-blue-500/10 border-blue-500/30'    },
   completed: { label: 'tgr.st_completed',    color: 'text-ink-secondary',   bg: 'bg-ink-faint/10 border-zinc-500/30'    },
 }
 

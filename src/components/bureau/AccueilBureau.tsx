@@ -102,7 +102,7 @@ export default function AccueilBureau({ d, prenom }: { d: Donnees; prenom: strin
                   <div className="flex items-center gap-3">
                     {m.plaque && <span className="font-mono text-sm font-bold border-2 border-ink rounded-md px-1.5 bg-white text-black shrink-0">{m.plaque}</span>}
                     <span className="flex-1 min-w-0"><b className="block text-ink truncate">{m.vehicule || 'Véhicule'}</b><small className="block text-ink-secondary truncate">{[m.chauffeur, m.ville, m.source].filter(Boolean).join(' · ')}</small></span>
-                    <span className="shrink-0 text-xs font-bold rounded-full px-2 py-1 bg-sky-100 text-sky-800">{ETAPES_ROUTE[m.etape]}</span>
+                    <span className="shrink-0 text-xs font-bold rounded-full px-2 py-1 bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200">{ETAPES_ROUTE[m.etape]}</span>
                   </div>
                   <div className="grid grid-cols-6 gap-1 mt-2" aria-label={`Étape : ${ETAPES_ROUTE[m.etape]}`}>
                     {ETAPES_ROUTE.map((l, i) => <span key={l} className={`h-1.5 rounded-full ${i < m.etape ? 'bg-emerald-500' : i === m.etape ? 'bg-amber-400' : 'bg-gray-300/60'}`} />)}

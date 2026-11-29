@@ -56,19 +56,19 @@ export default function PrisonParc({ cellules }: { cellules: CelluleParc[] }) {
             const retenu = c.etat === 'retenu'
             return (
               <Link key={c.id} href={`/dispatch/dossier/${c.id}`}
-                className={`relative rounded-2xl border-2 p-3.5 flex flex-col gap-1.5 min-w-0 hover:-translate-y-0.5 transition-transform ${retenu ? 'border-red-300 bg-red-50' : 'border-emerald-300 bg-emerald-50'}`}
-                style={retenu ? { backgroundImage: 'repeating-linear-gradient(90deg, rgba(185,28,28,.10) 0 4px, transparent 4px 28px)' } : undefined}>
+                className={`relative rounded-2xl border-2 p-3.5 flex flex-col gap-1.5 min-w-0 hover:-translate-y-0.5 transition-transform ${retenu ? 'border-red-300 bg-red-50 dark:border-red-500/50 dark:bg-red-500/10' : 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10'}`}
+                style={retenu ? { backgroundImage: 'repeating-linear-gradient(90deg, rgba(220,38,38,.14) 0 4px, transparent 4px 28px)' } : undefined}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-lg tracking-wide ${retenu ? 'text-red-700' : 'text-emerald-700'}`} style={VICE_TITRE}>{retenu ? '🔒 RETENU' : '🔓 PEUT SORTIR'}</span>
-                  {c.place && <span className="font-mono text-xs font-bold rounded-md px-1.5 py-0.5 bg-white/80 text-gray-800 border">{c.place}</span>}
+                  <span className={`text-lg tracking-wide ${retenu ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`} style={VICE_TITRE}>{retenu ? '🔒 RETENU' : '🔓 PEUT SORTIR'}</span>
+                  {c.place && <span className="font-mono text-xs font-bold rounded-md px-1.5 py-0.5 bg-white/80 text-gray-800 dark:bg-surface dark:text-ink border">{c.place}</span>}
                 </div>
-                <b className="text-gray-900 text-[15.5px] truncate">{c.nom}</b>
-                <span className="text-sm text-gray-700 truncate">{c.raison}</span>
-                {c.remarque && <span className="text-sm rounded-lg px-2 py-1 bg-orange-100 border border-orange-300 text-orange-900 line-clamp-2">⚠ {c.remarque}</span>}
+                <b className="text-gray-900 dark:text-ink text-[15.5px] truncate">{c.nom}</b>
+                <span className="text-sm text-gray-700 dark:text-ink-secondary truncate">{c.raison}</span>
+                {c.remarque && <span className="text-sm rounded-lg px-2 py-1 bg-orange-100 border border-orange-300 text-orange-900 dark:bg-orange-500/15 dark:border-orange-500/40 dark:text-orange-100 line-clamp-2">⚠ {c.remarque}</span>}
                 <div className="flex items-center gap-2 mt-auto pt-1 flex-wrap">
                   {c.plaque && <span className="font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{c.plaque}</span>}
-                  <span className="text-sm text-gray-700">{c.nuits} nuit{c.nuits > 1 ? 's' : ''}</span>
-                  {c.du && c.montant != null && <span className="ml-auto text-xs font-bold rounded-full px-2 py-1 bg-sky-100 text-sky-800">À encaisser {c.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span>}
+                  <span className="text-sm text-gray-700 dark:text-ink-secondary">{c.nuits} nuit{c.nuits > 1 ? 's' : ''}</span>
+                  {c.du && c.montant != null && <span className="ml-auto text-xs font-bold rounded-full px-2 py-1 bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200">À encaisser {c.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span>}
                 </div>
               </Link>
             )

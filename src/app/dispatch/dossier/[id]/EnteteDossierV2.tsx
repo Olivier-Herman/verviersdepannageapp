@@ -19,8 +19,8 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
       ? { titre: 'RETENU', fond: 'linear-gradient(100deg,#8f0f1e,#c0182b)', ico: '🔒', texte: d.raison }
       : { titre: 'PEUT SORTIR', fond: 'linear-gradient(100deg,#0b5a2e,#11793f)', ico: '🔓', texte: d.raison }
   const tampon: Record<string, string> = {
-    assistance: 'border-sky-500 text-sky-700 bg-sky-50', frais_justice: 'border-violet-500 text-violet-700 bg-violet-50',
-    paye: 'border-emerald-500 text-emerald-700 bg-emerald-50', du: 'border-red-500 text-red-700 bg-red-50', rien: 'border-gray-300 text-gray-700 bg-gray-50',
+    assistance: 'border-sky-500 text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300', frais_justice: 'border-violet-500 text-violet-700 bg-violet-50 dark:bg-violet-500/10 dark:text-violet-300',
+    paye: 'border-emerald-500 text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-300', du: 'border-red-500 text-red-700 bg-red-50 dark:bg-red-500/10 dark:text-red-300', rien: 'border-gray-300 text-gray-700 bg-gray-50 dark:bg-surface-2 dark:text-ink-secondary',
   }
   return (
     <div className="px-3 lg:px-6 pt-4 space-y-3 min-w-0 max-w-full break-words">
@@ -39,15 +39,15 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
       </div>
 
       {d.remarques.length > 0 && (
-        <div className="flex gap-3 items-start rounded-2xl border-2 border-orange-400 bg-orange-50 px-4 py-3">
+        <div className="flex gap-3 items-start rounded-2xl border-2 border-orange-400 bg-orange-50 dark:bg-orange-500/10 px-4 py-3">
           <span className="text-2xl" aria-hidden>⚠️</span>
           <div className="min-w-0">
-            <b className="block text-orange-700 text-lg tracking-wide" style={VICE}>REMARQUE DU BUREAU</b>
+            <b className="block text-orange-700 dark:text-orange-300 text-lg tracking-wide" style={VICE}>REMARQUE DU BUREAU</b>
             <ul className="space-y-1.5">
               {d.remarques.map((r, i) => (
-                <li key={i} className="text-sm text-orange-900">
+                <li key={i} className="text-sm text-orange-900 dark:text-orange-100">
                   <span className="whitespace-pre-line">{r.texte}</span>
-                  <span className="text-orange-700 text-xs"> — {r.auteur}, {fmtQuand(r.quand)}{r.facturation ? ' · facturation' : ''}</span>
+                  <span className="text-orange-700 dark:text-orange-300 text-xs"> — {r.auteur}, {fmtQuand(r.quand)}{r.facturation ? ' · facturation' : ''}</span>
                 </li>
               ))}
             </ul>
@@ -75,9 +75,9 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
               <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
               <div className="space-y-2">
                 {d.conditions.map(c => (
-                  <div key={c.id} className={`grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 ${c.ok ? 'bg-surface-2' : 'bg-red-50 border-red-300'}`}>
+                  <div key={c.id} className={`grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 ${c.ok ? 'bg-surface-2' : 'bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50'}`}>
                     <span className={`w-[34px] h-[34px] rounded-full grid place-items-center text-white font-extrabold ${c.ok ? 'bg-[#11793f]' : 'bg-[#c0182b]'}`}>{c.ok ? '✓' : '✕'}</span>
-                    <span className="min-w-0"><b className={`block ${c.ok ? 'text-ink' : 'text-red-900'}`}>{c.titre}</b>{c.detail && <small className={`${c.ok ? 'text-ink-secondary' : 'text-red-800'} text-[13.5px]`}>{c.detail}</small>}</span>
+                    <span className="min-w-0"><b className={`block ${c.ok ? 'text-ink' : 'text-red-900 dark:text-red-200'}`}>{c.titre}</b>{c.detail && <small className={`${c.ok ? 'text-ink-secondary' : 'text-red-800 dark:text-red-300'} text-[13.5px]`}>{c.detail}</small>}</span>
                   </div>
                 ))}
               </div>
@@ -89,7 +89,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
           <span className="border-[3px] rounded-xl px-3 py-1 rotate-[-5deg] text-center text-2xl leading-tight tracking-wider" style={VICE}>{d.paiement.titre}</span>
           <div className="min-w-0">
             {d.paiement.montant != null && <p className="text-3xl leading-none" style={VICE}>{d.paiement.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</p>}
-            <p className="text-sm text-gray-700 mt-1">{d.paiement.detail}</p>
+            <p className="text-sm text-gray-700 dark:text-ink-secondary mt-1">{d.paiement.detail}</p>
           </div>
         </section>
       </div>

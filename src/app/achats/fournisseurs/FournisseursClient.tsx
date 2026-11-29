@@ -85,7 +85,7 @@ export default function FournisseursClient({ userRole, userName, userEmail, user
             <h1 className="text-xl font-bold text-ink leading-tight">Répertoire fournisseurs</h1>
             <p className="text-ink-muted text-xs">{data?.suppliers?.length || 0} fournisseurs · {withContact} avec contact · {rated} notés · 12 mois</p>
           </div>
-          <button onClick={importOdoo} disabled={importing} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-bg disabled:opacity-50">
+          <button onClick={importOdoo} disabled={importing} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-surface-2 disabled:opacity-50">
             {importing ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Contacts Odoo
           </button>
         </div>
@@ -131,27 +131,27 @@ export default function FournisseursClient({ userRole, userName, userEmail, user
                   <div className="px-4 pb-4 pt-1 border-t space-y-3">
                     <div className="grid sm:grid-cols-3 gap-3">
                       <label className="block"><span className="text-ink-muted text-xs">Contact</span>
-                        <input value={form.contact_name} onChange={e => setForm({ ...form, contact_name: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                        <input value={form.contact_name} onChange={e => setForm({ ...form, contact_name: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
                       <label className="block"><span className="text-ink-muted text-xs flex items-center gap-1"><Mail size={11} /> Email</span>
-                        <input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                        <input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
                       <label className="block"><span className="text-ink-muted text-xs flex items-center gap-1"><Phone size={11} /> Téléphone</span>
-                        <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                        <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
                     </div>
 
                     <div>
                       <span className="text-ink-muted text-xs flex items-center gap-1"><Package size={11} /> Ce qu'il fournit <span className="text-ink-muted/60">— corrige ici (prioritaire sur la déduction auto)</span></span>
                       <div className="flex flex-wrap gap-1 mt-1.5">
                         {(data?.allCategories || []).map((c: string) => (
-                          <button key={c} onClick={() => toggleCat(c)} className={`text-[11px] px-2 py-1 rounded-full border ${form.categories.includes(c) ? 'bg-brand text-white border-brand' : 'text-ink-muted hover:bg-bg'}`}>{c}</button>
+                          <button key={c} onClick={() => toggleCat(c)} className={`text-[11px] px-2 py-1 rounded-full border ${form.categories.includes(c) ? 'bg-brand text-white border-brand' : 'text-ink-muted hover:bg-surface-2'}`}>{c}</button>
                         ))}
                       </div>
                     </div>
 
                     <div className="grid sm:grid-cols-3 gap-3">
                       <label className="block"><span className="text-ink-muted text-xs">Conditions de paiement</span>
-                        <input value={form.payment_terms} onChange={e => setForm({ ...form, payment_terms: e.target.value })} placeholder="ex. 30 j fin de mois" className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                        <input value={form.payment_terms} onChange={e => setForm({ ...form, payment_terms: e.target.value })} placeholder="ex. 30 j fin de mois" className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
                       <label className="block"><span className="text-ink-muted text-xs">Délai livraison (jours)</span>
-                        <input type="number" value={form.lead_time_days} onChange={e => setForm({ ...form, lead_time_days: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                        <input type="number" value={form.lead_time_days} onChange={e => setForm({ ...form, lead_time_days: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
                       <div><span className="text-ink-muted text-xs">Fiabilité</span>
                         <div className="flex items-center gap-1 mt-2">
                           {[1, 2, 3, 4, 5].map(n => (
@@ -163,7 +163,7 @@ export default function FournisseursClient({ userRole, userName, userEmail, user
                     </div>
 
                     <label className="block"><span className="text-ink-muted text-xs">Notes</span>
-                      <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink resize-none" /></label>
+                      <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink resize-none" /></label>
 
                     <div className="flex flex-wrap items-center gap-2">
                       <button onClick={() => save(s.id)} disabled={saving} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-lg bg-brand text-white hover:opacity-90 disabled:opacity-50"><Save size={15} /> {saving ? 'Enregistrement…' : 'Enregistrer'}</button>

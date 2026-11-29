@@ -17,9 +17,9 @@ const fmtDT = (iso?: string | null) => {
 }
 const fmtMin = (m?: number | null) => (m == null ? '—' : m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m}′`)
 // Seuils SLA (min) : accept ≤7 · en route ≤10 (post-accept) · sur place ≤40 (post en route) · fin (indicatif)
-const cls = (m: number | null | undefined, seuil: number) => m == null ? 'text-ink-faint' : m <= seuil ? 'text-green-600' : m <= seuil * 2 ? 'text-amber-600' : 'text-red-600 font-bold'
+const cls = (m: number | null | undefined, seuil: number) => m == null ? 'text-ink-faint' : m <= seuil ? 'text-green-700 dark:text-green-400' : m <= seuil * 2 ? 'text-amber-700 dark:text-amber-400' : 'text-red-700 dark:text-red-400 font-bold'
 // Coloration BINAIRE (En route→Sur place) : ≤ seuil = vert, sinon rouge (pas d'orange). Olivier 2026-08-07.
-const clsBin = (m: number | null | undefined, seuil: number) => m == null ? 'text-ink-faint' : m <= seuil ? 'text-green-600' : 'text-red-600 font-bold'
+const clsBin = (m: number | null | undefined, seuil: number) => m == null ? 'text-ink-faint' : m <= seuil ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400 font-bold'
 
 const PERIODS = [
   { key: 'week',     label: 'Semaine' },

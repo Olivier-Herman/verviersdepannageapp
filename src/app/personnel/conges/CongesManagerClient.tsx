@@ -70,7 +70,7 @@ export default function CongesManagerClient({ userRole, userName, userEmail, use
   const history = reqs.filter(r => r.status === 'approved' || r.status === 'refused')
 
   const StatusBadge = ({ s }: { s: string }) => {
-    const map: any = { approved: ['bg-emerald-500/10 text-emerald-700', 'Approuvé'], refused: ['bg-red-500/10 text-red-600', 'Refusé'], pending: ['bg-amber-500/10 text-amber-700', 'En attente'], cancel_requested: ['bg-orange-500/10 text-orange-700', 'Annulation demandée'] }
+    const map: any = { approved: ['bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', 'Approuvé'], refused: ['bg-red-500/10 text-red-600 dark:text-red-300', 'Refusé'], pending: ['bg-amber-500/10 text-amber-700 dark:text-amber-300', 'En attente'], cancel_requested: ['bg-orange-500/10 text-orange-700 dark:text-orange-300', 'Annulation demandée'] }
     const [cls, lbl] = map[s] || map.pending
     return <span className={`text-[11px] px-2 py-0.5 rounded-full ${cls}`}>{lbl}</span>
   }
@@ -177,23 +177,23 @@ export default function CongesManagerClient({ userRole, userName, userEmail, use
             </div>
             <div className="space-y-3">
               <label className="block"><span className="text-ink-muted text-xs">Travailleur</span>
-                <select value={enc.personnel_id} onChange={e => setEnc({ ...enc, personnel_id: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink">
+                <select value={enc.personnel_id} onChange={e => setEnc({ ...enc, personnel_id: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink">
                   <option value="">— choisir —</option>
                   {workers.map(w => <option key={w.id} value={w.id}>{w.name}{w.kind === 'independant' ? ' (indép.)' : ''}</option>)}
                 </select></label>
               <label className="block"><span className="text-ink-muted text-xs">Type</span>
-                <select value={enc.type} onChange={e => setEnc({ ...enc, type: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink">
+                <select value={enc.type} onChange={e => setEnc({ ...enc, type: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink">
                   {Object.entries(TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select></label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block"><span className="text-ink-muted text-xs">Du</span>
-                  <input type="date" value={enc.start_date} onChange={e => setEnc({ ...enc, start_date: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                  <input type="date" value={enc.start_date} onChange={e => setEnc({ ...enc, start_date: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
                 <label className="block"><span className="text-ink-muted text-xs">Au</span>
-                  <input type="date" value={enc.end_date} onChange={e => setEnc({ ...enc, end_date: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                  <input type="date" value={enc.end_date} onChange={e => setEnc({ ...enc, end_date: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
               </div>
-              <input value={enc.reason} onChange={e => setEnc({ ...enc, reason: e.target.value })} placeholder="Motif (optionnel)" className="w-full bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
+              <input value={enc.reason} onChange={e => setEnc({ ...enc, reason: e.target.value })} placeholder="Motif (optionnel)" className="w-full bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
               <label className="block"><span className="text-ink-muted text-xs">Ton code PIN</span>
-                <PinInput value={enc.pin} onChange={v => setEnc({ ...enc, pin: v })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-base text-ink" /></label>
+                <PinInput value={enc.pin} onChange={v => setEnc({ ...enc, pin: v })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-base text-ink" /></label>
               <p className="text-[11px] text-ink-muted">Le congé est enregistré <b>approuvé</b> et posé sur la feuille de présence. Le travailleur est notifié.</p>
               <button onClick={submitEncode} disabled={busy} className="w-full inline-flex items-center justify-center gap-1.5 bg-brand text-white text-sm font-medium px-4 py-2.5 rounded-lg disabled:opacity-50"><ShieldCheck size={15} /> {busy ? 'Enregistrement…' : 'Enregistrer le congé'}</button>
             </div>

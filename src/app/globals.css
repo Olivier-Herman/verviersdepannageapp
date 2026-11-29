@@ -35,7 +35,7 @@
   --text-primary:   #1F1A17; /* presque noir, pas pur */
   --text-secondary: #4A413C;
   --text-muted:     #7A6F65;
-  --text-faint:     #A89E92;
+  --text-faint:     #8A8075;   /* plus foncé (relevé 29/11 : 2,5:1 trop pâle) */
 
   /* Ombres (chaudes, pas bleutées) */
   --shadow-sm:   0 1px 2px rgba(31, 26, 23, 0.06), 0 1px 3px rgba(31, 26, 23, 0.04);
@@ -152,7 +152,7 @@
   --text-primary:   #F4ECFF;
   --text-secondary: #CDBFE6;
   --text-muted:     #A291C2;
-  --text-faint:     #7A6A99;
+  --text-faint:     #9585B6;   /* plus clair (relevé 29/11) */
 
   --shadow-sm:   0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-md:   0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 46, 136, 0.06);
@@ -361,3 +361,7 @@ body {
 /* Anciens champs repris tels quels dans les fenêtres au modèle commun (rendues hors de la zone). */
 .fenetre-reglages :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), select) { min-height: 44px; border-radius: .9rem; }
 .fenetre-reglages textarea { border-radius: .9rem; }
+
+/* Libellé de l'espace courant (barre des onglets du bureau revu) : néon en sombre, teinte foncée en clair. */
+.vd-teinte { color: var(--kc); }
+.theme-dark .vd-teinte { color: var(--k); }

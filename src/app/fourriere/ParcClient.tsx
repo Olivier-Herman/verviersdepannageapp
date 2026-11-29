@@ -134,10 +134,10 @@ export function readVehicle(v: V, opts: { zonesSeules?: boolean } = {}): Reading
 // Bande de couleur à gauche de la carte (habillage, préversion ma_journee) : qui a la main.
 const BAND: Record<Who, string> = { nous: 'border-l-amber-500', robot: 'border-l-violet-500', eux: 'border-l-sky-500', veille: 'border-l-slate-300' }
 const WHO: Record<Who, { label: string; cls: string; dot: string }> = {
-  nous:   { label: 'À nous',   cls: 'bg-amber-50 border-amber-300 text-amber-900',   dot: 'bg-amber-500' },
-  robot:  { label: 'Robot',    cls: 'bg-violet-50 border-violet-300 text-violet-900', dot: 'bg-violet-500' },
-  eux:    { label: 'Chez eux', cls: 'bg-sky-50 border-sky-300 text-sky-900',         dot: 'bg-sky-500' },
-  veille: { label: 'En veille', cls: 'bg-slate-50 border-slate-200 text-slate-700',  dot: 'bg-slate-400' },
+  nous:   { label: 'À nous',   cls: 'bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-500/10 dark:border-amber-500/40 dark:text-amber-200',   dot: 'bg-amber-500' },
+  robot:  { label: 'Robot',    cls: 'bg-violet-50 border-violet-300 text-violet-900 dark:bg-violet-500/10 dark:border-violet-500/40 dark:text-violet-200', dot: 'bg-violet-500' },
+  eux:    { label: 'Chez eux', cls: 'bg-sky-50 border-sky-300 text-sky-900 dark:bg-sky-500/10 dark:border-sky-500/40 dark:text-sky-200',         dot: 'bg-sky-500' },
+  veille: { label: 'En veille', cls: 'bg-slate-50 border-slate-200 text-slate-700 dark:bg-surface-2 dark:border-default dark:text-ink-secondary',  dot: 'bg-slate-400' },
 }
 const TONE = { brand: 'bg-brand hover:bg-brand-hover text-white', ghost: 'bg-surface hover:bg-surface-hover border text-ink', sky: 'bg-sky-600 hover:bg-sky-700 text-white' }
 const STEP: Record<StepState, { dot: string; text: string }> = {
