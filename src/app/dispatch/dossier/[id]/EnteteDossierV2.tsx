@@ -58,10 +58,10 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
         <section className="rounded-2xl border bg-surface p-4 min-w-0">
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-4">
             {d.photos[0]
-              ? <a href={d.photos[0]} target="_blank" rel="noopener noreferrer" className="block rounded-xl aspect-[4/3] bg-surface-2 bg-cover bg-center relative" style={{ backgroundImage: `url("${d.photos[0]}")` }} aria-label="Ouvrir la photo">
+              ? <a href={d.photos[0]} target="_blank" rel="noopener noreferrer" className="block rounded-xl h-44 sm:h-auto sm:aspect-[4/3] bg-surface-2 bg-cover bg-center relative" style={{ backgroundImage: `url("${d.photos[0]}")` }} aria-label="Ouvrir la photo">
                   <span className="absolute right-2 bottom-2 rounded-lg bg-black/70 text-white text-xs px-2 py-0.5">{d.photos.length} photo{d.photos.length > 1 ? 's' : ''}</span>
                 </a>
-              : <div className="rounded-xl aspect-[4/3] bg-surface-2 grid place-items-center text-4xl text-ink-muted" aria-hidden>🚗</div>}
+              : <div className="rounded-xl h-28 sm:h-auto sm:aspect-[4/3] bg-surface-2 grid place-items-center text-4xl text-ink-muted" aria-hidden>🚗</div>}
             <div className="min-w-0">
               <h3 className="text-3xl leading-none tracking-wide text-ink" style={VICE}>{vehicule || 'Véhicule'}</h3>
               {plaque && <span className="inline-block mt-2 font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{plaque}</span>}
