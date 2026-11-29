@@ -15,6 +15,7 @@ import { odooRpc } from '@/lib/odoo'
 import { getBusinessText, getBusinessNumber, getBusinessList } from '@/lib/settings/business'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
+const DEPART_DEPOTS = '2026-11-29' // mise à niveau de la caisse de Momo
 
 export interface BilanCaisses { mises: { user: string; montant: number; paiement: string }[]; depots: { montant: number; ref: string }[] }
 
@@ -50,11 +51,12 @@ export async function appliquerLivreDeCaisse(opts: { simulation?: boolean; depot
   }
 
   // 2 — dépôts en banque depuis le livre de caisse (« CB/CABA » du relevé) : « − » chez Momo.
-  // Coupé tant que la caisse de Momo n'est pas remise au niveau du livre de caisse (sinon elle part en négatif).
-  if (!opts.depots) return bilan
+  // La caisse de Momo a été remise au niveau du livre de caisse le 29/11/2026 (solde du relevé + caisse dépannage) :
+  // seuls les dépôts postérieurs comptent, les anciens sont déjà dans ce solde.
+  if (opts.depots === false) return bilan
   const journal = await getBusinessNumber('odoo_journal_scrada').catch(() => 40)
   const depots: any[] = await odooRpc('account.bank.statement.line', 'search_read',
-    [[['journal_id', '=', journal], ['amount', '<', 0], ['payment_ref', '=ilike', 'CB/CABA%']]], { fields: ['id', 'date', 'amount', 'payment_ref'], limit: 2000 })
+    [[['journal_id', '=', journal], ['amount', '<', 0], ['payment_ref', '=ilike', 'CB/CABA%'], ['date', '>', DEPART_DEPOTS]]], { fields: ['id', 'date', 'amount', 'payment_ref'], limit: 2000 })
   if (depots.length) {
     const { data: dm } = await sb.from('cash_register').select('notes').eq('driver_id', momo).eq('type', 'remise').ilike('notes', '%[banque:%').limit(5000)
     const vus = new Set((dm || []).map((x: any) => (String(x.notes).match(/\[banque:(\d+)\]/) || [])[1]).filter(Boolean))
