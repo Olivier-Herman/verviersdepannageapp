@@ -1,0 +1,277 @@
+/* Espace chauffeur en mode Vice (Olivier 29/11/2026) : les couleurs écrites en dur dans les écrans chauffeur
+   (fonds pâles, textes foncés pensés pour le mode clair) sont ramenées aux couleurs du thème.
+   Actif SEULEMENT avec .theme-dark.espace-chauffeur : le mode clair et le bureau ne changent pas.
+   Une zone qui doit rester blanche (signature, schéma de dégâts) porte la classe `garder-clair`.
+   Fichier produit à partir des classes réellement utilisées dans les écrans chauffeur (29/11/2026). */
+.theme-dark.espace-chauffeur .bg-white:not(.garder-clair, .garder-clair *) { background-color: var(--bg-surface); }
+.theme-dark.espace-chauffeur .bg-slate-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-gray-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-slate-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-gray-50:not(.garder-clair, .garder-clair *) { background-color: var(--bg-surface-2); }
+.theme-dark.espace-chauffeur .bg-stone-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-slate-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:bg-gray-200:hover:not(.garder-clair, .garder-clair *) { background-color: var(--bg-surface-hover); }
+.theme-dark.espace-chauffeur .bg-orange-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-orange-50:not(.garder-clair, .garder-clair *) { background-color: var(--color-alert-soft); }
+.theme-dark.espace-chauffeur .bg-red-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-red-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:bg-red-50:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-rose-50:not(.garder-clair, .garder-clair *) { background-color: var(--color-critical-soft); }
+.theme-dark.espace-chauffeur .bg-blue-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-blue-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-sky-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:bg-blue-50:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-indigo-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-cyan-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-cyan-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-sky-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:bg-blue-200:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .active\:bg-blue-300:active:not(.garder-clair, .garder-clair *) { background-color: var(--color-info-soft); }
+.theme-dark.espace-chauffeur .bg-purple-50:not(.garder-clair, .garder-clair *) { background-color: var(--color-purple-soft); }
+.theme-dark.espace-chauffeur .bg-green-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-emerald-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:bg-green-100:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-emerald-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-green-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-teal-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:bg-green-50:hover:not(.garder-clair, .garder-clair *) { background-color: var(--color-success-soft); }
+.theme-dark.espace-chauffeur .bg-amber-50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-amber-100:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:bg-amber-100:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-amber-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .bg-amber-50\/50:not(.garder-clair, .garder-clair *) { background-color: var(--color-warning-soft); }
+.theme-dark.espace-chauffeur .border-orange-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-orange-600\/30:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-alert) 30%, transparent); }
+.theme-dark.espace-chauffeur .border-orange-200:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-alert) 45%, transparent); }
+.theme-dark.espace-chauffeur .border-orange-500\/60:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-alert) 60%, transparent); }
+.theme-dark.espace-chauffeur .border-red-500\/20:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-critical) 20%, transparent); }
+.theme-dark.espace-chauffeur .border-red-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-red-600\/30:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-critical) 30%, transparent); }
+.theme-dark.espace-chauffeur .border-red-500\/40:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-critical) 40%, transparent); }
+.theme-dark.espace-chauffeur .border-red-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-red-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-rose-200:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-critical) 45%, transparent); }
+.theme-dark.espace-chauffeur .border-red-500\/50:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-critical) 50%, transparent); }
+.theme-dark.espace-chauffeur .border-red-500\/60:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-red-500\/60:hover:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-critical) 60%, transparent); }
+.theme-dark.espace-chauffeur .border-sky-500\/20:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-indigo-500\/20:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-info) 20%, transparent); }
+.theme-dark.espace-chauffeur .border-indigo-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-600\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-700\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-sky-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-indigo-600\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-sky-400\/30:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-info) 30%, transparent); }
+.theme-dark.espace-chauffeur .border-indigo-500\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-500\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-sky-500\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-sky-500\/40:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-indigo-500\/40:hover:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-info) 40%, transparent); }
+.theme-dark.espace-chauffeur .border-blue-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-blue-300:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-cyan-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-cyan-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-indigo-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-sky-300:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-info) 45%, transparent); }
+.theme-dark.espace-chauffeur .border-sky-400\/50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-sky-700\/50:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-indigo-400\/50:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-info) 50%, transparent); }
+.theme-dark.espace-chauffeur .hover\:border-indigo-500\/60:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-700\/60:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-indigo-400\/60:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-info) 60%, transparent); }
+.theme-dark.espace-chauffeur .border-purple-500\/30:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-purple) 30%, transparent); }
+.theme-dark.espace-chauffeur .border-purple-500\/40:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-purple) 40%, transparent); }
+.theme-dark.espace-chauffeur .hover\:border-purple-300:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-purple-200:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-purple) 45%, transparent); }
+.theme-dark.espace-chauffeur .border-green-500\/20:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-success) 20%, transparent); }
+.theme-dark.espace-chauffeur .border-green-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-green-600\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-teal-600\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-emerald-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-teal-500\/30:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-success) 30%, transparent); }
+.theme-dark.espace-chauffeur .border-green-500\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-green-600\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-emerald-500\/40:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-success) 40%, transparent); }
+.theme-dark.espace-chauffeur .border-emerald-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-green-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-emerald-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-green-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-green-300:hover:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-success) 45%, transparent); }
+.theme-dark.espace-chauffeur .border-green-600\/50:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-success) 50%, transparent); }
+.theme-dark.espace-chauffeur .border-green-500\/60:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-green-500\/60:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-emerald-500\/60:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-success) 60%, transparent); }
+.theme-dark.espace-chauffeur .border-amber-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-600\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-yellow-500\/30:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-warning) 30%, transparent); }
+.theme-dark.espace-chauffeur .border-amber-500\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-yellow-500\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-600\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-400\/40:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-amber-500\/40:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-700\/40:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-warning) 40%, transparent); }
+.theme-dark.espace-chauffeur .border-amber-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-amber-300:hover:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); }
+.theme-dark.espace-chauffeur .border-amber-500\/50:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-warning) 50%, transparent); }
+.theme-dark.espace-chauffeur .border-amber-500\/60:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-400\/60:not(.garder-clair, .garder-clair *) { border-color: color-mix(in srgb, var(--color-warning) 60%, transparent); }
+.theme-dark.espace-chauffeur .border-slate-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-slate-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-gray-200:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-gray-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-gray-100:not(.garder-clair, .garder-clair *) { border-color: var(--border); }
+.theme-dark.espace-chauffeur .border-slate-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-zinc-500:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-gray-400:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-zinc-500\/30:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-gray-400:not(.garder-clair, .garder-clair *) { border-color: var(--border-strong); }
+.theme-dark.espace-chauffeur .border-orange-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-orange-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-orange-600:not(.garder-clair, .garder-clair *) { border-color: var(--color-alert); }
+.theme-dark.espace-chauffeur .border-red-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-red-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-red-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-red-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-rose-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-rose-500:focus:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-red-500:focus:not(.garder-clair, .garder-clair *) { border-color: var(--color-critical); }
+.theme-dark.espace-chauffeur .border-blue-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-blue-500:focus:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-indigo-500:focus:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-blue-500:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-sky-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-cyan-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-indigo-500:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-blue-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-sky-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-cyan-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .active\:border-blue-500:active:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-sky-500:focus:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-blue-600:focus:not(.garder-clair, .garder-clair *) { border-color: var(--color-info); }
+.theme-dark.espace-chauffeur .border-purple-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-purple-700:not(.garder-clair, .garder-clair *) { border-color: var(--color-purple); }
+.theme-dark.espace-chauffeur .border-green-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-teal-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-green-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-green-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-emerald-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-emerald-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-green-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-green-500:focus:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-emerald-400:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-teal-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-emerald-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-teal-700:focus:not(.garder-clair, .garder-clair *) { border-color: var(--color-success); }
+.theme-dark.espace-chauffeur .border-amber-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-amber-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .border-yellow-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .focus\:border-amber-500:focus:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-amber-500:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:border-amber-600:hover:not(.garder-clair, .garder-clair *) { border-color: var(--color-warning); }
+.theme-dark.espace-chauffeur .text-sky-400\/50:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-info) 50%, transparent); }
+.theme-dark.espace-chauffeur .text-sky-400\/60:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-info) 60%, transparent); }
+.theme-dark.espace-chauffeur .text-sky-700\/70:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-900\/70:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-sky-400\/70:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-info) 70%, transparent); }
+.theme-dark.espace-chauffeur .text-sky-700\/80:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-indigo-700\/80:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-400\/80:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-indigo-900\/80:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-info) 80%, transparent); }
+.theme-dark.espace-chauffeur .text-indigo-700\/90:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-info) 90%, transparent); }
+.theme-dark.espace-chauffeur .text-green-400\/70:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-success) 70%, transparent); }
+.theme-dark.espace-chauffeur .text-emerald-900\/80:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-green-300\/80:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-success) 80%, transparent); }
+.theme-dark.espace-chauffeur .text-amber-300\/80:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-warning) 80%, transparent); }
+.theme-dark.espace-chauffeur .text-amber-400\/90:not(.garder-clair, .garder-clair *) { color: color-mix(in srgb, var(--color-warning) 90%, transparent); }
+.theme-dark.espace-chauffeur .text-orange-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-orange-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-orange-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-orange-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-orange-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-orange-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:text-orange-500:hover:not(.garder-clair, .garder-clair *) { color: var(--color-alert); }
+.theme-dark.espace-chauffeur .text-red-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-red-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-red-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-red-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-red-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-red-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:text-red-400:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:text-red-500:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:text-rose-400:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-red-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-rose-300:not(.garder-clair, .garder-clair *) { color: var(--color-critical); }
+.theme-dark.espace-chauffeur .text-blue-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-sky-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-indigo-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-indigo-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-indigo-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-indigo-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-sky-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-indigo-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-sky-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-blue-950:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-cyan-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-cyan-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-sky-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-cyan-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-sky-900:not(.garder-clair, .garder-clair *) { color: var(--color-info); }
+.theme-dark.espace-chauffeur .text-purple-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-purple-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-purple-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-purple-900:not(.garder-clair, .garder-clair *) { color: var(--color-purple); }
+.theme-dark.espace-chauffeur .text-green-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-green-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-green-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-emerald-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-emerald-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-green-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-green-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-teal-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-emerald-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-teal-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-green-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-emerald-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-teal-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-green-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-emerald-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:text-green-400:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-teal-900:not(.garder-clair, .garder-clair *) { color: var(--color-success); }
+.theme-dark.espace-chauffeur .text-amber-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-amber-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-amber-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-amber-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-amber-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-amber-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-yellow-400:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-amber-300:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-amber-950:not(.garder-clair, .garder-clair *) { color: var(--color-warning); }
+.theme-dark.espace-chauffeur .text-zinc-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-slate-500:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-gray-500:not(.garder-clair, .garder-clair *) { color: var(--text-muted); }
+.theme-dark.espace-chauffeur .text-slate-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-gray-900:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-slate-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-gray-800:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-black:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-stone-800:not(.garder-clair, .garder-clair *) { color: var(--text-primary); }
+.theme-dark.espace-chauffeur .text-slate-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-gray-700:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-gray-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-slate-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-zinc-600:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .hover\:text-gray-700:hover:not(.garder-clair, .garder-clair *),
+.theme-dark.espace-chauffeur .text-zinc-700:not(.garder-clair, .garder-clair *) { color: var(--text-secondary); }

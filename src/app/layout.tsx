@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, Plus_Jakarta_Sans, JetBrains_Mono, Anton } from 'next/font/google'
 import Providers from '@/components/layout/Providers'
 import './globals.css'
+import './vice-chauffeur.css'
 
 // Polices chargées et préchargées via next/font/google.
 // Variables CSS exposées : --font-body, --font-display, --font-mono
