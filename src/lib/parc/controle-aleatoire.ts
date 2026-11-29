@@ -12,7 +12,7 @@
 //
 // Tirage : levée de saisie définitive depuis plus de 7 jours = toujours ; Transit > 14 nuits, jamais contrôlé ou contrôle
 // > 60 j (au-delà de 15 nuits) = priorité ; le reste au hasard, 3 fois plus de chances au-delà de 15 nuits. Jamais un véhicule vu présent depuis moins
-// de 14 jours. Hors tirage : zones T (garagiste), S (cyclos), dépôt de Verviers, véhicules déjà non localisés, et scooters ou cyclos où qu'ils
+// de 14 jours, ni un véhicule noté « pas trouvé » et pas encore tranché au bureau. Hors tirage : zones T (garagiste), S (cyclos), dépôt de Verviers, véhicules déjà non localisés, et scooters ou cyclos où qu'ils
 // soient rangés (Olivier 19/11/2026).
 
 import type { createAdminClient } from '@/lib/supabase'
@@ -64,7 +64,12 @@ export async function tirerVehicules(sb: Sb, nb = NB): Promise<Tire[]> {
   // Scooters et cyclos jamais tirés, quelle que soit leur zone (Olivier 19/11/2026 : un scooter rangé en zone J ou au box
   // était tiré). Reconnus par la classe du véhicule ou par la marque et le modèle encodés.
   const deuxRoues = (m: any) => /moto|cyclo/i.test(String(m.vehicle_class || '')) || /scoot|cyclo/i.test(`${m.vehicle_brand || ''} ${m.vehicle_model || ''}`)
+  // Jamais reproposé (Olivier 29/11/2026) : un véhicule noté « pas trouvé » dans un contrôle aléatoire et pas encore tranché
+  // au bureau sort du tirage. Avant, il revenait en priorité (« jamais contrôlé »), puisqu'il n'avait jamais été vu présent.
+  const { data: ouverts } = await sb.from('parc_aleatoire_items').select('mission_id').eq('resultat', 'absent').is('resolu_at', null)
+  const pasTrouves = new Set(((ouverts || []) as any[]).map(x => x.mission_id))
   const cands = ((data || []) as any[]).filter(m => !['T', 'S', 'Verviers'].includes(String(m.parc_zone_key || '')) && !deuxRoues(m))
+    .filter(m => !pasTrouves.has(m.id))
     .filter(m => !(m.vu_at && now - Date.parse(m.vu_at) < 14 * DAY))
   const nuits = (m: any) => nightsBetween(m.parked_at || m.created_at)
   const raisons = (m: any): { force: boolean; prio: boolean; txt: string[] } => {
