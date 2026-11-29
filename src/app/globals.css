@@ -131,7 +131,7 @@
    par EspaceChauffeur.tsx. Le bureau garde le sombre ci-dessus.
    Vice « sage » : fond foncé et texte bien lisible, le néon sur la marque.
    ───────────────────────────────────────────────────────── */
-.theme-dark.espace-chauffeur {
+.theme-dark.vice {
   --brand-rgb:       255 46 136;  /* rose néon */
   --brand-hover-rgb: 230 20 115;
   --brand-soft-rgb:  58 15 40;
@@ -184,10 +184,10 @@
   /* Titres en caractères de jeu (police chargée dans layout.tsx) */
   --font-vice: var(--font-vice-titre);
 }
-.theme-dark.espace-chauffeur body { background-attachment: fixed; }
+.theme-dark.vice body { background-attachment: fixed; }
 /* Allure Vice aussi en mode clair, côté chauffeur (Olivier 29/11/2026, « mode clair aussi en allure Vice ») :
    titres en caractères de jeu et marque rose, sur le fond clair habituel (lisible au soleil). */
-.theme-light.espace-chauffeur {
+.theme-light.vice {
   --brand-rgb:       214 19 106;
   --brand-hover-rgb: 184 12 90;
   --brand-soft-rgb:  253 228 240;

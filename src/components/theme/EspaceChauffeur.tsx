@@ -37,11 +37,12 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
   const path = usePathname() || ''
   const [etat, setEtat] = useState<{ chauffeur: boolean; pilote: boolean; pret: boolean }>({ chauffeur: false, pilote: false, pret: false })
 
+  const [bureauVice, setBureauVice] = useState(false)
   // Dernier état connu dès le montage, puis réponse du serveur.
-  useEffect(() => { setEtat(e => ({ ...e, ...lireCache() })) }, [])
+  useEffect(() => { setEtat(e => ({ ...e, ...lireCache() })); try { setBureauVice(localStorage.getItem('vd_vice_bureau') === '1') } catch {} }, [])
   useEffect(() => {
     if (status !== 'authenticated') {
-      if (status === 'unauthenticated') { try { localStorage.removeItem(CLE) } catch {} ; setEtat({ chauffeur: false, pilote: false, pret: true }) }
+      if (status === 'unauthenticated') { try { localStorage.removeItem(CLE); localStorage.removeItem('vd_vice_bureau') } catch {} ; setBureauVice(false); setEtat({ chauffeur: false, pilote: false, pret: true }) }
       return
     }
     let fini = false
@@ -50,6 +51,8 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
       .then(j => {
         if (fini || !j) return
         const chauffeur = !!j.chauffeur, pilote = !!j.pilote
+        try { localStorage.setItem('vd_vice_bureau', j.bureauVice ? '1' : '0') } catch {}
+        setBureauVice(!!j.bureauVice)
         try { localStorage.setItem(CLE, chauffeur ? (pilote ? 'chauffeur-pilote' : 'chauffeur') : pilote ? 'pilote' : 'bureau') } catch {}
         setEtat({ chauffeur, pilote, pret: true })
       })
@@ -59,10 +62,13 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
 
   // La classe suit la personne et la page.
   const actif = etat.chauffeur || (etat.pilote && ROUTES_CHAUFFEUR.test(path))
+  // Allure Vice : côté chauffeur, et sur tout le bureau pour les pilotes du bureau revu (29/11/2026).
+  const vice = actif || bureauVice
   useEffect(() => {
     document.documentElement.classList.toggle('espace-chauffeur', actif)
+    document.documentElement.classList.toggle('vice', vice)
     majCouleurBarre()   // le sombre côté chauffeur (Vice) n'a pas la même couleur que le sombre du bureau
-  }, [actif])
+  }, [actif, vice])
 
   return <Ctx.Provider value={{ chauffeur: etat.chauffeur, pilote: etat.pilote, nouveautes: etat.pilote, pret: etat.pret }}>{children}</Ctx.Provider>
 }

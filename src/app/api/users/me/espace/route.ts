@@ -15,13 +15,15 @@ const ROLES_BUREAU = ['admin', 'superadmin', 'dispatcher', 'facturation', 'fourr
 export async function GET() {
   const session = await getServerSession(authOptions)
   const u = session?.user as any
-  if (!u?.id) return NextResponse.json({ chauffeur: false, pilote: false })
+  if (!u?.id) return NextResponse.json({ chauffeur: false, pilote: false, bureauVice: false })
   const roles: string[] = [u.role, ...(Array.isArray(u.roles) ? u.roles : [])].filter(Boolean)
   // Même définition que PwaNativeGuard : chauffeur sans casquette bureau.
   const chauffeurSeul = u.role === 'driver' || (roles.includes('driver') && !roles.some(r => ROLES_BUREAU.includes(r)))
-  const [work, pilote] = await Promise.all([
+  const [work, pilote, bureauVice] = await Promise.all([
     chauffeurSeul ? Promise.resolve({ available: false, mode: 'dispatch' as const }) : readWorkMode(u),
     isPreviewOn('chauffeur_v2', u.role, u.id),
+    // Bureau revu en allure Vice (préversion bureau_v2 : Olivier Herman, Mobi, Jona — 29/11/2026).
+    isPreviewOn('bureau_v2', u.role, u.id),
   ])
-  return NextResponse.json({ chauffeur: chauffeurSeul || work.mode === 'chauffeur', pilote })
+  return NextResponse.json({ chauffeur: chauffeurSeul || work.mode === 'chauffeur', pilote, bureauVice })
 }
