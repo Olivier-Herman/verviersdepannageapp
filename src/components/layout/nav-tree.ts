@@ -35,6 +35,8 @@ export interface NavSection {
   /** Modules dont AU MOINS UN est requis, en plus de `requires` (admin/superadmin passent
    *  toujours — même règle que les tuiles de la page concernée). */
   requiresModules?: string[]
+  /** Le module est exigé même pour un admin (la page n'a pas d'exception admin). Relances, Olivier 29/11/2026. */
+  modulesStricts?: boolean
   /** Rôles dont AU MOINS UN est requis, en plus de `requires` (admin/superadmin passent toujours). */
   requiresRoles?: string[]
   /** Réservé au superadmin, en plus de `requires`. */
@@ -129,7 +131,7 @@ export const NAV_TREE_ESPACES: NavModule[] = [
       { href: '/encaissements',          label: 'Mouvements',      icon: BarChart3,  requires: '/finance', requiresModules: ['encaissements'] },
       { href: '/caisse',                 label: 'Ma caisse',       icon: Wallet,     requires: '/finance', requiresModules: ['caisse'] },
       { href: '/avance-fonds',           label: 'Avances de fonds', icon: FileText,  requires: '/finance', requiresModules: ['avance_fonds'], heading: 'Clients' },
-      { href: '/relances',               label: 'Relances clients', icon: Send,      requires: '/finance', requiresModules: ['relances'] },
+      { href: '/relances',               label: 'Relances clients', icon: Send,      requires: '/finance', requiresModules: ['relances'], modulesStricts: true },
       { href: '/finance/reconciliation', label: 'Réconciliation',  icon: Link2,      requires: '/finance', superadminOnly: true },
     ],
   },
@@ -228,7 +230,7 @@ export const NAV_TREE: NavModule[] = [
       { href: '/encaissements', label: 'Mouvements',      icon: BarChart3,  requires: '/finance', requiresModules: ['encaissements'] },
       { href: '/caisse',        label: 'Ma Caisse',       icon: Wallet,     requires: '/finance', requiresModules: ['caisse'] },
       { href: '/avance-fonds',  label: 'Avance de fonds', icon: FileText,   requires: '/finance', requiresModules: ['avance_fonds'] },
-      { href: '/relances',      label: 'Relance Client',  icon: Send,       requires: '/finance', requiresModules: ['relances'] },
+      { href: '/relances',      label: 'Relance Client',  icon: Send,       requires: '/finance', requiresModules: ['relances'], modulesStricts: true },
       // Olivier 2026-08-14 : en rodage → superadmin, comme la tuile et l'API.
       { href: '/finance/reconciliation', label: 'Réconciliation', icon: Link2, requires: '/finance', superadminOnly: true },
     ],
@@ -323,7 +325,7 @@ export function buildNavTree(visible: NavItem[], userRole: string, userModules: 
       && (!s.requiresRoles || isAdmin || s.requiresRoles.includes(userRole))   // Olivier 29/11/2026 : une entrée ne s'affiche que si sa page l'ouvre
       && (!s.hiddenWhenFlag || !flags[s.hiddenWhenFlag])
       && (!s.onlyWhenFlag || !!flags[s.onlyWhenFlag])
-      && (!s.requiresModules || isAdmin || s.requiresModules.some(m => userModules.includes(m))),
+      && (!s.requiresModules || (isAdmin && !s.modulesStricts) || s.requiresModules.some(m => userModules.includes(m))),
     )
     if (sections.length === 0) continue
     const order = Math.min(...sections.map(s => rank.get(s.requires) ?? Number.MAX_SAFE_INTEGER))
