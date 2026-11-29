@@ -22,6 +22,7 @@ import MobileNavDrawer from './MobileNavDrawer'
 import NavPalette from './NavPalette'
 import AppNavMini from './AppNavMini'
 import MobileTabBar from './MobileTabBar'
+import MenuBasChauffeur from '@/components/chauffeur/MenuBasChauffeur'
 import WorkModeButton from './WorkModeButton'
 import { chauffeurModules, type WorkMode } from '@/lib/work-mode-view'
 import GlobalSearch from '@/components/GlobalSearch'
@@ -99,6 +100,11 @@ export default function AppShell({
   const navRoles = enChauffeur ? ['driver'] : userRoles
   const visibleNavAll = filterNavItems({ userModules: navModules, userRole: navRole, userNavOrder, userRoles: navRoles, flags: navFlags })
   const visibleNav = visibleNavAll.filter(i => !i.ownerOnly || navFlags.agents_shortcut)
+  // Menu du bas de l'espace chauffeur (préversion chauffeur_v2) : pour un chauffeur (ou en mode Chauffeur), et pour un
+  // pilote du bureau sur les écrans chauffeur, afin qu'il puisse l'essayer.
+  const espace = useEspaceChauffeur()
+  const cheminAS = usePathname() || ''
+  const menuChauffeur = espace.nouveautes && (espace.chauffeur || enChauffeur || /^\/(mission|missions-dispo|encaissement|caisse|avance-fonds)(\/|$)/.test(cheminAS))
   // Nouvel / ancien affichage (Olivier 18/11/2026, « l'easter egg sur toutes les pages ») : trois appuis rapides
   // sur le titre de n'importe quelle page basculent TOUTES les préversions de cet appareil (cookie vd_ancien, lu par
   // isPreviewOn). Placé dans l'en-tête commun pour répondre même si un nouvel écran ne s'affiche pas. Seuls les
@@ -391,7 +397,12 @@ export default function AppShell({
           <NavPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} espaces={navEspaces} flags={navFlags}
             items={visibleNav} userRole={navRole} userModules={navModules} now={navNow} badges={navBadges} />
         )}
-        {navV2 && navNow.length > 0 && (
+        {menuChauffeur ? (
+          // Espace chauffeur revu (Olivier 29/11/2026) : Missions · Encaisser · Momo Market · Plus.
+          <MenuBasChauffeur onPlus={() => setDrawerOpen(true)}
+            encaisser={navModules.includes('encaissement') || ['admin', 'superadmin'].includes(String(navRole))}
+            momo={visibleNav.some(i => i.href === '/missions-dispo')} />
+        ) : navV2 && navNow.length > 0 && (
           // Lot 3 : barre du bas sur téléphone — les 4 pages « Maintenant » du rôle + Menu.
           <MobileTabBar items={visibleNav} userRole={navRole} userModules={navModules} now={navNow} badges={navBadges} onOpenMenu={() => setDrawerOpen(true)} espaces={navEspaces} flags={navFlags} />
         )}

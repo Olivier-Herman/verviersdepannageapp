@@ -1342,4 +1342,10 @@ export const sq: Dictionary = {
     today_1:          'Misioni i 1-rë i përfunduar sot',
     today_n:          'Misioni i {n}-të i përfunduar sot',
   },
+  driver_menu: {
+    missions: 'Misionet',
+    collect:  'Arkëto',
+    market:   'Momo Market',
+    more:     'Më shumë',
+  },
 }

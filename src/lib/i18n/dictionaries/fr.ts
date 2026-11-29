@@ -1358,6 +1358,12 @@ export const fr = {
     today_1:          '1re mission terminée aujourd’hui',
     today_n:          '{n}e mission terminée aujourd’hui',
   },
+  driver_menu: {
+    missions: 'Missions',
+    collect:  'Encaisser',
+    market:   'Momo Market',
+    more:     'Plus',
+  },
 }
 
 export type Dictionary = typeof fr
