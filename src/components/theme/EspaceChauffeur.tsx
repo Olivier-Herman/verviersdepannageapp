@@ -17,6 +17,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { majCouleurBarre } from '@/lib/theme/couleur-barre'
 
 const CLE = 'vd_espace'
 const ROUTES_CHAUFFEUR = /^\/(mission|missions-dispo|encaissement|caisse|avance-fonds)(\/|$)/
@@ -60,6 +61,7 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
   const actif = etat.chauffeur || (etat.pilote && ROUTES_CHAUFFEUR.test(path))
   useEffect(() => {
     document.documentElement.classList.toggle('espace-chauffeur', actif)
+    majCouleurBarre()   // le sombre côté chauffeur (Vice) n'a pas la même couleur que le sombre du bureau
   }, [actif])
 
   return <Ctx.Provider value={{ chauffeur: etat.chauffeur, pilote: etat.pilote, nouveautes: etat.pilote, pret: etat.pret }}>{children}</Ctx.Provider>

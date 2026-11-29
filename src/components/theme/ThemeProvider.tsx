@@ -21,6 +21,7 @@
  */
 
 import { createContext, useContext, useEffect, useState } from 'react'
+import { majCouleurBarre } from '@/lib/theme/couleur-barre'
 
 export type Theme = 'light' | 'dark'
 
@@ -46,6 +47,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const isDark = document.documentElement.classList.contains('theme-dark')
     setThemeState(isDark ? 'dark' : 'light')
     setMounted(true)
+    majCouleurBarre()
   }, [])
 
   // À chaque changement de thème (toggle ou setTheme), maj DOM + localStorage.
@@ -55,6 +57,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     html.classList.remove('theme-light', 'theme-dark')
     html.classList.add(`theme-${theme}`)
     try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* private browsing */ }
+    majCouleurBarre()
   }, [theme, mounted])
 
   const setTheme    = (t: Theme) => setThemeState(t)
