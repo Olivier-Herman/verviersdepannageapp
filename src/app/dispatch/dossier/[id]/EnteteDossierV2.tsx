@@ -87,13 +87,35 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
           )}
         </section>
 
-        <section className={`rounded-2xl border-2 p-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 items-center self-start ${tampon[d.paiement.genre]}`}>
+        <div className="flex flex-col gap-3 min-w-0">
+                  <section className={`rounded-2xl border-2 p-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 items-center ${tampon[d.paiement.genre]}`}>
           <span className="border-[3px] rounded-xl px-3 py-1 rotate-[-5deg] text-center text-2xl leading-tight tracking-wider" style={VICE}>{d.paiement.titre}</span>
           <div className="min-w-0">
             {d.paiement.montant != null && <p className="text-3xl leading-none" style={VICE}>{d.paiement.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</p>}
             <p className="text-sm text-gray-700 dark:text-ink-secondary mt-1">{d.paiement.detail}</p>
           </div>
         </section>
+          {(d.reperes.zone || d.reperes.policeZone || d.reperes.policier || d.reperes.cle) && (
+            <section className="rounded-2xl border bg-surface p-4">
+              <p className="text-lg tracking-wide text-ink mb-3" style={VICE}>REPÈRES</p>
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 items-center">
+                {d.reperes.zone && (
+                  <div className="rounded-2xl bg-amber-400 text-gray-900 px-4 py-2 text-center min-w-[104px]">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider">Zone</span>
+                    <b className="block text-4xl leading-none" style={VICE}>{d.reperes.zone}</b>
+                    {d.reperes.place && <span className="block text-[11px] font-semibold mt-1">{d.reperes.place}</span>}
+                  </div>
+                )}
+                <dl className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm ${d.reperes.zone ? '' : 'col-span-2'}`}>
+                  {d.reperes.entree && <><dt className="text-ink-muted">Au parc depuis</dt><dd className="text-ink font-semibold">{d.reperes.entree}{d.reperes.nuits != null ? ` · ${d.reperes.nuits} nuit${d.reperes.nuits > 1 ? 's' : ''}` : ''}</dd></>}
+                  {d.reperes.cle && <><dt className="text-ink-muted">Clé</dt><dd className="text-ink font-semibold">{d.reperes.cle}</dd></>}
+                  {d.reperes.policeZone && <><dt className="text-ink-muted">Zone de police</dt><dd className="text-ink font-semibold">{d.reperes.policeZone}</dd></>}
+                  {d.reperes.policier && <><dt className="text-ink-muted">Policier</dt><dd className="text-ink font-semibold">{d.reperes.policier}</dd></>}
+                </dl>
+              </div>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   )

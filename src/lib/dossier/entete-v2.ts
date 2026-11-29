@@ -8,6 +8,7 @@
 //    pas le détail des prix — Olivier 29/11).
 import { etatSortie, estSaisie, levee, type ConditionSortie, type EtatSortie } from '@/lib/parc/etat-sortie'
 import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-control'
+import { nightsBetween } from '@/lib/parc/nights'
 
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
@@ -20,12 +21,14 @@ export interface EnteteDossierV2 {
   remarques: RemarqueBureau[]
   paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
   photos: string[]
+  /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
+  reperes: { zone: string | null; place: string | null; entree: string | null; nuits: number | null; cle: string | null; policeZone: string | null; policier: string | null }
   fiche: { libelle: string; valeur: string }[]
 }
 
 export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean, sorti = false): Promise<EnteteDossierV2 | null> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin')
+    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name')
     .eq('id', rootId).maybeSingle()
   if (!m) return null
   const ids = missionIds.length ? missionIds : [rootId]
@@ -74,8 +77,6 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   const fiche = [
     { libelle: 'Source', valeur: (srcCat as any)?.label || m.source || '' },
     { libelle: 'Lieu', valeur: m.incident_city || '' },
-    { libelle: 'Au parc depuis', valeur: auParc ? (jour(m.parked_at || m.received_at) || '') : '' },
-    { libelle: 'Place', valeur: auParc ? place : '' },
     { libelle: 'Châssis', valeur: m.vehicle_vin || '' },
   ].filter(l => l.valeur)
   const photos = Array.isArray(m.driver_photos) ? (m.driver_photos as any[]).filter(p => typeof p === 'string' && p.startsWith('https://')) : []
@@ -87,5 +88,16 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     conditions.push({ id: 'paiement' as any, titre: 'Paiement', ok: false, detail: `${fmt(paiement.montant)} TVAC à encaisser avant la sortie.` })
     if (e.etat === 'libre') raisonFinale = `Peut sortir dès que ${fmt(paiement.montant)} TVAC sont encaissés.`
   }
-  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche }
+  const CLE: Record<string, string> = { in_vehicle: 'dans le véhicule', reception: 'réception', digibox: 'digibox', office: 'bureau', hook: 'crochet', none: 'pas de clé' }
+  const entreeIso = m.parked_at || null
+  const reperes = {
+    zone: auParc ? (m.parc_zone_key || null) : null,
+    place: auParc ? ([m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ') || null) : null,
+    entree: auParc ? jour(entreeIso) : null,
+    nuits: auParc && entreeIso ? nightsBetween(entreeIso) : null,
+    cle: m.saisie_key_hook ? `crochet ${m.saisie_key_hook}` : (CLE[String(m.key_location || '')] || null),
+    policeZone: m.police_zone || null,
+    policier: m.officer_name || null,
+  }
+  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche, reperes }
 }
