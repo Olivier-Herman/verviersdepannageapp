@@ -4,6 +4,7 @@ import { syncCashInventory } from '@/lib/especes/inventory'
 import { notifyMomoDue, encodeConfirmedBacklog } from '@/lib/especes/actions'
 import { pausedAndLogged } from '@/lib/agents/pause'
 import { createAdminClient } from '@/lib/supabase'
+import { appliquerLivreDeCaisse } from '@/lib/especes/caisses-perso'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -19,8 +20,10 @@ export async function GET(req: Request) {
   if (await pausedAndLogged('vd-achats', 'Florent', 'Espèces à remettre')) return NextResponse.json({ ok: true, pause: true })
   try {
     const r = await syncCashInventory()
+    // Encaissé au bureau puis mis dans le livre de caisse : quitte la caisse de celui qui a encaissé (Olivier 29/11/2026).
+    const livre = await appliquerLivreDeCaisse().then(b => b.mises.length).catch((e: any) => `erreur : ${String(e?.message || e).slice(0, 120)}`)
     try { await createAdminClient().from('app_settings').upsert({ key: 'especes_last_run', value: JSON.stringify({ at: new Date().toISOString(), ok: true, ...r }) }, { onConflict: 'key' }) } catch {}
-    return NextResponse.json({ ok: true, notified, dpReminders, scrada: backlog, ...r })
+    return NextResponse.json({ ok: true, notified, dpReminders, scrada: backlog, livre, ...r })
   } catch (e: any) {
     const msg = String(e?.message || e).slice(0, 300)
     // Un échec doit se voir (27/11/2026 : bloqué 7 jours sans alerte) : on garde le début de la panne, et on prévient
