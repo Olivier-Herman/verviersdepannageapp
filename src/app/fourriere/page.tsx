@@ -36,8 +36,8 @@ export default async function FourrierePage({ searchParams }: { searchParams?: {
     return (
       <AppShell title="" userRole={role} userName={user.name || ''} userEmail={user.email || undefined} userId={user.id} userModules={modules}>
         <div className="max-w-[1500px] mx-auto px-3 lg:px-6 pt-4 flex gap-2">
-          <span className="h-11 px-4 rounded-xl bg-ink text-surface font-semibold grid place-items-center">🔒 Prison</span>
-          <Link href="/fourriere?vue=actions" className="h-11 px-4 rounded-xl border bg-surface text-ink-secondary hover:text-ink font-semibold grid place-items-center">🧰 Actions (placer, localiser, qualifier)</Link>
+          <span className="h-11 px-4 rounded-xl bg-ink text-surface font-semibold inline-flex items-center gap-2 whitespace-nowrap">🔒 Prison</span>
+          <Link href="/fourriere?vue=actions" className="h-11 px-4 rounded-xl border bg-surface text-ink-secondary hover:text-ink font-semibold inline-flex items-center gap-2 whitespace-nowrap">🧰 Actions</Link>
         </div>
         <PrisonParc cellules={cellules} />
       </AppShell>

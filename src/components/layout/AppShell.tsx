@@ -22,7 +22,7 @@ import MobileNavDrawer from './MobileNavDrawer'
 import NavPalette from './NavPalette'
 import AppNavMini from './AppNavMini'
 import MobileTabBar from './MobileTabBar'
-import ChromeVice, { VICE_TITRE } from './ChromeVice'
+import ChromeVice from './ChromeVice'
 import { buildNavTree } from './nav-tree'
 import MenuBasChauffeur from '@/components/chauffeur/MenuBasChauffeur'
 import WorkModeButton from './WorkModeButton'
@@ -266,9 +266,9 @@ export default function AppShell({
         <TruckCheckPopup />
         <FinesMonthlyRecap />
         <main className="flex-1 min-w-0 pb-24 lg:pb-6">
-          {(title || headerExtra || ancienAff) && (
+          {/* Pas de titre de charpente : l'onglet allumé dit où l'on est et chaque page a déjà son grand titre (sinon deux fois « À facturer »). */}
+          {(headerExtra || ancienAff) && (
             <div className="max-w-[1500px] mx-auto px-3 lg:px-6 pt-5 flex flex-wrap items-end gap-x-4 gap-y-2">
-              {title && <h1 className="text-ink text-3xl lg:text-4xl leading-none tracking-wide select-none" style={VICE_TITRE}>{title}</h1>}
               {ancienAff && <span className="rounded-full bg-stone-200 text-stone-800 text-xs font-semibold px-2 py-0.5">Ancien affichage</span>}
               {headerExtra && <div className="flex-1 min-w-0">{headerExtra}</div>}
             </div>

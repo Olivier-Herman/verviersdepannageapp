@@ -17,11 +17,13 @@ export interface EnteteDossierV2 {
   conditions: ConditionSortie[]
   remarques: RemarqueBureau[]
   paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
+  photos: string[]
+  fiche: { libelle: string; valeur: string }[]
 }
 
 export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean): Promise<EnteteDossierV2 | null> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario')
+    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin')
     .eq('id', rootId).maybeSingle()
   if (!m) return null
   const ids = missionIds.length ? missionIds : [rootId]
@@ -63,5 +65,18 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   else if (totaux.due_tvac > 0.005) paiement = { genre: 'du', titre: 'NON PAYÉ', montant: totaux.due_tvac, detail: `À encaisser : ${fmt(totaux.due_tvac)} TVAC${totaux.collected > 0.005 ? ` · déjà encaissé ${fmt(totaux.collected)}` : ''}.` }
   else paiement = { genre: 'rien', titre: 'RIEN À ENCAISSER', montant: null, detail: totaux.collected > 0.005 ? `Encaissé sur place : ${fmt(totaux.collected)}.` : 'Aucun montant dû pour l’instant.' }
 
-  return { auParc, etat: e.etat, raison, conditions: e.conditions, remarques, paiement }
+  // Fiche d'identité du véhicule (maquette : photo + quelques lignes).
+  const { data: srcCat } = await sb.from('mission_source_catalog').select('label').eq('key', m.source).maybeSingle()
+  const jour = (d?: string | null) => d ? new Date(d).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' }) : null
+  const place = [m.parc_zone_key, m.parc_row_number, m.parc_slot_index].filter((v: any) => v !== null && v !== undefined && v !== '').join(' · ')
+  const fiche = [
+    { libelle: 'Source', valeur: (srcCat as any)?.label || m.source || '' },
+    { libelle: 'Client', valeur: m.client_name || '' },
+    { libelle: 'Lieu', valeur: m.incident_city || '' },
+    { libelle: 'Au parc depuis', valeur: auParc ? (jour(m.parked_at || m.received_at) || '') : '' },
+    { libelle: 'Place', valeur: auParc ? place : '' },
+    { libelle: 'Châssis', valeur: m.vehicle_vin || '' },
+  ].filter(l => l.valeur)
+  const photos = Array.isArray(m.driver_photos) ? (m.driver_photos as any[]).filter(p => typeof p === 'string' && p.startsWith('https://')).slice(0, 5) : []
+  return { auParc, etat: e.etat, raison, conditions: e.conditions, remarques, paiement, photos, fiche }
 }
