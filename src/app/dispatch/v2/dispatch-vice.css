@@ -1,0 +1,57 @@
+/* Dispatch en allure Vice (refonte du bureau, Olivier 29/11/2026, « il y a des boutons illisibles »).
+   L'écran a été dessiné en clair avec des couleurs écrites en dur (fonds stone/white, textes stone-900).
+   En Sombre Vice, on ramène TOUT aux couleurs du thème, fonds ET textes ensemble, pour rester lisible.
+   Limité à la racine .dispatch-vice : aucun autre écran n'est touché. */
+
+.theme-dark.vice .dispatch-vice .bg-white { background-color: var(--bg-surface); }
+.theme-dark.vice .dispatch-vice .bg-stone-50,
+.theme-dark.vice .dispatch-vice .bg-stone-100,
+.theme-dark.vice .dispatch-vice .bg-stone-100\/70 { background-color: var(--bg-surface-2); }
+.theme-dark.vice .dispatch-vice .bg-stone-200 { background-color: var(--bg-surface-hover); }
+.theme-dark.vice .dispatch-vice .bg-stone-900 { background-color: rgb(var(--brand-rgb)); color: #fff; }
+.theme-dark.vice .dispatch-vice .bg-stone-500 { background-color: #6b5a8a; }
+
+.theme-dark.vice .dispatch-vice .text-stone-900,
+.theme-dark.vice .dispatch-vice .text-stone-800 { color: var(--text-primary); }
+.theme-dark.vice .dispatch-vice .text-stone-700,
+.theme-dark.vice .dispatch-vice .text-stone-600 { color: var(--text-secondary); }
+.theme-dark.vice .dispatch-vice .text-stone-500,
+.theme-dark.vice .dispatch-vice .text-stone-400 { color: var(--text-muted); }
+/* Un texte blanc sur un fond devenu sombre reste blanc ; un fond resté clair (pastille pleine) garde son texte. */
+.theme-dark.vice .dispatch-vice .bg-stone-900.text-white,
+.theme-dark.vice .dispatch-vice .bg-stone-900 .text-white { color: #fff; }
+
+.theme-dark.vice .dispatch-vice .border-stone-200,
+.theme-dark.vice .dispatch-vice .border-stone-300 { border-color: var(--border); }
+.theme-dark.vice .dispatch-vice .border-stone-900,
+.theme-dark.vice .dispatch-vice .ring-stone-900 { border-color: rgb(var(--brand-rgb)); --tw-ring-color: rgb(var(--brand-rgb)); }
+
+/* Fonds légers des cartes par type (remorquage, dépannage, transport, relivraison, déplacement). */
+.theme-dark.vice .dispatch-vice .bg-blue-50\/70,
+.theme-dark.vice .dispatch-vice .bg-blue-100 { background-color: var(--color-info-soft); }
+.theme-dark.vice .dispatch-vice .bg-emerald-50\/70,
+.theme-dark.vice .dispatch-vice .bg-emerald-50,
+.theme-dark.vice .dispatch-vice .bg-emerald-100 { background-color: var(--color-success-soft); }
+.theme-dark.vice .dispatch-vice .bg-amber-50\/70,
+.theme-dark.vice .dispatch-vice .bg-amber-50,
+.theme-dark.vice .dispatch-vice .bg-amber-100 { background-color: var(--color-warning-soft); }
+.theme-dark.vice .dispatch-vice .bg-violet-50\/70,
+.theme-dark.vice .dispatch-vice .bg-violet-50 { background-color: var(--color-purple-soft); }
+.theme-dark.vice .dispatch-vice .bg-red-50,
+.theme-dark.vice .dispatch-vice .bg-red-50\/60,
+.theme-dark.vice .dispatch-vice .bg-red-100 { background-color: var(--color-critical-soft); }
+
+/* Textes de couleur pensés pour un fond clair : version lumineuse du thème. */
+.theme-dark.vice .dispatch-vice .text-red-800,
+.theme-dark.vice .dispatch-vice .text-red-900 { color: var(--color-critical); }
+.theme-dark.vice .dispatch-vice .text-amber-800,
+.theme-dark.vice .dispatch-vice .text-amber-900 { color: var(--color-warning); }
+.theme-dark.vice .dispatch-vice .text-emerald-800,
+.theme-dark.vice .dispatch-vice .text-emerald-900 { color: var(--color-success); }
+.theme-dark.vice .dispatch-vice .text-blue-800 { color: var(--color-info); }
+.theme-dark.vice .dispatch-vice .text-violet-800 { color: var(--color-purple); }
+.theme-dark.vice .dispatch-vice .border-red-200,
+.theme-dark.vice .dispatch-vice .border-emerald-200 { border-color: var(--border-strong); }
+
+/* La plaque reste une plaque : fond blanc, texte noir, quel que soit le thème. */
+.dispatch-vice .vd-plaque { background: #fff !important; color: #111 !important; border-color: #c0182b !important; }
