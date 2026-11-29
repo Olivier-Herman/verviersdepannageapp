@@ -24,12 +24,12 @@ export const dynamic = 'force-dynamic'
 // « du jour » du chauffeur (easter egg). Robuste été/hiver via l'offset courant.
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  assigned:    { label: 'À accepter',  color: 'text-blue-400'   },
-  accepted:    { label: 'Acceptée',    color: 'text-indigo-400' },
-  in_progress: { label: 'En cours',    color: 'text-orange-400' },
-  delivering:  { label: 'En livraison',color: 'text-amber-400'  },
-  parked:      { label: 'En dépôt',    color: 'text-purple-400' },
-  completed:   { label: 'Terminée',    color: 'text-ink-muted'   },
+  assigned:    { label: 'mission_page.st_assigned',    color: 'text-blue-400'   },
+  accepted:    { label: 'mission_page.st_accepted',    color: 'text-indigo-400' },
+  in_progress: { label: 'mission_page.st_in_progress', color: 'text-orange-400' },
+  delivering:  { label: 'mission_page.st_delivering',  color: 'text-amber-400'  },
+  parked:      { label: 'mission_page.st_parked',      color: 'text-purple-400' },
+  completed:   { label: 'mission_page.st_completed',   color: 'text-ink-muted'   },
 }
 
 export default async function MissionListPage() {
@@ -145,21 +145,21 @@ export default async function MissionListPage() {
 
           <MissionsDuJourEasterEgg count={todayCount} record={record} newRecord={newRecord} firstName={(user.name || '').split(' ')[0]} />
           {voiceOn && (
-            <Link href="/mission/vocal" className="block w-full rounded-2xl bg-brand text-white text-center font-bold py-4 shadow-md active:scale-[0.98]">🎙️ Dicter une fiche ou un pointage</Link>
+            <Link href="/mission/vocal" className="block w-full rounded-2xl bg-brand text-white text-center font-bold py-4 shadow-md active:scale-[0.98]"><T k="mission_page.dictate" /></Link>
           )}
 
           {active.length === 0 && (
             <div className="text-center py-16 text-ink-faint">
               <p className="text-4xl mb-4">🚗</p>
-              <p className="font-medium text-ink mb-1">Aucune mission assignée</p>
-              <p className="text-sm mb-6">Les missions te seront notifiées automatiquement.</p>
+              <p className="font-medium text-ink mb-1"><T k="mission_page.none_title" /></p>
+              <p className="text-sm mb-6"><T k="mission_page.none_hint" /></p>
               <NewInterventionButton variant="cta" />
             </div>
           )}
 
           {active.length > 0 && (
             <div>
-              <h2 className="text-ink-muted text-xs font-semibold uppercase tracking-widest mb-3">{nouveautes ? <T k="driver_list.in_progress" /> : 'En cours'}</h2>
+              <h2 className="text-ink-muted text-xs font-semibold uppercase tracking-widest mb-3"><T k="driver_list.in_progress" /></h2>
               {nouveautes ? (
                 <div className="space-y-3">
                   {active.map(m => {
@@ -176,23 +176,23 @@ export default async function MissionListPage() {
               ) : (
               <div className="space-y-2">
                 {active.map(m => {
-                  const st = STATUS_LABELS[m.status] || { label: m.status, color: 'text-ink-secondary' }
+                  const st = STATUS_LABELS[m.status] || { label: '', color: 'text-ink-secondary' }
                   return (
                     <Link key={m.id} href={`/mission/${m.id}`}
                       className={`block bg-surface hover:border-brand/50 rounded-2xl p-4 transition-all ${(m as any).paused_at ? 'border-2 border-orange-500 ring-2 ring-orange-400/60' : 'border'}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-ink-secondary text-xs font-mono">{(m as any).mission_number != null ? `#${(m as any).mission_number}` : (m.dossier_number || m.external_id)}</span>
-                        <span className={`text-xs font-semibold ${st.color}`}>{st.label}</span>
+                        <span className={`text-xs font-semibold ${st.color}`}>{st.label ? <T k={st.label} /> : m.status}</span>
                       </div>
                       {m.status === 'assigned' ? (
                         // Pas encore acceptée = verrouillée : la commune seulement (Olivier 14/10/2026).
                         <>
-                          <p className="text-ink font-semibold">{m.incident_city || 'Nouvelle mission'}</p>
-                          <p className="text-ink-secondary text-sm">🔒 Client et adresse visibles après « Accepter »</p>
+                          <p className="text-ink font-semibold">{m.incident_city || <T k="mission_page.new_mission" />}</p>
+                          <p className="text-ink-secondary text-sm"><T k="mission_page.locked" /></p>
                         </>
                       ) : (
                         <>
-                          <p className="text-ink font-semibold">{m.client_name || 'Client inconnu'}</p>
+                          <p className="text-ink font-semibold">{m.client_name || <T k="mission_page.unknown_client" />}</p>
                           <p className="text-ink-secondary text-sm">{m.vehicle_brand} {m.vehicle_model} — {m.vehicle_plate}</p>
                           <p className="text-ink-muted text-xs mt-1">{m.incident_address}{m.incident_city ? `, ${m.incident_city}` : ''}</p>
                         </>

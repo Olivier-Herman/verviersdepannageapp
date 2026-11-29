@@ -29,6 +29,7 @@ import { buildEncaissementUrl } from '@/lib/missions/encaissement-url'
 import AddressField from '@/components/AddressField'
 import { openNavigation, navHttpsUrl } from '@/lib/open-navigation'
 import BurstCamera from '@/components/camera/BurstCamera'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 const sb = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -94,19 +95,20 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 // Statut → libelle FR (sous-ensemble de STATUS_BADGE de DriverClient)
 const STATUS_LABELS: Record<string, string> = {
-  assigned:    'À accepter',
-  accepted:    'Acceptée',
-  in_progress: 'En cours',
-  parked:      'En dépôt',
-  delivering:  'En livraison',
-  completed:   'Terminée',
-  to_invoice:  'À facturer',
+  assigned:    'snc_fiche.status_assigned',
+  accepted:    'snc_fiche.status_accepted',
+  in_progress: 'snc_fiche.status_in_progress',
+  parked:      'snc_fiche.status_parked',
+  delivering:  'snc_fiche.status_delivering',
+  completed:   'snc_fiche.status_completed',
+  to_invoice:  'snc_fiche.status_to_invoice',
 }
 
 export default function SncMissionFiche({
   mission, currentUserId, isReadOnly = false, navApp = 'gmaps',
 }: Props) {
   const router = useRouter()
+  const { t } = useT()
   const [M, setM] = useState<Mission>(mission)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(false)
@@ -220,14 +222,14 @@ export default function SncMissionFiche({
         const j = await res.json()
         if (!res.ok || !j.ok) {
           setSncPreview(null)
-          setPreviewError(j.error || 'Erreur calcul tarif')
+          setPreviewError(j.error || t('snc_fiche.err_calc'))
         } else {
           setSncPreview(j)
         }
       } catch (e: any) {
         if (e.name !== 'AbortError') {
           setSncPreview(null)
-          setPreviewError(e.message || 'Erreur reseau')
+          setPreviewError(e.message || t('snc_fiche.err_network'))
         }
       } finally {
         clearTimeout(guard)
@@ -273,7 +275,7 @@ export default function SncMissionFiche({
       body:    JSON.stringify(body),
     })
     const j = await r.json()
-    if (!r.ok) throw new Error(j.error || 'Erreur')
+    if (!r.ok) throw new Error(j.error || t('snc_fiche.err_generic'))
     return j
   }
 
@@ -288,7 +290,7 @@ export default function SncMissionFiche({
     const dLng = destOverride?.lng ?? M.destination_lng
     if ((scenario === 'rem_client' || scenario === 'rem_direct')
         && (dLat == null || dLng == null)) {
-      setSncInfoMsg('Saisis d\'abord l\'adresse de destination plus bas (avec autocomplete Google).')
+      setSncInfoMsg(t('snc_fiche.info_dest_first'))
       return
     }
     setSncSaving(scenario); setErr('')
@@ -328,7 +330,7 @@ export default function SncMissionFiche({
         setM(prev => ({ ...prev, amount_to_collect: null as any }))
       }
     } catch (e: any) {
-      setErr(e.message || 'Impossible de définir le scénario')
+      setErr(e.message || t('snc_fiche.err_scenario'))
     } finally {
       setSncSaving(null)
     }
@@ -349,14 +351,14 @@ export default function SncMissionFiche({
     const kind = destPrompt.kind
     if (!later) {
       const a = destAddr.trim()
-      if (!a) { setErr('Adresse de destination requise'); return }
+      if (!a) { setErr(t('snc_fiche.err_dest_required')); return }
       try {
         const body: any = { destination_address: a }
         if (destLat != null) body.destination_lat = destLat
         if (destLng != null) body.destination_lng = destLng
         await patchMission(body)
         setM(prev => ({ ...prev, destination_address: a, destination_lat: destLat as any, destination_lng: destLng as any }))
-      } catch { setErr('Erreur réseau'); return }
+      } catch { setErr(t('snc_fiche.err_network_fr')); return }
     }
     setDestPrompt(null)
     await pickSncScenario(kind, later ? undefined : { lat: destLat, lng: destLng })
@@ -390,7 +392,7 @@ export default function SncMissionFiche({
         }
       }
     } catch (e: any) {
-      setErr(e.message || 'Erreur')
+      setErr(e.message || t('snc_fiche.err_generic'))
     }
   }
 
@@ -444,7 +446,7 @@ export default function SncMissionFiche({
         } catch { /* preview indisponible — pas bloquant */ }
       }
     } catch (e: any) {
-      setErr(e.message || 'Impossible de sauvegarder la destination')
+      setErr(e.message || t('snc_fiche.err_save_dest'))
     } finally {
       setSavingDest(false)
     }
@@ -523,10 +525,10 @@ export default function SncMissionFiche({
     try {
       const res = await fetch(`/api/missions/${M.id}/finalize`, { method: 'POST' })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Erreur finalisation')
+      if (!res.ok) throw new Error(data.error || t('snc_fiche.err_finalize'))
       router.refresh()
     } catch (e: any) {
-      setErr(e.message || 'Erreur finalisation')
+      setErr(e.message || t('snc_fiche.err_finalize'))
     } finally {
       setLoading(false)
     }
@@ -534,11 +536,11 @@ export default function SncMissionFiche({
 
   // ── Calculs UI ─────────────────────────────────────────────────────────
   const scenarioLabel =
-    M.snc_scenario === 'dsp'        ? 'DSP — dépannage sur place'
-  : M.snc_scenario === 'rem_client' ? 'REM avec paiement immédiat'
-  : M.snc_scenario === 'rem_direct' ? 'REM directe (sans passage dépôt)'
-  : M.snc_scenario === 'rem_depot'  ? 'REM vers dépôt Pepinster'
-  : 'Aucun scénario sélectionné'
+    M.snc_scenario === 'dsp'        ? t('snc_fiche.sc_dsp')
+  : M.snc_scenario === 'rem_client' ? t('snc_fiche.sc_rem_client')
+  : M.snc_scenario === 'rem_direct' ? t('snc_fiche.sc_rem_direct')
+  : M.snc_scenario === 'rem_depot'  ? t('snc_fiche.sc_rem_depot')
+  : t('snc_fiche.sc_none')
 
   const required   = Number(M.amount_to_collect || 0)
   const paid       = Number(M.payment_amount    || 0)
@@ -615,22 +617,22 @@ export default function SncMissionFiche({
           onClick={() => router.push('/mission')}
           className="mb-3 text-white/80 text-sm"
         >
-          ← Mes missions
+          {t('snc_fiche.back')}
         </button>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-white text-xl font-bold truncate">
-              🚔 Mission {isSC ? 'Siabis couvert' : 'Siabis non couvert'}
+              {isSC ? t('snc_fiche.title_sc') : t('snc_fiche.title_snc')}
             </h1>
             <p className="text-white/80 text-xs mt-1">
               {M.dossier_number || M.external_id ? `#${M.dossier_number || M.external_id}` : ''}
               {' · '}
-              {STATUS_LABELS[M.status] || M.status}
+              {STATUS_LABELS[M.status] ? t(STATUS_LABELS[M.status]) : M.status}
             </p>
           </div>
           {isReadOnly && (
             <span className="bg-white/20 text-white text-[10px] uppercase tracking-wider px-2 py-1 rounded-full font-bold flex-shrink-0">
-              Lecture seule
+              {t('snc_fiche.read_only')}
             </span>
           )}
         </div>
@@ -639,7 +641,7 @@ export default function SncMissionFiche({
       <div className="px-4 py-5 space-y-4">
 
         {/* 2. Vehicule (lecture seule) */}
-        <Section title="Véhicule">
+        <Section title={t('snc_fiche.vehicle')}>
           <div className="space-y-1">
             {M.vehicle_plate && (
               <p className="text-ink font-mono uppercase tracking-widest text-base font-bold">
@@ -653,14 +655,14 @@ export default function SncMissionFiche({
               <p className="text-ink-muted text-xs font-mono">VIN : {M.vehicle_vin}</p>
             )}
             {M.vehicle_class === 'moto' && (
-              <p className="text-ink-secondary text-xs">🏍️ Moto / 2 roues</p>
+              <p className="text-ink-secondary text-xs">{t('snc_fiche.moto')}</p>
             )}
           </div>
         </Section>
 
         {/* 3. Proprietaire / Client */}
         {(M.client_name || M.client_phone) && (
-          <Section title="Propriétaire / Client">
+          <Section title={t('snc_fiche.owner')}>
             <div className="space-y-1">
               <p className="text-ink text-sm font-medium">{M.client_name || '—'}</p>
               {M.client_phone && (
@@ -673,7 +675,7 @@ export default function SncMissionFiche({
         )}
 
         {/* 4. Lieu d intervention + bouton Naviguer */}
-        <Section title="Lieu d'intervention">
+        <Section title={t('snc_fiche.place')}>
           <div className="space-y-2">
             <p className="text-ink text-sm">
               {M.incident_address || '—'}
@@ -694,7 +696,7 @@ export default function SncMissionFiche({
                 onClick={() => openNavigation(navApp, M.incident_lat, M.incident_lng, navAddr)}
                 className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl ${accentBgSoft} ${accentText2} text-sm font-semibold border ${accentBorder} hover:opacity-90`}
               >
-                🗺️ Naviguer
+                {t('snc_fiche.navigate')}
               </button>
             )}
             {M.incident_description && (
@@ -708,45 +710,47 @@ export default function SncMissionFiche({
         {/* 5. Scenario SNC : tuiles editables (mirror PoliceClient lignes 1226-1250) */}
         {!isReadOnly && (
           <>
-          {camera && <BurstCamera title="Photos sur place" count={nbPhotos + photosEnAttente} onShot={prendrePhoto} onClose={() => setCamera(false)} />}
-          <Section title="Photos sur place">
+          {camera && <BurstCamera title={t('snc_fiche.photos_on_site')} count={nbPhotos + photosEnAttente} onShot={prendrePhoto} onClose={() => setCamera(false)} />}
+          <Section title={t('snc_fiche.photos_on_site')}>
             <button type="button" onClick={() => setCamera(true)}
               className="w-full min-h-[60px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-base">
-              📷 {nbPhotos + photosEnAttente ? 'Ajouter une photo' : 'Prendre les photos'}
+              {nbPhotos + photosEnAttente ? t('snc_fiche.photo_add') : t('snc_fiche.photo_take')}
             </button>
             {nbPhotos + photosEnAttente > 0 && (
               <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-                ✓ {nbPhotos + photosEnAttente} photo{nbPhotos + photosEnAttente > 1 ? 's' : ''}{photosEnAttente > 0 ? `, dont ${photosEnAttente} en cours d’envoi` : nbPhotos > 1 ? ' enregistrées' : ' enregistrée'}. Mets-toi en sécurité avant de choisir.
+                {photosEnAttente > 0
+                  ? t(nbPhotos + photosEnAttente > 1 ? 'snc_fiche.photos_pending_n' : 'snc_fiche.photos_pending_1', { n: nbPhotos + photosEnAttente, k: photosEnAttente })
+                  : t(nbPhotos > 1 ? 'snc_fiche.photos_saved_n' : 'snc_fiche.photos_saved_1', { n: nbPhotos })}
               </p>
             )}
           </Section>
-          <Section title={isSC ? 'Scénario Siabis couvert' : 'Scénario d\'intervention SNC'}>
+          <Section title={isSC ? t('snc_fiche.scen_title_sc') : t('snc_fiche.scen_title_snc')}>
             <div className="space-y-3">
               <div className="grid grid-cols-1 gap-2">
                 {([
                   {
                     key: 'dsp' as const,
-                    label: '🔧 DSP — Dépannage sur place',
+                    label: t('snc_fiche.dsp_label'),
                     desc: isSC
-                      ? 'Réparation sur autoroute, facturée à l\'assistance.'
-                      : 'Réparation sur autoroute, client paie en direct au chauffeur.',
+                      ? t('snc_fiche.dsp_desc_sc')
+                      : t('snc_fiche.dsp_desc_snc'),
                   },
                   ...(isSNC ? [{
                     key: 'rem_client' as const,
-                    label: '🚛 REM avec paiement immédiat',
-                    desc: 'Remorquage vers destination du client, paiement immédiat.',
+                    label: t('snc_fiche.remc_label'),
+                    desc: t('snc_fiche.remc_desc'),
                   }] : []),
                   ...(isSC ? [{
                     key: 'rem_direct' as const,
-                    label: '🚛 REM directe (sans dépôt)',
-                    desc: 'Remorquage directement vers la destination du client. Forfait SC + km livraison depuis le dépôt (pas de seconde prise en charge).',
+                    label: t('snc_fiche.remd_label'),
+                    desc: t('snc_fiche.remd_desc'),
                   }] : []),
                   {
                     key: 'rem_depot' as const,
-                    label: '🏢 REM vers dépôt Pepinster',
+                    label: t('snc_fiche.remdep_label'),
                     desc: isSC
-                      ? 'Mise en zone Transit, relivraison ultérieure au tarif assistance.'
-                      : 'Mise en zone Transit, le client passera au bureau ensuite.',
+                      ? t('snc_fiche.remdep_desc_sc')
+                      : t('snc_fiche.remdep_desc_snc'),
                   },
                 ] as Array<{ key: 'dsp' | 'rem_client' | 'rem_direct' | 'rem_depot'; label: string; desc: string }>).map(opt => {
                   const isActive = M.snc_scenario === opt.key
@@ -765,12 +769,12 @@ export default function SncMissionFiche({
                       <div className="flex items-center justify-between">
                         <span className="text-ink font-semibold text-sm">{opt.label}</span>
                         {isActive && (
-                          <span className={`${accentText2} text-xs font-bold`}>✓ Actif</span>
+                          <span className={`${accentText2} text-xs font-bold`}>{t('snc_fiche.active')}</span>
                         )}
                       </div>
                       <div className="text-ink-muted text-xs mt-0.5">{opt.desc}</div>
                       {sncSaving === opt.key && (
-                        <div className={`${accentText2} text-xs mt-1`}>⏳ Application en cours…</div>
+                        <div className={`${accentText2} text-xs mt-1`}>{t('snc_fiche.applying')}</div>
                       )}
                     </button>
                   )
@@ -787,10 +791,10 @@ export default function SncMissionFiche({
                 />
                 <div className="flex-1">
                   <div className="text-ink text-sm font-medium">
-                    Intervention avec balisage (véhicule de sécurité)
+                    {t('snc_fiche.balisage')}
                   </div>
                   <div className="text-ink-muted text-xs mt-1">
-                    Coche si un véhicule de sécurité a dû être placé (autoroute / voie rapide). Génère un supplément SIABAL.
+                    {t('snc_fiche.balisage_hint')}
                   </div>
                 </div>
               </label>
@@ -812,8 +816,8 @@ export default function SncMissionFiche({
         {(M.snc_scenario === 'rem_client' || M.snc_scenario === 'rem_direct' || M.snc_scenario === 'rem_depot') && !isReadOnly && (
           <Section title={
             (M.snc_scenario === 'rem_client' || M.snc_scenario === 'rem_direct')
-              ? 'Adresse de destination (livraison) *'
-              : 'Adresse de relivraison future (optionnelle)'
+              ? t('snc_fiche.dest_title_req')
+              : t('snc_fiche.dest_title_opt')
           }>
             <div className="space-y-1">
               <AddressField
@@ -830,22 +834,22 @@ export default function SncMissionFiche({
                 gmKey={gmKey}
                 placeholder={
                   (M.snc_scenario === 'rem_client' || M.snc_scenario === 'rem_direct')
-                    ? 'Ex: Rue de la Gare 10, 4800 Verviers'
-                    : 'Si déjà connue (optionnel)'
+                    ? t('snc_fiche.dest_ph_req')
+                    : t('snc_fiche.dest_ph_opt')
                 }
               />
               {savingDest && (
-                <p className={`text-xs ${accentText2}`}>⏳ Enregistrement de la destination…</p>
+                <p className={`text-xs ${accentText2}`}>{t('snc_fiche.dest_saving')}</p>
               )}
               {(M.snc_scenario === 'rem_client' || M.snc_scenario === 'rem_direct')
                 && M.destination_lat == null && destinationText.trim() && (
                 <p className="text-xs text-warning">
-                  ⚠ Sélectionne l&apos;adresse dans les suggestions Google pour calculer le tarif.
+                  {t('snc_fiche.dest_pick')}
                 </p>
               )}
               {M.destination_lat != null && M.destination_address && (
                 <p className={`text-xs ${accentText2}`}>
-                  ✓ Destination enregistrée : {M.destination_address}
+                  {t('snc_fiche.dest_saved', { a: M.destination_address })}
                 </p>
               )}
             </div>
@@ -864,7 +868,7 @@ export default function SncMissionFiche({
         ) && (
           <div className={`${accentBgSoft} border-2 ${accentBorder} rounded-xl p-3 space-y-2`}>
             <div className="flex items-center justify-between">
-              <div className={`text-sm font-bold ${accentText}`}>💰 Tarif estimé</div>
+              <div className={`text-sm font-bold ${accentText}`}>{t('snc_fiche.tariff')}</div>
               {previewLoading && (
                 <Loader2 size={14} className={`animate-spin ${accentText2}`} />
               )}
@@ -886,16 +890,16 @@ export default function SncMissionFiche({
                 </div>
                 <div className={`border-t ${accentBorder} pt-2 space-y-0.5 text-xs`}>
                   <div className={`flex justify-between ${accentText2}`}>
-                    <span>Total HTVA</span>
+                    <span>{t('snc_fiche.total_htva')}</span>
                     <span className="font-mono">{sncPreview.total_htva.toFixed(2)} €</span>
                   </div>
                   <div className={`flex justify-between font-bold ${accentText} text-sm`}>
-                    <span>Total TVAC à encaisser</span>
+                    <span>{t('snc_fiche.total_tvac')}</span>
                     <span className="font-mono">{sncPreview.total_tvac.toFixed(2)} €</span>
                   </div>
                 </div>
                 {sncPreview.metrics?.is_majored && (
-                  <div className="text-xs text-orange-700 font-medium">⏰ Plage horaire majorée appliquée</div>
+                  <div className="text-xs text-orange-700 font-medium">{t('snc_fiche.majored')}</div>
                 )}
                 {sncPreview.metrics?.note && (
                   <div className={`text-[10px] ${accentText2} italic`}>{sncPreview.metrics.note}</div>
@@ -904,39 +908,39 @@ export default function SncMissionFiche({
             )}
             {variant === 'sc' && (
               <p className={`text-[11px] ${accentText2} italic`}>
-                💡 SC : facturation à l&apos;assistance — pas d&apos;encaissement client.
+                {t('snc_fiche.sc_note')}
               </p>
             )}
           </div>
         )}
 
         {/* Recap mission (lecture seule) */}
-        <Section title="Récapitulatif">
+        <Section title={t('snc_fiche.recap')}>
           <div className="space-y-1 text-sm">
             <div className="flex justify-between">
-              <span className="text-ink-muted">Scénario</span>
+              <span className="text-ink-muted">{t('snc_fiche.scenario')}</span>
               <span className="text-ink font-medium">{scenarioLabel}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">Balisage</span>
+              <span className="text-ink-muted">{t('snc_fiche.balisage_lbl')}</span>
               <span className="text-ink font-medium">
-                {M.snc_requires_balisage ? '🚧 Oui' : 'Non'}
+                {M.snc_requires_balisage ? t('snc_fiche.yes') : t('snc_fiche.no')}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">Facturé à</span>
+              <span className="text-ink-muted">{t('snc_fiche.billed_to')}</span>
               <span className="text-ink font-medium truncate ml-2">
-                {M.billed_to_name || (isSC ? 'Assistance' : M.source) || '—'}
+                {M.billed_to_name || (isSC ? t('snc_fiche.assistance') : M.source) || '—'}
               </span>
             </div>
             {required > 0 && (
               <div className={`flex justify-between pt-1 mt-1 border-t border ${accentText}`}>
-                <span className="font-semibold">À encaisser</span>
+                <span className="font-semibold">{t('snc_fiche.to_collect')}</span>
                 <span className="font-mono font-bold">
                   {formatEur(required)}
                   {paid > 0 && (
                     <span className="text-ink-muted text-xs ml-1">
-                      (déjà {formatEur(paid, { suffix: false })} €)
+                      ({t('snc_fiche.already', { m: formatEur(paid, { suffix: false }) })})
                     </span>
                   )}
                 </span>
@@ -946,21 +950,21 @@ export default function SncMissionFiche({
         </Section>
 
         {/* 9. Photos : redirige vers DriverClient (wizard complet) via ?legacy=1 */}
-        <Section title="Photos">
+        <Section title={t('snc_fiche.photos')}>
           <button
             onClick={goLegacyPhotos}
             className="w-full py-3 border-2 border-dashed border-strong rounded-xl text-ink-faint text-sm hover:border-gray-400"
           >
-            📷 Gérer les photos ({(M.driver_photos || []).length})
+            {t('snc_fiche.manage_photos', { n: (M.driver_photos || []).length })}
           </button>
           <p className="text-ink-muted text-[11px]">
-            💡 Ouvre le wizard photos guidé par catégorie.
+            {t('snc_fiche.manage_hint')}
           </p>
         </Section>
 
         {/* Remarques facturation */}
         {M.remarks_billing && (
-          <Section title="Remarques facturation">
+          <Section title={t('snc_fiche.remarks_billing')}>
             <p className="text-ink text-sm">📝 {M.remarks_billing}</p>
           </Section>
         )}
@@ -977,7 +981,7 @@ export default function SncMissionFiche({
         <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
           {!M.snc_scenario && (
             <p className="text-ink-muted text-xs text-center">
-              👆 Sélectionne un scénario d&apos;intervention pour activer les actions.
+              {t('snc_fiche.pick_scenario')}
             </p>
           )}
 
@@ -992,8 +996,8 @@ export default function SncMissionFiche({
               className={`w-full block text-center py-4 ${headerBg} text-white font-bold rounded-2xl text-base disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               {!canEncaisser
-                ? (remaining > 0 ? '⏳ Enregistrement…' : '⏳ Calcul du tarif en cours...')
-                : `💰 Encaisser (${formatEur(remaining, { suffix: false })} €)`}
+                ? (remaining > 0 ? t('snc_fiche.saving') : t('snc_fiche.calc_wait'))
+                : t('snc_fiche.encaisser', { m: formatEur(remaining, { suffix: false }) })}
             </button>
           )}
 
@@ -1003,7 +1007,7 @@ export default function SncMissionFiche({
               disabled={loading}
               className="w-full py-4 bg-amber-600 disabled:opacity-50 text-white font-bold rounded-2xl text-base"
             >
-              🏢 Mettre en parc Transit
+              {t('snc_fiche.park_btn')}
             </button>
           )}
 
@@ -1018,7 +1022,7 @@ export default function SncMissionFiche({
               onClick={() => { window.location.href = `${window.location.pathname}?legacy=1` }}
               className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl text-base"
             >
-              🚛 Charger le véhicule et livrer →
+              {t('snc_fiche.continue_btn')}
             </button>
           )}
 
@@ -1028,7 +1032,7 @@ export default function SncMissionFiche({
               disabled={loading}
               className="w-full py-4 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white font-bold rounded-2xl text-base"
             >
-              {loading ? '⏳ Finalisation…' : '✅ Finaliser la mission'}
+              {loading ? t('snc_fiche.finalizing') : t('snc_fiche.finalize')}
             </button>
           )}
 
@@ -1039,7 +1043,7 @@ export default function SncMissionFiche({
 
           {(M.status === 'completed' || M.status === 'to_invoice') && (
             <div className="text-center text-green-700 text-sm font-bold py-2">
-              ✅ Mission terminée
+              {t('snc_fiche.finished')}
             </div>
           )}
         </div>
@@ -1050,34 +1054,34 @@ export default function SncMissionFiche({
         <div className="fixed inset-0 bg-black/70 z-50 flex items-end">
           <div className="bg-surface w-full rounded-t-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center">
-              <h2 className="text-ink font-semibold text-lg">📍 Adresse de destination</h2>
+              <h2 className="text-ink font-semibold text-lg">{t('snc_fiche.modal_title')}</h2>
               <button onClick={() => setDestPrompt(null)} className="text-ink-muted text-2xl">×</button>
             </div>
             <p className="text-ink-muted text-sm">
               {M.destination_address
-                ? 'Confirme ou modifie l\'adresse de destination du remorquage.'
-                : 'Indique l\'adresse de destination du remorquage.'}
+                ? t('snc_fiche.modal_confirm')
+                : t('snc_fiche.modal_enter')}
             </p>
             <AddressField
               value={destAddr}
               onChange={setDestAddr}
               onSelect={(a, la, ln) => { setDestAddr(a); setDestLat(la); setDestLng(ln) }}
               gmKey={gmKey}
-              placeholder="Adresse de destination"
+              placeholder={t('snc_fiche.modal_ph')}
             />
             {err && <p className="text-red-400 text-sm">⚠ {err}</p>}
             <button onClick={() => confirmDestPrompt(false)} disabled={sncSaving !== null || !destAddr.trim()}
               className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-sm font-bold transition disabled:opacity-50">
-              {sncSaving ? '⏳…' : 'Valider'}
+              {sncSaving ? '⏳…' : t('snc_fiche.validate')}
             </button>
             {destPrompt.kind === 'rem_depot' && (
               <button onClick={() => confirmDestPrompt(true)} disabled={sncSaving !== null}
                 className="w-full py-3 bg-surface-2 border text-ink rounded-2xl text-sm font-semibold transition disabled:opacity-50">
-                🕒 Adresse communiquée plus tard
+                {t('snc_fiche.later')}
               </button>
             )}
             <button onClick={() => setDestPrompt(null)} disabled={sncSaving !== null}
-              className="w-full py-2 text-ink-muted text-sm disabled:opacity-50">Annuler</button>
+              className="w-full py-2 text-ink-muted text-sm disabled:opacity-50">{t('common.cancel')}</button>
           </div>
         </div>
       )}
