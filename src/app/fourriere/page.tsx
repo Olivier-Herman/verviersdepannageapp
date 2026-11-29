@@ -8,10 +8,14 @@ import { authOptions }       from '@/lib/auth'
 import FourriereSearchClient from './FourriereSearchClient'
 import ParcClient            from './ParcClient'
 import { isPreviewOn }       from '@/lib/feature-flags'
+import AppShell              from '@/components/layout/AppShell'
+import PrisonParc            from '@/components/bureau/PrisonParc'
+import { lireParcPrison }    from '@/lib/parc/prison'
+import Link                  from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
-export default async function FourrierePage() {
+export default async function FourrierePage({ searchParams }: { searchParams?: { vue?: string } }) {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
 
@@ -26,7 +30,20 @@ export default async function FourrierePage() {
   // Refonte Fourrière (16/09/2026) : l'écran « Parc » pour les pilotes (flag
   // fourriere_v2) ; les autres gardent la recherche. La recherche reste sur
   // /fourriere/recherche pour tout le monde.
-  if (await isPreviewOn('fourriere_v2', role, user.id)) {
+  // Bureau revu (préversion bureau_v2, 29/11/2026) : le parc en « prison » ; ?vue=actions rouvre l'écran d'actions.
+  if (searchParams?.vue !== 'actions' && await isPreviewOn('bureau_v2', role, user.id)) {
+    const cellules = await lireParcPrison()
+    return (
+      <AppShell title="" userRole={role} userName={user.name || ''} userEmail={user.email || undefined} userId={user.id} userModules={modules}>
+        <div className="max-w-[1500px] mx-auto px-3 lg:px-6 pt-4 flex gap-2">
+          <span className="h-11 px-4 rounded-xl bg-ink text-surface font-semibold grid place-items-center">🔒 Prison</span>
+          <Link href="/fourriere?vue=actions" className="h-11 px-4 rounded-xl border bg-surface text-ink-secondary hover:text-ink font-semibold grid place-items-center">🧰 Actions (placer, localiser, qualifier)</Link>
+        </div>
+        <PrisonParc cellules={cellules} />
+      </AppShell>
+    )
+  }
+  if (await isPreviewOn('fourriere_v2', role, user.id) || await isPreviewOn('bureau_v2', role, user.id)) {
     return <ParcClient userRole={role} userName={user.name || ''} userEmail={user.email} userModules={modules} journee={await isPreviewOn('ma_journee', role, user.id)} />
   }
   return (

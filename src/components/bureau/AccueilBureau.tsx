@@ -21,7 +21,8 @@ const TEINTE: Record<string, string> = {
 }
 
 function salut(d: Date) {
-  const h = Number(d.toLocaleString('fr-BE', { hour: 'numeric', hour12: false, timeZone: 'Europe/Brussels' }))
+  // Heure de Bruxelles (toLocaleString renvoyait « 18 h », que Number ne lisait pas : « Bonjour » à 18 h 46).
+  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Brussels' }).format(d))
   return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'
 }
 
