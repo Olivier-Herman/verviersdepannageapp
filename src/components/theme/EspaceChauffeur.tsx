@@ -67,7 +67,15 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
   useEffect(() => {
     document.documentElement.classList.toggle('espace-chauffeur', actif)
     document.documentElement.classList.toggle('vice', vice)
+    // Page reconstruite par React (texte différent serveur / navigateur) : on remet les classes perdues.
+    const html = document.documentElement
+    const obs = new MutationObserver(() => {
+      if (html.classList.contains('espace-chauffeur') !== actif) html.classList.toggle('espace-chauffeur', actif)
+      if (html.classList.contains('vice') !== vice) html.classList.toggle('vice', vice)
+    })
+    obs.observe(html, { attributes: true, attributeFilter: ['class'] })
     majCouleurBarre()   // le sombre côté chauffeur (Vice) n'a pas la même couleur que le sombre du bureau
+    return () => obs.disconnect()
   }, [actif, vice])
 
   return <Ctx.Provider value={{ chauffeur: etat.chauffeur, pilote: etat.pilote, nouveautes: etat.pilote, pret: etat.pret, bureauVice }}>{children}</Ctx.Provider>
