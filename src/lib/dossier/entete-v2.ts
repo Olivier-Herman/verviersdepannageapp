@@ -89,7 +89,9 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     if (e.etat === 'libre') raisonFinale = `Peut sortir dès que ${fmt(paiement.montant)} TVAC sont encaissés.`
   }
   const CLE: Record<string, string> = { in_vehicle: 'dans le véhicule', reception: 'réception', digibox: 'digibox', office: 'bureau', hook: 'crochet', none: 'pas de clé' }
-  const entreeIso = m.parked_at || null
+  // Entrée au parc : la fiche de départ, sinon le début du gardiennage (fiche de parc du dossier).
+  const { data: gard } = auParc && !m.parked_at ? await sb.from('incoming_missions').select('parked_at, received_at').in('id', ids).not('parked_at', 'is', null).order('parked_at').limit(1) : { data: [] }
+  const entreeIso = m.parked_at || (gard as any[])?.[0]?.parked_at || null
   const reperes = {
     zone: auParc ? (m.parc_zone_key || null) : null,
     place: auParc ? ([m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ') || null) : null,

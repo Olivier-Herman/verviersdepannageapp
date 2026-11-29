@@ -94,19 +94,6 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
               <Vignettes photos={d.photos} />
             </div>
           </div>
-          {d.auParc && !d.sorti && (
-            <div className="mt-4">
-              <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
-              <div className="space-y-2">
-                {d.conditions.map(c => (
-                  <div key={c.id} className={`grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 ${c.ok ? 'bg-surface-2' : 'bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50'}`}>
-                    <span className={`w-[34px] h-[34px] rounded-full grid place-items-center text-white font-extrabold ${c.ok ? 'bg-[#11793f]' : 'bg-[#c0182b]'}`}>{c.ok ? '✓' : '✕'}</span>
-                    <span className="min-w-0"><b className={`block ${c.ok ? 'text-ink' : 'text-red-900 dark:text-red-200'}`}>{c.titre}</b>{c.detail && <small className={`${c.ok ? 'text-ink-secondary' : 'text-red-800 dark:text-red-300'} text-[13.5px]`}>{c.detail}</small>}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </section>
 
         <div className="flex flex-col gap-3 min-w-0">
@@ -117,6 +104,19 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
             <p className="text-sm text-gray-700 dark:text-ink-secondary mt-1">{d.paiement.detail}</p>
           </div>
         </section>
+          {d.auParc && !d.sorti && (
+            <section className="rounded-2xl border bg-surface p-4">
+              <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
+              <div className="space-y-2">
+                {d.conditions.map(c => (
+                  <div key={c.id} className={`grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 ${c.ok ? 'bg-surface-2' : 'bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50'}`}>
+                    <span className={`w-[34px] h-[34px] rounded-full grid place-items-center text-white font-extrabold ${c.ok ? 'bg-[#11793f]' : 'bg-[#c0182b]'}`}>{c.ok ? '✓' : '✕'}</span>
+                    <span className="min-w-0"><b className={`block ${c.ok ? 'text-ink' : 'text-red-900 dark:text-red-200'}`}>{c.titre}</b>{c.detail && <small className={`${c.ok ? 'text-ink-secondary' : 'text-red-800 dark:text-red-300'} text-[13.5px]`}>{c.detail}</small>}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>
