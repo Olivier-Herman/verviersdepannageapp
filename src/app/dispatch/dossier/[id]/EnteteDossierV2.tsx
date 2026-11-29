@@ -11,7 +11,9 @@ import type { EnteteDossierV2 as Donnees } from '@/lib/dossier/entete-v2'
 const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
 const fmtQuand = (iso: string) => new Date(iso).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null }) {
+export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null
+  /** Champs communs modifiables (véhicule, lieu, destination, assisté, relivraison) dans la carte du véhicule (Olivier 29/11). */
+  commun?: React.ReactNode }) {
   const retenu = d.etat === 'retenu'
   const verdict = d.sorti
     ? { titre: 'SORTI DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: d.auParc ? 'Sortie ou restitution faite, mais le véhicule est encore noté au parc : à sortir du parc.' : 'Sortie ou restitution faite.' }
@@ -64,11 +66,31 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
               ? <PhotoPrincipale photos={d.photos} />
               : <div className="rounded-xl h-28 sm:h-auto sm:aspect-[4/3] bg-surface-2 grid place-items-center text-4xl text-ink-muted" aria-hidden>🚗</div>}
             <div className="min-w-0">
-              <h3 className="text-3xl leading-none tracking-wide text-ink" style={VICE}>{vehicule || 'Véhicule'}</h3>
-              {plaque && <span className="inline-block mt-2 font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{plaque}</span>}
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm mt-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-3xl leading-none tracking-wide text-ink" style={VICE}>{vehicule || 'Véhicule'}</h3>
+                  {plaque && <span className="inline-block mt-2 font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{plaque}</span>}
+                </div>
+                {/* Étiquette du parc en haut à droite, repères alignés à droite dessous (Olivier 29/11). */}
+                {(d.reperes.zone || d.reperes.policeZone || d.reperes.policier) && (
+                  <div className="shrink-0 flex flex-col items-end gap-1 text-right">
+                    {d.reperes.zone && (
+                      <div className="rounded-xl bg-amber-400 text-gray-900 px-3 py-1 text-center min-w-[64px]">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider">Zone</span>
+                        <b className="block text-3xl leading-none" style={VICE}>{d.reperes.zone}</b>
+                        {d.reperes.place && <span className="block text-[10px] font-semibold">{d.reperes.place}</span>}
+                      </div>
+                    )}
+                    {d.reperes.policeZone && <span className="text-sm font-semibold text-ink">{d.reperes.policeZone}</span>}
+                    {d.reperes.policier && <span className="text-sm text-ink-secondary">👮 {d.reperes.policier}</span>}
+                    {d.reperes.entree && <span className="text-xs text-ink-muted">au parc depuis le {d.reperes.entree}{d.reperes.nuits != null ? ` · ${d.reperes.nuits} nuit${d.reperes.nuits > 1 ? 's' : ''}` : ''}</span>}
+                    {d.reperes.cle && <span className="text-xs text-ink-muted">🔑 {d.reperes.cle}</span>}
+                  </div>
+                )}
+              </div>
+              {commun ? <div className="mt-3 text-sm">{d.fiche.filter(l => l.libelle === 'Source').map(l => <p key={l.libelle} className="text-ink-muted mb-1">Source : <span className="text-ink font-medium">{l.valeur}</span></p>)}{commun}</div> : <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm mt-3">
                 {d.fiche.map(l => <Fragment key={l.libelle}><dt className="text-ink-muted">{l.libelle}</dt><dd className="text-ink font-medium truncate">{l.valeur}</dd></Fragment>)}
-              </dl>
+              </dl>}
               <Vignettes photos={d.photos} />
             </div>
           </div>
@@ -95,26 +117,6 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
             <p className="text-sm text-gray-700 dark:text-ink-secondary mt-1">{d.paiement.detail}</p>
           </div>
         </section>
-          {(d.reperes.zone || d.reperes.policeZone || d.reperes.policier || d.reperes.cle) && (
-            <section className="rounded-2xl border bg-surface p-4">
-              <p className="text-lg tracking-wide text-ink mb-3" style={VICE}>REPÈRES</p>
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 items-center">
-                {d.reperes.zone && (
-                  <div className="rounded-2xl bg-amber-400 text-gray-900 px-4 py-2 text-center min-w-[104px]">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider">Zone</span>
-                    <b className="block text-4xl leading-none" style={VICE}>{d.reperes.zone}</b>
-                    {d.reperes.place && <span className="block text-[11px] font-semibold mt-1">{d.reperes.place}</span>}
-                  </div>
-                )}
-                <dl className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm ${d.reperes.zone ? '' : 'col-span-2'}`}>
-                  {d.reperes.entree && <><dt className="text-ink-muted">Au parc depuis</dt><dd className="text-ink font-semibold">{d.reperes.entree}{d.reperes.nuits != null ? ` · ${d.reperes.nuits} nuit${d.reperes.nuits > 1 ? 's' : ''}` : ''}</dd></>}
-                  {d.reperes.cle && <><dt className="text-ink-muted">Clé</dt><dd className="text-ink font-semibold">{d.reperes.cle}</dd></>}
-                  {d.reperes.policeZone && <><dt className="text-ink-muted">Zone de police</dt><dd className="text-ink font-semibold">{d.reperes.policeZone}</dd></>}
-                  {d.reperes.policier && <><dt className="text-ink-muted">Policier</dt><dd className="text-ink font-semibold">{d.reperes.policier}</dd></>}
-                </dl>
-              </div>
-            </section>
-          )}
         </div>
       </div>
     </div>

@@ -17,7 +17,6 @@ import { buildDossier }      from '@/lib/dossier/build'
 import { loadMissionFiche }  from '@/lib/missions/load-fiche-props'
 import AppShell              from '@/components/layout/AppShell'
 import DossierGroups         from './DossierGroups'
-import EnteteDossierV2      from './EnteteDossierV2'
 import { lireEnteteV2 }      from '@/lib/dossier/entete-v2'
 
 export const dynamic    = 'force-dynamic'
@@ -84,7 +83,7 @@ export default async function DossierPage({ params, searchParams }: { params: { 
       {/* La largeur du dossier ne pousse plus la page (téléphone : tout débordait à droite, en-tête compris). */}
       <div className="w-full min-w-0 max-w-full overflow-x-hidden [contain:inline-size]">
       <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2}
-        enteteV2={entete ? <EnteteDossierV2 d={entete} plaque={dossier.vehicle?.plate || null} vehicule={vehicule} reference={dossier.ref} /> : null} />
+        enteteV2={entete ? { d: entete, plaque: dossier.vehicle?.plate || null, vehicule, reference: dossier.ref } : null} />
       </div>
     </AppShell>
   )

@@ -22,6 +22,8 @@ import SaisiePanel from '@/components/missions/SaisiePanel'
 import RemarksAddModal from '@/components/missions/RemarksAddModal'
 import { onMissionChanged } from '@/lib/missions/changed-event'
 import CommunDossier from './CommunDossier'
+import EnteteDossierV2 from './EnteteDossierV2'
+import type { EnteteDossierV2 as EnteteDonnees } from '@/lib/dossier/entete-v2'
 import NotifyDriverButton from '@/app/dispatch/NotifyDriverButton'
 import { isHighwayAddress } from '@/lib/highways/parse'
 
@@ -92,7 +94,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
   // niveau du dossier ; chaque bloc A, B, C ne le répète que s'il diffère.
   bureauV2?: boolean
   /** En-tête revu (verdict, véhicule, paiement, repères), placé SOUS la barre du dossier (Olivier 29/11 : « ce bandeau doit aller juste au-dessus du bandeau Retenu »). */
-  enteteV2?: React.ReactNode
+  enteteV2?: { d: EnteteDonnees; plaque: string | null; vehicule: string | null; reference?: string | null } | null
   // Restitution unifiée (pilote, Olivier 28/09/2026) : la restitution se fait depuis le dossier et le clôt entier.
   restitutionV2?: boolean
   // compact : rendu dans une ligne dépliée de la liste dispatch — pas de
@@ -337,8 +339,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
         </div>
       </div>
 
-      {enteteV2 && <div className="-mx-3 lg:-mx-6">{enteteV2}</div>}
-      {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
+      {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
       {bureauV2 && fiches[d.root_id] && (
         <CommunDossier fiche={fiches[d.root_id]} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
           logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
@@ -386,36 +387,35 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
 // ── Commun au dossier (bureau revu, Olivier 29/11/2026 : « dans chaque bloc revient beaucoup d'informations communes
 // qui pourraient intégrer le dossier lui-même ») : véhicule, client, assisté, relivraison. Les champs se modifient ici,
 // sur la fiche racine ; un bloc A, B, C qui a une valeur différente la garde et l'affiche.
-function BlocCommun({ d, leg, shared, onChanged }: { d: Dossier; leg: DossierLeg; shared: any; onChanged: () => void }) {
+// Champs communs du dossier, dans la carte du véhicule de l'en-tête (Olivier 29/11 : « les infos ici doivent être reprises
+// dans le bloc » du véhicule). Modifiables sur place, enregistrés sur la fiche racine.
+function ChampsCommuns({ d, leg, shared, onChanged }: { d: Dossier; leg: DossierLeg; shared: any; onChanged: () => void }) {
   const [plateEdited, setPlateEdited] = useState<string | null>(null)
   const e = leg.editable!
-  const L = 'grid grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[120px_1fr] gap-2 items-center'
+  const L = 'grid grid-cols-[110px_minmax(0,1fr)] gap-2 items-center'
   return (
-    <section className="bg-surface border rounded-2xl px-3 md:px-5 py-3">
-      <h2 className="text-lg tracking-wide text-ink mb-2" style={{ fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }}>COMMUN AU DOSSIER</h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
-        <div className={`${L} md:col-span-2`}><dt className="text-ink-muted">Véhicule</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
-          <EditableText value={e.vehicle_plate} placeholder="plaque" missionId={leg.mission_id} field="vehicle_plate" onSaved={onChanged} onSavedValue={v => setPlateEdited(v)} mono upper />
-          <EditableText value={e.vehicle_brand} placeholder="marque" missionId={leg.mission_id} field="vehicle_brand" onSaved={onChanged} />
-          <EditableText value={e.vehicle_model} placeholder="modèle" missionId={leg.mission_id} field="vehicle_model" onSaved={onChanged} />
-          <EditableText value={e.vehicle_vin} placeholder="VIN" missionId={leg.mission_id} field="vehicle_vin" onSaved={onChanged} mono upper />
-          <EditableText value={e.vehicle_fuel} placeholder="carburant" missionId={leg.mission_id} field="vehicle_fuel" onSaved={onChanged} />
-          <EditableText value={e.vehicle_gearbox} placeholder="boîte" missionId={leg.mission_id} field="vehicle_gearbox" onSaved={onChanged} />
-          <EditableText value={e.vehicle_mileage} placeholder="km" missionId={leg.mission_id} field="vehicle_mileage" onSaved={onChanged} mono numeric /></dd></div>
-        {plateEdited && <div className="md:col-span-2"><OdooVehicleSuggest missionId={leg.mission_id} plate={plateEdited} current={{ brand: e.vehicle_brand, model: e.vehicle_model, vin: e.vehicle_vin }} onDone={async () => { setPlateEdited(null); await onChanged() }} /></div>}
-        <div className={L}><dt className="text-ink-muted">Lieu d’intervention</dt><dd>
-          <EditableAddress value={e.incident_address} field="incident" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.incident_has_coords} onSaved={onChanged} /></dd></div>
-        <div className={L}><dt className="text-ink-muted">Destination</dt><dd className="space-y-0.5">
-          <EditableText value={e.destination_name} placeholder="nom du lieu (garage, hôtel…)" missionId={leg.mission_id} field="destination_name" onSaved={onChanged} />
-          <EditableAddress value={e.destination_address} field="destination" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.destination_has_coords} onSaved={onChanged} placeholder="à définir" /></dd></div>
-        <div className={L}><dt className="text-ink-muted">Assisté</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
-          <EditableText value={e.assisted_name} placeholder="nom de l’assisté (si ≠ client)" missionId={leg.mission_id} field="assisted_name" onSaved={onChanged} />
-          <EditableText value={e.assisted_phone} placeholder="téléphone" missionId={leg.mission_id} field="assisted_phone" onSaved={onChanged} mono /></dd></div>
-        <div className={L}><dt className="text-ink-muted">Relivraison</dt><dd>
-          <EditableAddress value={leg.redelivery_address} field="redelivery" missionId={d.root_id} gmKey={shared.googleMapsKey} onSaved={onChanged} placeholder="adresse de relivraison à définir" /></dd></div>
-        <div className={L}><dt className="text-ink-muted">Action</dt><dd><RelivrerFromDossier d={d} leg={leg} gmKey={shared.googleMapsKey} onDone={onChanged} /></dd></div>
-      </div>
-    </section>
+    <div className="grid grid-cols-1 gap-y-1.5 text-[13px]">
+      <div className={L}><dt className="text-ink-muted">Véhicule</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
+        <EditableText value={e.vehicle_plate} placeholder="plaque" missionId={leg.mission_id} field="vehicle_plate" onSaved={onChanged} onSavedValue={v => setPlateEdited(v)} mono upper />
+        <EditableText value={e.vehicle_brand} placeholder="marque" missionId={leg.mission_id} field="vehicle_brand" onSaved={onChanged} />
+        <EditableText value={e.vehicle_model} placeholder="modèle" missionId={leg.mission_id} field="vehicle_model" onSaved={onChanged} />
+        <EditableText value={e.vehicle_vin} placeholder="VIN" missionId={leg.mission_id} field="vehicle_vin" onSaved={onChanged} mono upper />
+        <EditableText value={e.vehicle_fuel} placeholder="carburant" missionId={leg.mission_id} field="vehicle_fuel" onSaved={onChanged} />
+        <EditableText value={e.vehicle_gearbox} placeholder="boîte" missionId={leg.mission_id} field="vehicle_gearbox" onSaved={onChanged} />
+        <EditableText value={e.vehicle_mileage} placeholder="km" missionId={leg.mission_id} field="vehicle_mileage" onSaved={onChanged} mono numeric /></dd></div>
+      {plateEdited && <OdooVehicleSuggest missionId={leg.mission_id} plate={plateEdited} current={{ brand: e.vehicle_brand, model: e.vehicle_model, vin: e.vehicle_vin }} onDone={async () => { setPlateEdited(null); await onChanged() }} />}
+      <div className={L}><dt className="text-ink-muted">Lieu</dt><dd>
+        <EditableAddress value={e.incident_address} field="incident" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.incident_has_coords} onSaved={onChanged} /></dd></div>
+      <div className={L}><dt className="text-ink-muted">Destination</dt><dd className="space-y-0.5">
+        <EditableText value={e.destination_name} placeholder="nom du lieu (garage, hôtel…)" missionId={leg.mission_id} field="destination_name" onSaved={onChanged} />
+        <EditableAddress value={e.destination_address} field="destination" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.destination_has_coords} onSaved={onChanged} placeholder="à définir" /></dd></div>
+      <div className={L}><dt className="text-ink-muted">Assisté</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
+        <EditableText value={e.assisted_name} placeholder="nom de l’assisté (si ≠ client)" missionId={leg.mission_id} field="assisted_name" onSaved={onChanged} />
+        <EditableText value={e.assisted_phone} placeholder="téléphone" missionId={leg.mission_id} field="assisted_phone" onSaved={onChanged} mono /></dd></div>
+      <div className={L}><dt className="text-ink-muted">Relivraison</dt><dd className="flex flex-wrap items-center gap-2">
+        <EditableAddress value={leg.redelivery_address} field="redelivery" missionId={d.root_id} gmKey={shared.googleMapsKey} onSaved={onChanged} placeholder="adresse de relivraison à définir" />
+        <RelivrerFromDossier d={d} leg={leg} gmKey={shared.googleMapsKey} onDone={onChanged} /></dd></div>
+    </div>
   )
 }
 
