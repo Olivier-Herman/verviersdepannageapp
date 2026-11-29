@@ -21,6 +21,7 @@ import RelivraisonModalButton from '@/components/missions/RelivraisonModalButton
 import SaisiePanel from '@/components/missions/SaisiePanel'
 import RemarksAddModal from '@/components/missions/RemarksAddModal'
 import { onMissionChanged } from '@/lib/missions/changed-event'
+import CommunDossier from './CommunDossier'
 import NotifyDriverButton from '@/app/dispatch/NotifyDriverButton'
 import { isHighwayAddress } from '@/lib/highways/parse'
 
@@ -228,7 +229,6 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
       )}
 
       {/* Bureau revu : d'abord TOUT ce qui est commun au dossier, puis les actions A, B, C (Olivier 29/11/2026). */}
-      {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
 
       {/* ── En-tête du dossier ── */}
       <div className="bg-surface border rounded-2xl overflow-hidden">
@@ -271,7 +271,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
               const onChanged = async () => { await refresh(); router.refresh() }
               return (
                 <>
-                  {isSaisie && rootFiche && (
+                  {isSaisie && rootFiche && !bureauV2 && (
                     <SaisieHeaderBlock fiche={rootFiche} zoneType={rootZoneType} onChanged={onChanged} />
                   )}
                   {isSaisie && !rootFiche && (
@@ -297,7 +297,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
             <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1 mt-2 text-[11px] text-ink-muted md:justify-items-end">
               <div>Estimé<b className="block text-ink text-sm tabular-nums">{eur(d.totals.estimated)} <span className="text-[10px] font-normal text-ink-muted">HTVA</span></b><span className="block text-ink-secondary text-xs tabular-nums">{tvac(d.totals.estimated)} <span className="text-[10px]">TVAC</span></span></div>
               <div>Facturé<b className="block text-ink text-sm tabular-nums">{eur(d.totals.billed)} <span className="text-[10px] font-normal text-ink-muted">HTVA</span></b><span className="block text-ink-secondary text-xs tabular-nums">{tvac(d.totals.billed)} <span className="text-[10px]">TVAC</span></span></div>
-              <div>Encaissé sur place<b className="block text-ink text-sm tabular-nums">{eur(d.totals.collected)} <span className="text-[10px] font-normal text-ink-muted">TVAC</span></b><span className="block text-ink-secondary text-xs tabular-nums" title="Estimé TVAC − encaissé sur place">reste dû {eur(d.totals.due_tvac)} <span className="text-[10px]">TVAC</span></span></div>
+              <div>Encaissé sur place<b className="block text-ink text-sm tabular-nums">{eur(d.totals.collected)} <span className="text-[10px] font-normal text-ink-muted">TVAC</span></b><span className="block text-ink-secondary text-xs tabular-nums" title="Estimé TVAC − encaissé sur place">{d.paid ? 'facture réglée' : <>reste dû {eur(d.totals.due_tvac)} <span className="text-[10px]">TVAC</span></>}</span></div>
               <div>Reste<b className="block text-ink text-sm tabular-nums">{eur(d.totals.remaining)} <span className="text-[10px] font-normal text-ink-muted">HTVA</span></b><span className="block text-ink-secondary text-xs tabular-nums">{tvac(d.totals.remaining)} <span className="text-[10px]">TVAC</span></span></div>
             </div>
             {refining && <p className="text-[11px] text-brand mt-1 animate-pulse">⏳ Calcul des tarifs en cours…</p>}
@@ -335,6 +335,13 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
         </div>
       </div>
 
+      {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
+      {bureauV2 && fiches[d.root_id] && (
+        <CommunDossier fiche={fiches[d.root_id]} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
+          logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
+            .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))} />
+      )}
+      {bureauV2 && canBill && !mobile && <EstimationTable d={d} me="" />}
       {bureauV2 && <h2 className="text-2xl tracking-wide text-ink pt-3 px-1" style={{ fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }}>LES ACTIONS DU DOSSIER <small className="text-sm text-ink-muted font-sans tracking-normal">ce qui est propre à chaque intervention</small></h2>}
       {!mobile && <div className="flex flex-wrap gap-3 text-[11px] text-ink-muted px-1">
         {(Object.keys(KIND) as Array<keyof typeof KIND>).map(k => <span key={k}><i className={`inline-block w-2.5 h-2.5 rounded-sm mr-1 align-[-1px] ${KIND[k].dot}`} />{KIND[k].label}</span>)}
@@ -393,10 +400,11 @@ function BlocCommun({ d, leg, shared, onChanged }: { d: Dossier; leg: DossierLeg
           <EditableText value={e.vehicle_gearbox} placeholder="boîte" missionId={leg.mission_id} field="vehicle_gearbox" onSaved={onChanged} />
           <EditableText value={e.vehicle_mileage} placeholder="km" missionId={leg.mission_id} field="vehicle_mileage" onSaved={onChanged} mono numeric /></dd></div>
         {plateEdited && <div className="md:col-span-2"><OdooVehicleSuggest missionId={leg.mission_id} plate={plateEdited} current={{ brand: e.vehicle_brand, model: e.vehicle_model, vin: e.vehicle_vin }} onDone={async () => { setPlateEdited(null); await onChanged() }} /></div>}
-        <div className={L}><dt className="text-ink-muted">Client</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
-          <EditableText value={e.client_name} placeholder="nom du client" missionId={leg.mission_id} field="client_name" onSaved={onChanged} />
-          <EditableText value={e.client_phone} placeholder="téléphone" missionId={leg.mission_id} field="client_phone" onSaved={onChanged} mono />
-          <EditableText value={e.client_address} placeholder="adresse du client" missionId={leg.mission_id} field="client_address" onSaved={onChanged} /></dd></div>
+        <div className={L}><dt className="text-ink-muted">Lieu d’intervention</dt><dd>
+          <EditableAddress value={e.incident_address} field="incident" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.incident_has_coords} onSaved={onChanged} /></dd></div>
+        <div className={L}><dt className="text-ink-muted">Destination</dt><dd className="space-y-0.5">
+          <EditableText value={e.destination_name} placeholder="nom du lieu (garage, hôtel…)" missionId={leg.mission_id} field="destination_name" onSaved={onChanged} />
+          <EditableAddress value={e.destination_address} field="destination" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.destination_has_coords} onSaved={onChanged} placeholder="à définir" /></dd></div>
         <div className={L}><dt className="text-ink-muted">Assisté</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
           <EditableText value={e.assisted_name} placeholder="nom de l’assisté (si ≠ client)" missionId={leg.mission_id} field="assisted_name" onSaved={onChanged} />
           <EditableText value={e.assisted_phone} placeholder="téléphone" missionId={leg.mission_id} field="assisted_phone" onSaved={onChanged} mono /></dd></div>
@@ -443,7 +451,7 @@ function Group({ d, leg, canBill, isOpen, onToggle, embedOpen, onToggleEmbed, fi
           {/* Gardiennage en cours = c'est ici que vit la relivraison (adresse + action).
               Olivier 08/09/2026 : « donc tu n'affiches le bloc relivraison que dans A ? » */}
           {/* Olivier 08/09 : « le module relivraison présent sur toutes les fiches des groupes ». */}
-          {!commun && leg.kind !== 'rel' && leg.kind !== 'out' && (
+          {leg.kind !== 'rel' && leg.kind !== 'out' && (
             <div className="grid grid-cols-1 gap-y-1 text-xs bg-surface-2 border rounded-xl px-3 py-2">
               <div className="grid grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[110px_1fr] gap-2 items-center"><dt className="text-ink-muted">Relivraison</dt><dd>
                 <EditableAddress value={leg.redelivery_address} field="redelivery" missionId={d.root_id} gmKey={shared.googleMapsKey} onSaved={onChanged} placeholder="adresse de relivraison à définir" /></dd></div>
@@ -465,7 +473,7 @@ function Group({ d, leg, canBill, isOpen, onToggle, embedOpen, onToggleEmbed, fi
               <div className="grid grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[110px_1fr] gap-2 items-center"><dt className="text-ink-muted">Réf. assistance</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
                 <EditableText value={leg.editable.dossier_number} placeholder="référence du dossier assistance" missionId={leg.mission_id} field="dossier_number" onSaved={onChanged} mono />
                 <EditableDateTime value={leg.editable.intervention_date} missionId={leg.mission_id} field="intervention_date" onSaved={onChanged} /></dd></div>
-              {differe(['client_name', 'client_phone', 'client_address']) && <div className="grid grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[110px_1fr] gap-2 items-center"><dt className="text-ink-muted">Client</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
+              {<div className="grid grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[110px_1fr] gap-2 items-center"><dt className="text-ink-muted">Client</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
                 <EditableText value={leg.editable.client_name} placeholder="nom du client" missionId={leg.mission_id} field="client_name" onSaved={onChanged} />
                 <EditableText value={leg.editable.client_phone} placeholder="téléphone" missionId={leg.mission_id} field="client_phone" onSaved={onChanged} mono />
                 <EditableText value={leg.editable.client_address} placeholder="adresse du client" missionId={leg.mission_id} field="client_address" onSaved={onChanged} /></dd></div>}
@@ -523,7 +531,7 @@ function Group({ d, leg, canBill, isOpen, onToggle, embedOpen, onToggleEmbed, fi
           )}
           {canBill && leg.kind === 'out' && leg.channel === 'domaine' && <div className="bg-surface-2 border border-dashed rounded-xl px-3 py-2 text-xs text-ink-secondary">Facturé au <b>SPF Finances — Domaine</b> par le relevé trimestriel (Fourrière → Domaine), pas par une facture de ce dossier.</div>}
 
-          {canBill && !mobile && <EstimationTable d={d} me={leg.letter} />}
+          {canBill && !mobile && !commun && <EstimationTable d={d} me={leg.letter} />}
 
           {leg.kind !== 'out' && !mobile && (
             <div className="flex flex-wrap gap-1.5">
@@ -552,7 +560,7 @@ function Group({ d, leg, canBill, isOpen, onToggle, embedOpen, onToggleEmbed, fi
                 linkedParent={fiche.linkedParent} linkedChild={fiche.linkedChild}
                 userName={shared.userName} userEmail={shared.userEmail} userId={shared.userId} userRole={shared.userRole}
                 userModules={shared.userModules} userHasOdooAccess={shared.userHasOdooAccess} googleMapsKey={shared.googleMapsKey}
-                autoDispatchStatus={fiche.autoDispatchStatus} parcZoneType={fiche.parcZoneType} embed dossierView
+                autoDispatchStatus={fiche.autoDispatchStatus} parcZoneType={fiche.parcZoneType} embed dossierView sansCommun={!!commun}
               />
             </div>
           )}

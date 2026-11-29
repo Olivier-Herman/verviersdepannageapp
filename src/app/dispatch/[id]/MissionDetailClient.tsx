@@ -629,7 +629,7 @@ function ForceParkModal({ missionId, currentDepotId, currentZone, onClose, onDon
   )
 }
 
-function PrintLabelButton({ missionId }: { missionId: string }) {
+export function PrintLabelButton({ missionId }: { missionId: string }) {
   const [loading, setLoading] = useState(false)
   const [status,  setStatus]  = useState<'idle' | 'ok' | 'error'>('idle')
   const [error,   setError]   = useState<string | null>(null)
@@ -889,6 +889,7 @@ export default function MissionDetailClient({
   parcZoneType = null,
   embed = false,
   dossierView = false,
+  sansCommun = false,
   restitutionV2 = false,
   reportClient = null,
 }: {
@@ -909,6 +910,8 @@ export default function MissionDetailClient({
   parcZoneType?: string | null
   embed?: boolean
   dossierView?: boolean   // l'utilisateur a la Vue dossier (D15 : la facture partielle y est remplacée)
+  /** Bureau revu (29/11/2026) : ce qui est commun au dossier est affiché au niveau du dossier, pas dans la fiche d'un bloc. */
+  sansCommun?: boolean
   restitutionV2?: boolean // restitution unifiée (pilote, Olivier 28/09/2026)
   reportClient?: string | null // rapport d'intervention joint à la facture (EBAC, Centracar — 29/09/2026)
 }) {
@@ -4119,16 +4122,16 @@ export default function MissionDetailClient({
               />
 
               {/* Contacts & interactions (répertoire + visites/appels/notes) */}
-              <FicheContactsPanel missionId={initialMission.id} />
+              {!sansCommun && <FicheContactsPanel missionId={initialMission.id} />}
 
               {/* Appels Teams rattachés à la fiche (Olivier 24/11/2026) : rien tant qu'aucun appel n'est lié. */}
-              <AppelsFiche missionId={initialMission.id} />
+              {!sansCommun && <AppelsFiche missionId={initialMission.id} />}
 
               {/* Échange du chauffeur avec Sam / Sonic sur cette mission (Olivier 03/10/2026). */}
               <SamConversations missionId={initialMission.id} showDriver />
 
               {/* Historique — Olivier 2026-06-14 : placé sous les Remarques */}
-              {logs.length > 0 && (
+              {!sansCommun && logs.length > 0 && (
                 <div className="bg-surface border rounded-2xl p-5 hover:border-brand/30 transition md-card-enter">
                   <h3 className="text-ink-muted text-xs font-medium uppercase tracking-wide mb-3">Historique <span className="text-ink-faint normal-case">({logs.length})</span></h3>
                   {/* Historique COMPLET (suivi de la fiche) — Olivier 2026-08-06 : ne
@@ -4299,12 +4302,12 @@ export default function MissionDetailClient({
                   (historique consultable, clic = détail complet). Lecture eID /
                   ajout / suppression uniquement quand le véhicule est en parc.
                   Olivier 2026-08-08 ; persistance 2026-08-11. */}
-              <VisitorsPanel
+              {!sansCommun && <VisitorsPanel
                 missionId={initialMission.id}
                 plate={(initialMission as any).vehicle_plate}
                 screenKey="facturation"
                 canManage={status === 'parked'}
-              />
+              />}
 
               {/* Bouton Restituer — Olivier 2026-06-14 : remonté en haut du bloc
                   droit (permuté avec l'impression d'étiquette). Visible pour
@@ -4313,7 +4316,7 @@ export default function MissionDetailClient({
               {/* Contrôle de sortie — épave Police Accident vue par un expert :
                   checklist bloquante (chemin, bon Informex, identité, CMR,
                   attestation signée). Reste consultable après la sortie. */}
-              {initialMission.source === 'police_accident' && (
+              {!sansCommun && initialMission.source === 'police_accident' && (
                 <ExitControlPanel
                   missionId={initialMission.id}
                   status={status}
@@ -4700,7 +4703,7 @@ export default function MissionDetailClient({
                     className="min-h-[44px] inline-flex items-center rounded-xl border border-amber-500 bg-white px-3 text-sm font-semibold text-amber-900">Voir le rapport</a>
                 </div>
               )}
-              <ScanDocumentsCard missionId={M.id} />
+              {!sansCommun && <ScanDocumentsCard missionId={M.id} />}
               {!!(initialMission as any).vab_vr && <VrContratBureau missionId={M.id} />}
 
               {/* Kilométrage intégré au bloc Lieu/Destination (Olivier 2026-06-14). */}
@@ -4724,7 +4727,7 @@ export default function MissionDetailClient({
 
               {/* Imprimer étiquette parc — Olivier 2026-06-14 : permuté vers le bas
                   (était en haut du bloc droit, échangé avec le bouton Restituer). */}
-              {(status === 'parked' || (initialMission as any).parc_zone_key) &&
+              {!sansCommun && (status === 'parked' || (initialMission as any).parc_zone_key) &&
                 (userModules.includes('fourriere') || ['admin', 'superadmin'].includes(userRole)) && (
                 <PrintLabelButton missionId={initialMission.id} />
               )}
@@ -5127,7 +5130,7 @@ function DuplicateMissionButton({ missionId }: { missionId: string }) {
   )
 }
 
-function TransferParcModal({
+export function TransferParcModal({
   missionId,
   currentZoneKey,
   onClose,

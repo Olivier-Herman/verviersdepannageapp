@@ -13,7 +13,9 @@ const fmtQuand = (iso: string) => new Date(iso).toLocaleString('fr-BE', { timeZo
 
 export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null }) {
   const retenu = d.etat === 'retenu'
-  const verdict = !d.auParc
+  const verdict = d.sorti
+    ? { titre: 'SORTI DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: d.auParc ? 'Sortie ou restitution faite, mais le véhicule est encore noté au parc : à sortir du parc.' : 'Sortie ou restitution faite.' }
+    : !d.auParc
     ? { titre: 'HORS DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: 'Le véhicule n’est pas au parc.' }
     : retenu
       ? { titre: 'RETENU', fond: 'linear-gradient(100deg,#8f0f1e,#c0182b)', ico: '🔒', texte: d.raison }
@@ -70,7 +72,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
               <Vignettes photos={d.photos} />
             </div>
           </div>
-          {d.auParc && (
+          {d.auParc && !d.sorti && (
             <div className="mt-4">
               <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
               <div className="space-y-2">

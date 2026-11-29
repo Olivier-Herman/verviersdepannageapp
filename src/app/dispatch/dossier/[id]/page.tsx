@@ -65,8 +65,13 @@ export default async function DossierPage({ params, searchParams }: { params: { 
     googleMapsKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
   }
 
+  // Bureau revu : montants du calcul COMPLET (le calcul rapide garde des montants figés : 1 331 € dans l'en-tête contre
+  // 2 268,47 € dans le bandeau, vérification du 29/11). ~1,2 s de plus, seulement pour les pilotes.
+  const complet = bureauV2 ? await buildDossier(params.id).catch(() => null) : null
+  const ref = complet || dossier
+  const sorti = ref.legs.some(l => l.kind === 'out' && !l.open)
   const entete = bureauV2
-    ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), dossier.totals, !!(dossier as any).paid).catch(() => null)
+    ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), ref.totals, !!(ref as any).paid, sorti).catch(() => null)
     : null
   const vehicule = [dossier.vehicle?.brand, dossier.vehicle?.model].filter(Boolean).join(' ') || null
 
