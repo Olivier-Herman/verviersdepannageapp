@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google'
+import { Inter, Plus_Jakarta_Sans, JetBrains_Mono, Anton } from 'next/font/google'
 import Providers from '@/components/layout/Providers'
 import './globals.css'
 
@@ -19,6 +19,16 @@ const jakarta = Plus_Jakarta_Sans({
   variable: '--font-display',
   display:  'swap',
 })
+// Titres de l'espace chauffeur en mode sombre « Vice » (Olivier 29/11/2026). Pas de préchargement :
+// le navigateur ne télécharge la police que là où elle sert.
+const anton = Anton({
+  subsets:  ['latin'],
+  weight:   '400',
+  variable: '--font-vice-titre',
+  display:  'swap',
+  preload:  false,
+})
+
 const jetbrains = JetBrains_Mono({
   subsets:  ['latin'],
   weight:   ['500', '600'],
@@ -50,10 +60,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr">
       <head>
         {/* Anti-FOUC : pose la classe theme-{light|dark} sur <html> AVANT React.
-            Lit localStorage('vd_theme'), fallback = 'light' (décision verrouillée). */}
+            Lit localStorage('vd_theme'), fallback = 'light' (décision verrouillée).
+            Pose aussi `espace-chauffeur` (style Vice en sombre) d'après le dernier état connu
+            (localStorage 'vd_espace', tenu à jour par EspaceChauffeur.tsx). */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('vd_theme');if(t!=='light'&&t!=='dark')t='light';document.documentElement.classList.add('theme-'+t);}catch(e){document.documentElement.classList.add('theme-light');}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('vd_theme');if(t!=='light'&&t!=='dark')t='light';document.documentElement.classList.add('theme-'+t);var e=localStorage.getItem('vd_espace');if(e==='chauffeur'||e==='chauffeur-pilote'||(e==='pilote'&&/^\\/(mission|missions-dispo|encaissement|caisse|avance-fonds)(\\/|$)/.test(location.pathname)))document.documentElement.classList.add('espace-chauffeur');}catch(e){document.documentElement.classList.add('theme-light');}})();`,
           }}
         />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -62,7 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="mobile-web-app-capable" content="yes" />
       </head>
-      <body className={`${inter.variable} ${jakarta.variable} ${jetbrains.variable} font-sans`}>
+      <body className={`${inter.variable} ${jakarta.variable} ${jetbrains.variable} ${anton.variable} font-sans`}>
         <Providers>{children}</Providers>
       </body>
     </html>

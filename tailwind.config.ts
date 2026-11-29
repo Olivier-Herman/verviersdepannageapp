@@ -16,15 +16,14 @@ const config: Config = {
       // COULEURS
       // ─────────────────────────────────────────────────────
       colors: {
-        // Marque — valeurs fixes (ne dépendent pas du thème)
-        // - bg-brand (DEFAULT)        → 128 usages existants conservés
-        // - bg-brand-dark             → 13 usages existants conservés (alias vers hover)
-        // - bg-brand-soft / -hover    → nouvelles variants
+        // Marque — mêmes valeurs en clair et en sombre (rouge VD), mais passées par des variables
+        // pour que l'espace chauffeur en mode sombre (« Vice », Olivier 29/11/2026) puisse les changer.
+        // Format « r g b » pour garder les opacités (bg-brand/10…). Valeurs : globals.css.
         brand: {
-          DEFAULT: '#E11D2E',
-          hover:   '#C8102E',
-          dark:    '#C8102E', // alias pour compat ascendante avec bg-brand-dark
-          soft:    '#FFE5E8',
+          DEFAULT: 'rgb(var(--brand-rgb) / <alpha-value>)',
+          hover:   'rgb(var(--brand-hover-rgb) / <alpha-value>)',
+          dark:    'rgb(var(--brand-hover-rgb) / <alpha-value>)', // alias pour compat ascendante avec bg-brand-dark
+          soft:    'rgb(var(--brand-soft-rgb) / <alpha-value>)',
         },
 
         // Sémantique — basculent automatiquement avec le thème via CSS vars
@@ -94,6 +93,8 @@ const config: Config = {
         body:    ['var(--font-body)',    'Inter', 'sans-serif'],
         display: ['var(--font-display)', 'Plus Jakarta Sans', 'sans-serif'],
         mono:    ['var(--font-mono)',    'JetBrains Mono', 'Menlo', 'monospace'],
+        // Espace chauffeur « Vice » : titres. Hors Vice, retombe sur la police des titres habituelle.
+        vice:    ['var(--font-vice, var(--font-display))', 'Plus Jakarta Sans', 'sans-serif'],
       },
 
       // ─────────────────────────────────────────────────────
@@ -114,8 +115,8 @@ const config: Config = {
         md:           'var(--shadow-md)',
         card:         'var(--shadow-card)',
         // Lueur rouge marque pour le CTA primaire (cf. mockup v3 .btn-primary)
-        brand:        '0 1px 2px rgba(225, 29, 46, 0.20), inset 0 1px 0 rgba(255,255,255,0.15)',
-        'brand-hover':'0 2px 6px rgba(225, 29, 46, 0.30)',
+        brand:        '0 1px 2px rgb(var(--brand-rgb) / 0.20), inset 0 1px 0 rgba(255,255,255,0.15)',
+        'brand-hover':'0 2px 6px rgb(var(--brand-rgb) / 0.30)',
       },
 
       // ─────────────────────────────────────────────────────

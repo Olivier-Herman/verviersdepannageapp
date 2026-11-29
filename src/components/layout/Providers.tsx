@@ -2,6 +2,7 @@
 
 import { SessionProvider, useSession } from 'next-auth/react'
 import { useEffect }                   from 'react'
+import { EspaceChauffeurProvider } from '@/components/theme/EspaceChauffeur'
 import { ThemeProvider }               from '@/components/theme/ThemeProvider'
 import SheetStackProvider              from '@/components/sheets/SheetStackProvider'
 import { AudioModeProvider }           from '@/components/audio/AudioModeProvider'
@@ -75,6 +76,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
       <SessionProvider>
+        <EspaceChauffeurProvider>
         <AudioModeMount />
         <StaleVersionReload />
         <FichesHorsLigneSync />
@@ -91,6 +93,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
             </TalkieProvider>
           </PwaNativeGuard>
         </I18nMount>
+        </EspaceChauffeurProvider>
       </SessionProvider>
     </ThemeProvider>
   )

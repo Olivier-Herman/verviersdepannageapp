@@ -11,6 +11,10 @@
   /* Marque (vestigial, source de vérité = tailwind.config.ts) */
   --brand:      #E11D2E;
   --brand-dark: #C8102E;
+  /* Marque lue par Tailwind (bg-brand, text-brand…), format « r g b ». Identique en clair et en sombre. */
+  --brand-rgb:       225 29 46;
+  --brand-hover-rgb: 200 16 46;
+  --brand-soft-rgb:  255 229 232;
 
   /* Structurels */
   --bg-page:           #FAF8F6;
@@ -117,6 +121,70 @@
   --color-purple:        #A78BFA;
   --color-purple-soft:   rgba(167, 139, 250, 0.15);
 }
+
+
+/* ─────────────────────────────────────────────────────────
+   ESPACE CHAUFFEUR EN MODE SOMBRE = « VICE » (Olivier 29/11/2026)
+   Le sombre de l'espace chauffeur devient le néon : nuit violette, rose et cyan.
+   Seulement pour un chauffeur (ou une personne en mode Chauffeur, ou un pilote
+   sur un écran chauffeur) : la classe `espace-chauffeur` est posée sur <html>
+   par EspaceChauffeur.tsx. Le bureau garde le sombre ci-dessus.
+   Vice « sage » : fond foncé et texte bien lisible, le néon sur la marque.
+   ───────────────────────────────────────────────────────── */
+.theme-dark.espace-chauffeur {
+  --brand-rgb:       255 46 136;  /* rose néon */
+  --brand-hover-rgb: 230 20 115;
+  --brand-soft-rgb:  58 15 40;
+
+  --bg-page:           #0D0716;
+  --bg-page-gradient:  radial-gradient(120% 60% at 50% 0%, #2A0F3A 0%, #140B22 45%, #0D0716 100%);
+  --bg-surface:        #1A0F2B;
+  --bg-surface-2:      #150C24;
+  --bg-surface-hover:  #24143A;
+  --bg-input:          #140B22;
+  --header-bg:         #150C24;
+  --row-stripe:        #150C24;
+  --row-hover:         #24143A;
+
+  --border:        #36224F;
+  --border-strong: #4B3170;
+
+  --text-primary:   #F4ECFF;
+  --text-secondary: #CDBFE6;
+  --text-muted:     #A291C2;
+  --text-faint:     #7A6A99;
+
+  --shadow-sm:   0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md:   0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 46, 136, 0.06);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
+
+  --color-success:       #3DFF8A;
+  --color-success-soft:  rgba(61, 255, 138, 0.13);
+  --color-success-fill:  #17B862;
+
+  --color-warning:       #FFD23F;
+  --color-warning-soft:  rgba(255, 210, 63, 0.14);
+  --color-warning-fill:  #E0B000;
+
+  --color-alert:         #FF9A4D;
+  --color-alert-soft:    rgba(255, 138, 61, 0.15);
+  --color-alert-fill:    #FF8A3D;
+
+  --color-critical:      #FF6B7A;
+  --color-critical-soft: rgba(255, 77, 94, 0.15);
+  --color-critical-fill: #E8304A;
+
+  --color-info:          #2DE2E6;
+  --color-info-soft:     rgba(45, 226, 230, 0.13);
+  --color-info-fill:     #14A9B0;
+
+  --color-purple:        #C39BFF;
+  --color-purple-soft:   rgba(195, 155, 255, 0.15);
+
+  /* Titres en caractères de jeu (police chargée dans layout.tsx) */
+  --font-vice: var(--font-vice-titre);
+}
+.theme-dark.espace-chauffeur body { background-attachment: fixed; }
 
 /* ─────────────────────────────────────────────────────────
    GLOBAL

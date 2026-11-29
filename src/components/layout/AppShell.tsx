@@ -1,5 +1,6 @@
 'use client'
 
+import { useEspaceChauffeur } from '@/components/theme/EspaceChauffeur'
 import { pollWhenVisible } from '@/lib/client/poll'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -533,19 +534,22 @@ export function FooterActions({
     ? 'group relative w-full flex items-center justify-center p-2 rounded-md text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors'
     : 'flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors'
 
-  const themeLabel = theme === 'light' ? 'Mode sombre' : 'Mode clair'
+  // Côté chauffeur, le sombre s'appelle « Vice » (Olivier 29/11/2026).
+  const { chauffeur } = useEspaceChauffeur()
+  const sombre = chauffeur ? 'Mode Vice' : 'Mode sombre'
+  const themeLabel = theme === 'light' ? sombre : 'Mode clair'
 
   return (
     <div className={collapsed ? 'flex flex-col gap-1' : 'flex gap-1'}>
       <button
         type="button"
         onClick={() => { toggleTheme(); onClose?.() }}
-        aria-label={theme === 'light' ? 'Basculer en mode sombre' : 'Basculer en mode clair'}
+        aria-label={theme === 'light' ? `Passer en ${sombre.toLowerCase()}` : 'Passer en mode clair'}
         title={collapsed ? '' : themeLabel}
         className={btnCls}
       >
         {mounted && (theme === 'light' ? <Moon size={14} /> : <Sun size={14} />)}
-        {!collapsed && <span>Thème</span>}
+        {!collapsed && <span>{mounted ? (theme === 'light' ? (chauffeur ? 'Vice' : 'Sombre') : 'Clair') : 'Thème'}</span>}
         {collapsed && <span className={TOOLTIP_CLS}>{themeLabel}</span>}
       </button>
       <button
