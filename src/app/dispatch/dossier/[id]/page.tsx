@@ -83,8 +83,8 @@ export default async function DossierPage({ params, searchParams }: { params: { 
     <AppShell title={`Dossier ${dossier.ref}`} userName={u.name || ''} userEmail={u.email || undefined} userId={u.id} userRole={role} userModules={u.modules || []}>
       {/* La largeur du dossier ne pousse plus la page (téléphone : tout débordait à droite, en-tête compris). */}
       <div className="w-full min-w-0 max-w-full overflow-x-hidden [contain:inline-size]">
-      {entete && <EnteteDossierV2 d={entete} plaque={dossier.vehicle?.plate || null} vehicule={vehicule} reference={dossier.ref} />}
-      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2} />
+      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2}
+        enteteV2={entete ? <EnteteDossierV2 d={entete} plaque={dossier.vehicle?.plate || null} vehicule={vehicule} reference={dossier.ref} /> : null} />
       </div>
     </AppShell>
   )

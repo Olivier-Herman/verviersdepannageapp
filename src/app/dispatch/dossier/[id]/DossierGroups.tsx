@@ -86,11 +86,13 @@ const TONE = {
   muted: 'bg-surface-2 text-ink-muted border',
 } as const
 
-export default function DossierGroups({ initial, fiches, shared, isSuperadmin, openMissionId, compact = false, mobile = false, startCollapsed = false, restitutionV2 = false, bureauV2 = false }: {
+export default function DossierGroups({ initial, fiches, shared, isSuperadmin, openMissionId, compact = false, mobile = false, startCollapsed = false, restitutionV2 = false, bureauV2 = false, enteteV2 = null }: {
   initial: Dossier; fiches: Record<string, any>; shared: any; isSuperadmin: boolean; openMissionId: string
   // Bureau revu (préversion bureau_v2, Olivier 29/11/2026) : le commun (véhicule, client, assisté, relivraison) remonte au
   // niveau du dossier ; chaque bloc A, B, C ne le répète que s'il diffère.
   bureauV2?: boolean
+  /** En-tête revu (verdict, véhicule, paiement, repères), placé SOUS la barre du dossier (Olivier 29/11 : « ce bandeau doit aller juste au-dessus du bandeau Retenu »). */
+  enteteV2?: React.ReactNode
   // Restitution unifiée (pilote, Olivier 28/09/2026) : la restitution se fait depuis le dossier et le clôt entier.
   restitutionV2?: boolean
   // compact : rendu dans une ligne dépliée de la liste dispatch — pas de
@@ -335,6 +337,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
         </div>
       </div>
 
+      {enteteV2 && <div className="-mx-3 lg:-mx-6">{enteteV2}</div>}
       {bureauV2 && communLeg?.editable && <BlocCommun d={d} leg={communLeg} shared={shared} onChanged={refresh} />}
       {bureauV2 && fiches[d.root_id] && (
         <CommunDossier fiche={fiches[d.root_id]} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
