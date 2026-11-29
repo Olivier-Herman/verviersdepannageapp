@@ -198,6 +198,11 @@ html, body {
   height: 100%;
   overscroll-behavior: none;
 }
+/* Fond de la page « racine » aux couleurs du thème (Olivier 29/11/2026, « du flottement en haut et en bas ») : sur iPhone,
+   ce fond apparaît sous la barre d'état et quand on tire la page au-delà du haut ou du bas ; il restait blanc. */
+html { background: var(--bg-page); }
+/* Bande de la barre d'état (heure, batterie) toujours de la couleur de l'en-tête : le contenu qui défile ne passe plus dessous. */
+body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: var(--bg-surface); z-index: 25; pointer-events: none; }
 
 body {
   /* Couleurs pilotées par le thème (light/dark via classe sur <html>).
@@ -282,7 +287,7 @@ body {
 @media (orientation: landscape) and (max-width: 767px) {
   body::before {
     content: "";
-    position: fixed; inset: 0;
+    position: fixed; inset: 0; height: auto; pointer-events: auto;   /* plein écran, malgré la bande de barre d'état plus haut */
     background: #0f172a; z-index: 999998;
   }
   body::after {
