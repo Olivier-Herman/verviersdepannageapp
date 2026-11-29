@@ -2,6 +2,8 @@
 // Réservé aux pilotes du drapeau « bureau_v2 » (Olivier Herman, Mobi, Jona). Lecture seule : les actions restent dessous.
 import type { EnteteDossierV2 as Donnees } from '@/lib/dossier/entete-v2'
 
+// Caractères de jeu Vice (Anton) sur tout le bureau revu, pas seulement côté chauffeur.
+const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
 const fmtQuand = (iso: string) => new Date(iso).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 export default function EnteteDossierV2({ d, plaque, vehicule }: { d: Donnees; plaque: string | null; vehicule: string | null }) {
@@ -14,12 +16,12 @@ export default function EnteteDossierV2({ d, plaque, vehicule }: { d: Donnees; p
     paye: 'border-emerald-600 text-emerald-700', du: 'border-red-600 text-red-700', rien: 'border-gray-400 text-gray-700',
   }
   return (
-    <div className="px-3 lg:px-6 pt-4 space-y-2">
-      <div className={`border-2 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-start ${fond}`}>
+    <div className="px-3 lg:px-6 pt-4 space-y-2 min-w-0 max-w-full break-words">
+      <div className={`border-2 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-4 items-start min-w-0 ${fond}`}>
         <div className="min-w-0">
-          <p className={`font-vice text-3xl tracking-wide ${couleurTitre}`}>{d.auParc ? (retenu ? '🔒 ' : '🔓 ') : '🚗 '}{titre}</p>
+          <p style={VICE} className={`text-4xl tracking-wide leading-none ${couleurTitre}`}>{d.auParc ? (retenu ? '🔒 ' : '🔓 ') : '🚗 '}{titre}</p>
           {(plaque || vehicule) && <p className="text-ink font-semibold mt-1">{plaque && <span className="font-mono">{plaque}</span>}{plaque && vehicule ? ' · ' : ''}{vehicule}</p>}
-          {d.auParc && <p className={`text-sm mt-1 ${retenu ? 'text-red-800' : 'text-emerald-800'}`}>{d.raison}</p>}
+          {d.auParc && !retenu && <p className="text-sm mt-1 text-emerald-800">{d.raison}</p>}
           {d.auParc && (
             <div className="mt-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Ce qu’il faut pour sortir</p>
@@ -35,8 +37,8 @@ export default function EnteteDossierV2({ d, plaque, vehicule }: { d: Donnees; p
           )}
         </div>
         <div className={`justify-self-start md:justify-self-end border-[3px] rounded-xl px-4 py-2 rotate-[-4deg] text-center max-w-[260px] bg-surface/70 ${tampon[d.paiement.genre]}`}>
-          <p className="font-vice text-2xl tracking-wider">{d.paiement.titre}</p>
-          {d.paiement.montant != null && <p className="font-vice text-xl">{d.paiement.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</p>}
+          <p style={VICE} className="text-2xl tracking-wider">{d.paiement.titre}</p>
+          {d.paiement.montant != null && <p style={VICE} className="text-xl">{d.paiement.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</p>}
           <p className="text-xs text-ink-secondary mt-0.5">{d.paiement.detail}</p>
         </div>
       </div>

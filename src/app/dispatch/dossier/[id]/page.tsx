@@ -76,8 +76,10 @@ export default async function DossierPage({ params, searchParams }: { params: { 
 
   return (
     <AppShell title={`Dossier ${dossier.ref}`} userName={u.name || ''} userEmail={u.email || undefined} userId={u.id} userRole={role} userModules={u.modules || []}>
+      <div className="min-w-0 max-w-full overflow-x-hidden">
       {entete && <EnteteDossierV2 d={entete} plaque={dossier.vehicle?.plate || null} vehicule={vehicule} />}
       <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} />
+      </div>
     </AppShell>
   )
 }
