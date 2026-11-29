@@ -91,7 +91,7 @@ export const NAV_TREE_ESPACES: NavModule[] = [
       { href: '/fourriere/controle',             label: 'Contrôle du parc',       icon: ScanLine,      requires: '/fourriere', hiddenWhenFlag: 'ma_journee' },   // préversion ma_journee : vue de Parc   // remplace l'inventaire (Olivier 21/10/2026)
       { href: '/fourriere/controle-aleatoire', label: 'Contrôle aléatoire', icon: ScanLine, requires: '/fourriere', hiddenWhenFlag: 'ma_journee' },   // 15 véhicules mardi, jeudi, samedi (Olivier 17/11/2026)
       { href: '/fourriere/releve',               label: 'Relevé sans étiquette',  icon: ListChecks,    requires: '/fourriere', hiddenWhenFlag: 'ma_journee' },   // préversion ma_journee : vue de Parc   // inventaire terrain (Olivier 18/10/2026)
-      { href: '/taches',                         label: 'Accident',        icon: ListChecks,    requires: '/fourriere', hiddenWhenFlag: 'ma_journee' },   // préversion ma_journee : vue de Parc   // Module Tâches, premier jet (28/09/2026) : véhicules arrivés au parc sur appel police, flag taches_accident
+      { href: '/taches',                         label: 'Accident',        icon: ListChecks,    requires: '/fourriere', hiddenWhenFlag: 'ma_journee', onlyWhenFlag: 'taches_accident' },   // préversion ma_journee : vue de Parc   // Module Tâches, premier jet (28/09/2026) : véhicules arrivés au parc sur appel police, flag taches_accident
       { href: '/fourriere/requisitoires',        label: 'Réquisitoires',          icon: FileText,      requires: '/fourriere', heading: 'Documents' },
       { href: '/fourriere/saisies',              label: 'États de frais',         icon: FileWarning,   requires: '/fourriere', heading: 'Facturation' },
       { href: '/fourriere/sorties',              label: 'Sorties',                icon: Trash2,        requires: '/fourriere', heading: 'Sorties' },
@@ -106,7 +106,7 @@ export const NAV_TREE_ESPACES: NavModule[] = [
       { href: '/facturation/dossiers', label: 'À facturer',               icon: FolderCheck,  requires: '/facturation' },
       { href: '/touring-comex',        label: 'Touring à valider',        icon: BadgeCheck,   requires: '/facturation', onlyWhenFlag: 'ma_journee' },
       { href: '/mail-agent',           label: 'Rejets de factures',       icon: MailWarning,  requires: '/mail-agent', onlyWhenFlag: 'ma_journee' },
-      { href: '/admin/facturation-auto', label: 'Stats facturation auto', icon: BarChart3,  requires: '/admin', hiddenWhenFlag: 'ma_journee' },   // préversion : dans Réglages   // taux robot / manuel (Olivier 20/09 : introuvable depuis le menu)
+      { href: '/admin/facturation-auto', label: 'Stats facturation auto', icon: BarChart3,  requires: '/admin', superadminOnly: true, hiddenWhenFlag: 'ma_journee' },   // préversion : dans Réglages   // taux robot / manuel (Olivier 20/09 : introuvable depuis le menu)
       { href: '/facturation',          label: 'Liste par fiche (ancienne)', icon: Receipt,    requires: '/facturation', hiddenWhenFlag: 'facturation_v2' },   // s'éteint pour les pilotes « À facturer » (Olivier 16-21/09/2026)
       { href: '/missions-terminees',   label: 'Missions terminées',       icon: FolderCheck,  i18nKey: 'nav.finished', requires: '/missions-terminees' },
       { href: '/admin/amendes',        label: 'Amendes',                  icon: AlertTriangle, requires: '/admin/amendes', hiddenWhenFlag: 'ma_journee' },   // préversion : dans Réglages
@@ -122,7 +122,7 @@ export const NAV_TREE_ESPACES: NavModule[] = [
   {
     key: 'finance', label: 'Finance', icon: '💵',
     sections: [
-      { href: '/finance',                label: 'Vue d\'ensemble', icon: LayoutGrid, requires: '/finance' },
+      { href: '/finance',                label: 'Vue d\'ensemble', icon: LayoutGrid, requires: '/finance', requiresModules: ['encaissements', 'caisse'] },
       { href: '/stats',                  label: 'Statistiques',    icon: BarChart3,  requires: '/stats' },
       { href: '/stats/touring',          label: 'Stats Touring',   icon: BarChart3,  requires: '/stats', onlyWhenFlag: 'ma_journee' },
       { href: '/encaissement',           label: 'Encaisser',       icon: CreditCard, requires: '/finance', requiresModules: ['encaissement'], heading: 'Caisse' },
@@ -138,14 +138,14 @@ export const NAV_TREE_ESPACES: NavModule[] = [
     sections: [
       { href: '/personnel',                   label: 'Personnel',          icon: Users,          requires: '/personnel' },
       { href: '/personnel/conges',            label: 'Congés',             icon: CalendarDays,   requires: '/personnel' },
-      { href: '/personnel/annonces',          label: 'Annonces',           icon: Megaphone,      requires: '/personnel' },
+      { href: '/personnel/annonces',          label: 'Annonces',           icon: Megaphone,      requires: '/personnel', superadminOnly: true },
       { href: '/personnel/repertoire',        label: 'Répertoire',         icon: Contact,        requires: '/personnel' },
       { href: '/personnel/rentabilite',       label: 'Rentabilité',        icon: TrendingUp,     requires: '/personnel' },
       { href: '/personnel/garde',             label: 'Configuration garde', icon: Settings,      requires: '/personnel' },
       { href: '/ma-paie',                     label: 'Mes prestations',    icon: ClipboardList,  requires: '/ma-paie' },
       { href: '/check-vehicule',              label: 'Check véhicule',     icon: ClipboardCheck, i18nKey: 'nav.check', requires: '/check-vehicule', heading: 'Véhicules' },
       { href: '/check-vehicule/anomalies',    label: 'Anomalies à traiter', icon: ListChecks,    requires: '/check-vehicule', requiresRoles: ['dispatcher'] },
-      { href: '/check-vehicule/convocations', label: 'Convocations CT',    icon: CalendarClock,  requires: '/check-vehicule', requiresModules: ['check_vehicle'] },
+      { href: '/check-vehicule/convocations', label: 'Convocations CT',    icon: CalendarClock,  requires: '/check-vehicule', requiresModules: ['check_vehicle'], requiresRoles: ['dispatcher'] },
     ],
   },
   {
@@ -193,7 +193,7 @@ export const NAV_TREE: NavModule[] = [
     key: 'fourriere', label: 'Fourrière', icon: '🚓',
     sections: [
       { href: '/fourriere',                     label: 'Recherche & parcs',     icon: Search,        requires: '/fourriere' },
-      { href: '/taches',                        label: 'Accident',       icon: ListChecks,    requires: '/fourriere' },
+      { href: '/taches',                        label: 'Accident',       icon: ListChecks,    requires: '/fourriere', onlyWhenFlag: 'taches_accident' },
       { href: '/fourriere/saisies',             label: 'États de frais',        icon: FileWarning,   requires: '/fourriere' },
       { href: '/fourriere/requisitoires',       label: 'Réquisitoires',         icon: FileText,      requires: '/fourriere' },
       { href: '/fourriere/relance-requisitoire', label: 'Relance réquisitoires', icon: Mail,         requires: '/fourriere' },
@@ -223,7 +223,7 @@ export const NAV_TREE: NavModule[] = [
     // tuiles en sections, avec exactement le même gating.
     key: 'finance', label: 'Finance', icon: '💵',
     sections: [
-      { href: '/finance',       label: 'Vue d\'ensemble', icon: LayoutGrid, requires: '/finance' },
+      { href: '/finance',       label: 'Vue d\'ensemble', icon: LayoutGrid, requires: '/finance', requiresModules: ['encaissements', 'caisse'] },
       { href: '/encaissement',  label: 'Encaissement',    icon: CreditCard, requires: '/finance', requiresModules: ['encaissement'] },
       { href: '/encaissements', label: 'Mouvements',      icon: BarChart3,  requires: '/finance', requiresModules: ['encaissements'] },
       { href: '/caisse',        label: 'Ma Caisse',       icon: Wallet,     requires: '/finance', requiresModules: ['caisse'] },
@@ -246,7 +246,7 @@ export const NAV_TREE: NavModule[] = [
     sections: [
       { href: '/personnel',             label: 'Personnel',           icon: Users,        requires: '/personnel' },
       { href: '/personnel/conges',      label: 'Congés',              icon: CalendarDays, requires: '/personnel' },
-      { href: '/personnel/annonces',    label: 'Annonces',            icon: Megaphone,    requires: '/personnel' },
+      { href: '/personnel/annonces',    label: 'Annonces',            icon: Megaphone,    requires: '/personnel', superadminOnly: true },
       { href: '/personnel/repertoire',  label: 'Répertoire',          icon: Contact,      requires: '/personnel' },
       { href: '/personnel/rentabilite', label: 'Rentabilité',         icon: TrendingUp,   requires: '/personnel' },
       { href: '/garde',                 label: 'Planning de garde',   icon: ShieldCheck,  requires: '/garde' },
@@ -269,7 +269,7 @@ export const NAV_TREE: NavModule[] = [
     sections: [
       { href: '/check-vehicule',              label: 'Check Véhicule',  icon: ClipboardCheck, i18nKey: 'nav.check', requires: '/check-vehicule' },
       { href: '/check-vehicule/anomalies',    label: 'Anomalies à traiter', icon: ListChecks,  requires: '/check-vehicule', requiresRoles: ['dispatcher'] },
-      { href: '/check-vehicule/convocations', label: 'Convocations CT', icon: CalendarClock,  requires: '/check-vehicule', requiresModules: ['check_vehicle'] },
+      { href: '/check-vehicule/convocations', label: 'Convocations CT', icon: CalendarClock,  requires: '/check-vehicule', requiresModules: ['check_vehicle'], requiresRoles: ['dispatcher'] },
     ],
   },
 ]
@@ -320,7 +320,7 @@ export function buildNavTree(visible: NavItem[], userRole: string, userModules: 
     const sections = (mod.sections || []).filter(s =>
       visibleHrefs.has(s.requires)
       && (!s.superadminOnly || isSuperadmin)
-      && (!s.requiresRoles || isAdmin || s.requiresRoles.includes(userRole))
+      && (!s.requiresRoles || isAdmin || s.requiresRoles.includes(userRole))   // Olivier 29/11/2026 : une entrée ne s'affiche que si sa page l'ouvre
       && (!s.hiddenWhenFlag || !flags[s.hiddenWhenFlag])
       && (!s.onlyWhenFlag || !!flags[s.onlyWhenFlag])
       && (!s.requiresModules || isAdmin || s.requiresModules.some(m => userModules.includes(m))),

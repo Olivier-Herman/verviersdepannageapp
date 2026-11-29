@@ -133,6 +133,11 @@ export default function DashboardClient({
     if (id === 'circuit')        return ['dispatcher', 'admin', 'superadmin'].includes(userRole)
                                      || (Array.isArray((sessionUser as any).roles) && (sessionUser as any).roles.some((r: string) => ['dispatcher', 'admin', 'superadmin'].includes(r)))
     // Francofolies : staff (admin/superadmin/dispatcher), module dédié, ou chauffeur.
+    // Dispatch : même règle que la page (rôle dispatcher ou admin, rôles secondaires compris), pas le module (Olivier 29/11/2026).
+    if (id === 'missions') {
+      const roles = Array.isArray((sessionUser as any).roles) ? (sessionUser as any).roles : []
+      return [userRole, ...roles].some((r: string) => ['admin', 'superadmin', 'dispatcher'].includes(r))
+    }
     if (id === 'francofolies') {
       const roles = Array.isArray((sessionUser as any).roles) ? (sessionUser as any).roles : []
       return ['admin', 'superadmin', 'dispatcher'].includes(userRole)
