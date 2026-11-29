@@ -138,7 +138,7 @@ export default function AccueilBureau({ d, prenom }: { d: Donnees; prenom: strin
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">
           {espaces.map(m => (
             <section key={m.key} className="rounded-2xl border bg-surface p-4">
-              <h3 className="text-lg tracking-wide mb-2" style={{ ...VICE_TITRE, color: TEINTE[m.key] }}>{m.icon} {m.label.toUpperCase()} <span className="text-ink-muted">{m.visibleSections.length}</span></h3>
+              <h3 className="text-lg tracking-wide mb-2 text-ink" style={{ ...VICE_TITRE, borderLeft: `4px solid ${TEINTE[m.key]}`, paddingLeft: 8 }}>{m.icon} {m.label.toUpperCase()} <span className="text-ink-muted">{m.visibleSections.length}</span></h3>
               <div className="flex flex-wrap gap-1.5">
                 {m.visibleSections.map(s => <Link key={s.href} href={s.href} className="h-10 px-3 rounded-lg border bg-surface-2 text-sm font-semibold text-ink-secondary hover:text-ink grid place-items-center">{s.label}</Link>)}
               </div>

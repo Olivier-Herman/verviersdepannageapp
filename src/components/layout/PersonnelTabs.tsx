@@ -2,6 +2,7 @@
 // Sous-navigation partagée du module « Gestion du personnel » : une seule entrée
 // dans le menu de gauche → onglets internes (segmented control + icônes).
 
+import { useEspaceChauffeur } from '@/components/theme/EspaceChauffeur'
 import { usePathname } from 'next/navigation'
 import { Home, Users, Clock, TrendingUp, CalendarDays } from 'lucide-react'
 
@@ -14,6 +15,9 @@ const TABS = [
 ]
 
 export default function PersonnelTabs() {
+  // Bureau revu : les onglets de l'espace Équipe remplacent cette barre (deux menus empilés, vérification du 29/11).
+  const { bureauVice } = useEspaceChauffeur()
+  if (bureauVice) return null
   const path = usePathname()
   return (
     <div className="inline-flex gap-0.5 p-1 bg-surface border rounded-xl mb-6 max-w-full overflow-x-auto">

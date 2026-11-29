@@ -12,6 +12,8 @@ import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-con
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
   auParc: boolean
+  /** Une sortie ou une restitution est faite (bloc « Sortie » terminé), même si une fiche est encore notée au parc. */
+  sorti: boolean
   etat: EtatSortie
   raison: string
   conditions: ConditionSortie[]
@@ -21,7 +23,7 @@ export interface EnteteDossierV2 {
   fiche: { libelle: string; valeur: string }[]
 }
 
-export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean): Promise<EnteteDossierV2 | null> {
+export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean, sorti = false): Promise<EnteteDossierV2 | null> {
   const { data: m } = await sb.from('incoming_missions')
     .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin')
     .eq('id', rootId).maybeSingle()
@@ -78,5 +80,13 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     { libelle: 'Châssis', valeur: m.vehicle_vin || '' },
   ].filter(l => l.valeur)
   const photos = Array.isArray(m.driver_photos) ? (m.driver_photos as any[]).filter(p => typeof p === 'string' && p.startsWith('https://')) : []
-  return { auParc, etat: e.etat, raison, conditions: e.conditions, remarques, paiement, photos, fiche }
+  // Paiement : une condition de sortie visible (maquette : ligne « Paiement · Encaisser »). Le véhicule reste « peut sortir »
+  // pour la règle (une dérogation « départ sans paiement » existe), mais la phrase le dit.
+  const conditions = [...e.conditions]
+  let raisonFinale = raison
+  if (auParc && !sorti && paiement.genre === 'du' && paiement.montant != null) {
+    conditions.push({ id: 'paiement' as any, titre: 'Paiement', ok: false, detail: `${fmt(paiement.montant)} TVAC à encaisser avant la sortie.` })
+    if (e.etat === 'libre') raisonFinale = `Peut sortir dès que ${fmt(paiement.montant)} TVAC sont encaissés.`
+  }
+  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche }
 }
