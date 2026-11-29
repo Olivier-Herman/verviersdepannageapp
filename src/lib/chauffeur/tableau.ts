@@ -62,8 +62,9 @@ export async function lireTableauChauffeur(email: string): Promise<TableauChauff
     sb.from('mission_source_catalog').select('key, label, display_color_hex'),
   ])
   const missions = ((miss.data || []) as any[])
-  const especes = Math.round(((caisse.data || []) as any[]).reduce((s, e) =>
+  const especesBrut = Math.round(((caisse.data || []) as any[]).reduce((s, e) =>
     e.type === 'encaissement' || e.type === 'reception' ? s + Number(e.amount || 0) : e.type === 'remise' ? s - Number(e.amount || 0) : s, 0) * 100) / 100
+  const especes = Math.abs(especesBrut) < 0.005 ? 0 : especesBrut   // jamais « -0 »
   const actives = missions.filter(m => m.status !== 'assigned')
   const catalogue = (cat.data || []) as any[]
   const ville = (a?: string | null) => (String(a || '').split(',').map(x => x.trim()).filter(Boolean).pop() || '').replace(/^\d{4}\s+/, '') || null

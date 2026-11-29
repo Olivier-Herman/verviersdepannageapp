@@ -180,7 +180,7 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
 .tbc-photo { position:absolute; inset:0 0 auto 0; height:440px; background:var(--photo) center/cover no-repeat; }
 .tbc-voile { position:absolute; inset:0 0 auto 0; height:740px; background:var(--voile); }
 .tbc-in { position:relative; max-width:560px; margin:0 auto; padding:18px 14px calc(28px + var(--vd-tabbar-h, 0px)); }
-.tbc-hud { display:flex; align-items:center; gap:10px; padding:4px 2px 0; }
+.tbc-hud { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:18px; background:color-mix(in srgb,var(--bg) 72%,transparent); backdrop-filter:blur(6px); border:1px solid var(--ligne); }
 .tbc-avatar { width:48px; height:48px; border-radius:50%; flex:none; background:linear-gradient(135deg,var(--rose),#ff8a3d); display:grid; place-items:center;
   font:400 21px var(--font-vice-titre),Impact,sans-serif; color:#fff; box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--rose); }
 .tbc-qui { flex:1; min-width:0; }
@@ -188,7 +188,7 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
 .tbc-qui span { display:block; font:600 12px var(--font-mono),monospace; color:var(--t2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px; }
 .tbc-hudd { text-align:right; font-family:var(--font-mono),monospace; }
 .tbc-hudd b { display:block; font-size:20px; color:var(--vert); font-variant-numeric:tabular-nums; }
-.tbc-hudd span { font-size:11px; color:var(--t3); }
+.tbc-hudd span { font-size:11px; color:var(--t2); }
 .tbc-etoiles { display:flex; gap:3px; justify-content:flex-end; margin-top:3px; }
 .tbc-etoiles i { width:11px; height:11px; clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); background:var(--jaune); }
 .tbc-etoiles i.off { background:var(--ligne); }
