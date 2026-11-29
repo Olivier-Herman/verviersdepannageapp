@@ -1,0 +1,84 @@
+// Données du tableau de bord chauffeur « menu de jeu » (Olivier 29/11/2026, maquette 67K6qaBgPZhwTREYq7a9aW).
+// Lecture seule. Chaque chiffre vient de la même source que l'écran qu'il annonce :
+//  - missions : même filtre que « Mes missions » (src/app/mission/page.tsx) ;
+//  - Momo Market : même filtre que /missions-dispo (missions libres reçues depuis le délai réglé) ;
+//  - espèces en poche : même calcul que la caisse (/api/cash : encaissements + réceptions − remises) ;
+//  - camion du moment : users.current_truck_id ;
+//  - réussies aujourd'hui : missions du chauffeur terminées depuis minuit (heure de Bruxelles).
+import { createAdminClient } from '@/lib/supabase'
+import { getBusinessNumber } from '@/lib/settings/business'
+
+export type MissionEnCours = {
+  id: string; status: string; mission_type: string | null; incident_type: string | null; parent_mission_id: string | null
+  source: string | null; sourceLabel: string | null; sourceHex: string | null
+  vehicle_brand: string | null; vehicle_model: string | null; incident_city: string | null; destination_city: string | null
+  on_site_at: string | null; loaded_at: string | null
+}
+export type TableauChauffeur = {
+  prenom: string
+  camion: string | null
+  especes: number
+  reussiesJour: number
+  aAccepter: number
+  enCoursNb: number
+  enCours: MissionEnCours | null
+  marche: number
+}
+
+function minuitBruxelles(): string {
+  const now = new Date()
+  const jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(now)
+  const ecart = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Brussels' })).getTime()
+              - new Date(now.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
+  return new Date(Date.parse(`${jour}T00:00:00Z`) - ecart).toISOString()
+}
+
+// Étape la plus avancée d'abord : c'est la mission que le chauffeur est en train de faire.
+const RANG: Record<string, number> = { delivering: 4, in_progress: 3, accepted: 2, assigned: 1 }
+
+export async function lireTableauChauffeur(email: string): Promise<TableauChauffeur | null> {
+  const sb = createAdminClient()
+  const { data: u } = await sb.from('users')
+    .select('id, name, current_truck:trucks!users_current_truck_id_fkey(name, plate)')
+    .eq('email', email).maybeSingle()
+  if (!u) return null
+  const fraicheur = await getBusinessNumber('momo_market_fresh_minutes')
+  const depuis = new Date(Date.now() - fraicheur * 60_000).toISOString()
+
+  const [miss, caisse, jour, marche, cat] = await Promise.all([
+    sb.from('incoming_missions')
+      .select('id, status, mission_type, incident_type, parent_mission_id, source, vehicle_brand, vehicle_model, incident_city, destination_address, on_site_at, loaded_at, assigned_at')
+      .eq('assigned_to', u.id).in('status', ['assigned', 'accepted', 'in_progress', 'delivering'])
+      .order('assigned_at', { ascending: false }).limit(20),
+    sb.from('cash_register').select('amount, type').eq('driver_id', u.id),
+    sb.from('incoming_missions').select('id', { count: 'exact', head: true })
+      .eq('assigned_to', u.id).in('status', ['completed', 'to_invoice', 'invoiced', 'parked']).gte('completed_at', minuitBruxelles()),
+    sb.from('incoming_missions').select('id', { count: 'exact', head: true })
+      .in('status', ['new', 'dispatching']).is('assigned_to', null).is('touring_missing_since', null).is('pause_released_at', null)
+      .gte('received_at', depuis),
+    sb.from('mission_source_catalog').select('key, label, display_color_hex'),
+  ])
+  const missions = ((miss.data || []) as any[])
+  const especes = Math.round(((caisse.data || []) as any[]).reduce((s, e) =>
+    e.type === 'encaissement' || e.type === 'reception' ? s + Number(e.amount || 0) : e.type === 'remise' ? s - Number(e.amount || 0) : s, 0) * 100) / 100
+  const actives = missions.filter(m => m.status !== 'assigned')
+  const top = [...actives].sort((a, b) => (RANG[b.status] || 0) - (RANG[a.status] || 0))[0] || null
+  const src = top ? ((cat.data || []) as any[]).find(c => c.key === top.source) : null
+  const camion = (u as any).current_truck as { name?: string; plate?: string } | null
+  const ville = (a?: string | null) => (String(a || '').split(',').map(x => x.trim()).filter(Boolean).pop() || '').replace(/^\d{4}\s+/, '') || null
+  return {
+    prenom: String(u.name || '').split(' ')[0] || '',
+    camion: camion ? [camion.name, camion.plate].filter(Boolean).join(' · ') || null : null,
+    especes,
+    reussiesJour: jour.count || 0,
+    aAccepter: missions.filter(m => m.status === 'assigned').length,
+    enCoursNb: actives.length,
+    enCours: top ? {
+      id: top.id, status: top.status, mission_type: top.mission_type, incident_type: top.incident_type, parent_mission_id: top.parent_mission_id,
+      source: top.source, sourceLabel: src?.label || null, sourceHex: src?.display_color_hex || null,
+      vehicle_brand: top.vehicle_brand, vehicle_model: top.vehicle_model, incident_city: top.incident_city,
+      destination_city: ville(top.destination_address), on_site_at: top.on_site_at, loaded_at: top.loaded_at,
+    } : null,
+    marche: marche.count || 0,
+  }
+}
