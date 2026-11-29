@@ -73,7 +73,6 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   const place = [m.parc_zone_key, m.parc_row_number, m.parc_slot_index].filter((v: any) => v !== null && v !== undefined && v !== '').join(' · ')
   const fiche = [
     { libelle: 'Source', valeur: (srcCat as any)?.label || m.source || '' },
-    { libelle: 'Client', valeur: m.client_name || '' },
     { libelle: 'Lieu', valeur: m.incident_city || '' },
     { libelle: 'Au parc depuis', valeur: auParc ? (jour(m.parked_at || m.received_at) || '') : '' },
     { libelle: 'Place', valeur: auParc ? place : '' },

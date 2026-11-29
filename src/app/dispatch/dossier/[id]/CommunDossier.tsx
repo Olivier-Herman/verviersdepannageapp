@@ -1,0 +1,184 @@
+'use client'
+
+// Ce qui est COMMUN au dossier (tri validé par Olivier le 29/11/2026 à 20 h 33, artefact « Tri du dossier ») : affiché une
+// seule fois, au niveau du dossier, en blocs bien visibles (Olivier : « je veux des blocs bien visibles et clairs »).
+// Parc (zone en grand, place, entrée et sortie, clé, transfert, étiquette, pas de gardiennage, relivraison en attente),
+// police (zone, policier), saisie (réquisitoire, levée, Domaine), contrôle de sortie, visiteurs, contacts et appels,
+// documents, abandon et vente, historique de tout le dossier. Les composants sont ceux de la fiche : mêmes boutons,
+// mêmes enregistrements. Lecture et écriture comme sur la fiche racine.
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import SaisiePanel from '@/components/missions/SaisiePanel'
+import VisitorsPanel from '@/components/caisse/VisitorsPanel'
+import ExitControlPanel from '@/components/exit-control/ExitControlPanel'
+import FicheContactsPanel from '@/components/reception/FicheContactsPanel'
+import AppelsFiche from '@/components/appels/AppelsFiche'
+import ScanDocumentsCard from '@/components/missions/ScanDocumentsCard'
+import AbandonVehiculeButton from '@/components/missions/AbandonVehiculeButton'
+import MettreEnVenteButton from '@/components/missions/MettreEnVenteButton'
+import { KeyTag } from '@/components/missions/KeyInfoCard'
+import { PrintLabelButton, TransferParcModal } from '@/app/dispatch/[id]/MissionDetailClient'
+
+const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
+const jour = (d?: string | null) => d ? new Date(d).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric' }) : null
+const quand = (d: string) => new Date(d).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+const KEY_LOC: Record<string, string> = { in_vehicle: 'dans le véhicule', reception: 'à la réception', digibox: 'dans la digibox', office: 'au bureau', hook: 'au crochet', none: 'pas de clé' }
+const SAISIE = ['police_saisie', 'police_mg', 'police_rodeo', 'police_avp']
+
+function Bloc({ ico, titre, teinte, children, large }: { ico: string; titre: string; teinte: string; children: React.ReactNode; large?: boolean }) {
+  return (
+    <section className={`bg-surface border rounded-2xl overflow-hidden min-w-0 ${large ? 'lg:col-span-2' : ''}`} style={{ borderTop: `4px solid ${teinte}` }}>
+      <h3 className="flex items-center gap-2 px-4 pt-3 pb-2 text-lg tracking-wide text-ink" style={VICE}><span aria-hidden>{ico}</span>{titre.toUpperCase()}</h3>
+      <div className="px-4 pb-4 min-w-0">{children}</div>
+    </section>
+  )
+}
+
+function Interrupteur({ missionId, champ, valeur, libelle, aide }: { missionId: string; champ: string; valeur: boolean; libelle: string; aide: string }) {
+  const [v, setV] = useState(valeur)
+  const [busy, setBusy] = useState(false)
+  const basculer = async () => {
+    setBusy(true)
+    const r = await fetch(`/api/missions/${missionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [champ]: !v }) }).catch(() => null)
+    if (r?.ok) setV(!v)
+    setBusy(false)
+  }
+  return (
+    <label className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 cursor-pointer min-h-[44px] ${v ? 'bg-amber-50 border-amber-400 dark:bg-amber-500/10 dark:border-amber-500/50' : 'bg-surface-2'}`}>
+      <input type="checkbox" checked={v} disabled={busy} onChange={basculer} className="mt-1 w-5 h-5 accent-[rgb(var(--brand-rgb))]" />
+      <span className="min-w-0"><b className="block text-sm text-ink">{libelle}</b><small className="text-ink-muted">{aide}</small></span>
+    </label>
+  )
+}
+
+function ChampPolice({ missionId, champ, valeur, libelle }: { missionId: string; champ: string; valeur: string; libelle: string }) {
+  const [v, setV] = useState(valeur)
+  const [etat, setEtat] = useState<'' | 'ok' | 'err'>('')
+  const sauver = async () => {
+    if (v === valeur) return
+    const r = await fetch(`/api/missions/${missionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [champ]: v.trim() || null }) }).catch(() => null)
+    setEtat(r?.ok ? 'ok' : 'err')
+  }
+  return (
+    <label className="block">
+      <span className="text-xs text-ink-muted">{libelle}{etat === 'ok' ? ' · enregistré' : etat === 'err' ? ' · non enregistré' : ''}</span>
+      <input value={v} onChange={e => { setV(e.target.value); setEtat('') }} onBlur={sauver} className="mt-1 w-full h-11 rounded-xl border bg-surface-2 px-3 text-ink" />
+    </label>
+  )
+}
+
+export default function CommunDossier({ fiche, logs, userModules, userRole }: {
+  fiche: any                     // { mission, parcZoneType } de la fiche racine (load-fiche-props)
+  logs: any[]                    // historique de TOUTES les fiches du dossier
+  userModules: string[]
+  userRole: string
+}) {
+  const router = useRouter()
+  const m = fiche?.mission
+  const [transfert, setTransfert] = useState(false)
+  if (!m) return null
+  const auParc = m.status === 'parked' || !!m.parc_zone_key
+  const fourriere = userModules.includes('fourriere') || ['admin', 'superadmin'].includes(userRole)
+  const saisie = SAISIE.includes(String(m.source || '')) || fiche.parcZoneType === 'saisie'
+  const police = String(m.source || '').startsWith('police_')
+  const place = [m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ')
+  const refresh = () => router.refresh()
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      {auParc && (
+        <Bloc ico="🅿️" titre="Au parc" teinte="#ffb347" large>
+          <div className="grid grid-cols-1 md:grid-cols-[auto_minmax(0,1fr)_auto] gap-4 items-center">
+            <div className="rounded-2xl bg-amber-400 text-gray-900 px-5 py-3 text-center min-w-[120px]">
+              <span className="block text-xs font-bold uppercase tracking-wider">Zone</span>
+              <b className="block text-5xl leading-none" style={VICE}>{m.parc_zone_key || '—'}</b>
+              {place && <span className="block text-xs font-semibold mt-1">{place}</span>}
+            </div>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-ink-muted">Entrée au parc</dt><dd className="text-ink font-semibold">{jour(m.parked_at) || '—'}</dd>
+              <dt className="text-ink-muted">Sortie du parc</dt><dd className="text-ink font-semibold">{jour(m.parc_exit_at) || 'toujours au parc'}</dd>
+              <dt className="text-ink-muted">Clé</dt><dd className="text-ink font-semibold flex items-center gap-2">
+                <KeyTag keyLocation={m.key_location} hook={m.saisie_key_hook} />
+                <span>{m.saisie_key_hook ? `crochet ${m.saisie_key_hook}` : KEY_LOC[String(m.key_location || '')] || 'non renseignée'}</span></dd>
+            </dl>
+            {fourriere && (
+              <div className="flex flex-wrap md:flex-col gap-2">
+                <button type="button" onClick={() => setTransfert(true)} className="h-11 px-4 rounded-xl border bg-surface-2 text-ink font-semibold">🔄 Transférer de zone</button>
+                <PrintLabelButton missionId={m.id} />
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
+            <Interrupteur missionId={m.id} champ="storage_waived" valeur={!!m.storage_waived} libelle="Pas de gardiennage" aide="Aucune nuit ne sera facturée pour ce véhicule." />
+            <Interrupteur missionId={m.id} champ="redelivery_wait" valeur={!!m.redelivery_wait} libelle="Relivraison en attente" aide="Adresse connue, mais on nous demande d’attendre : le gardiennage continue." />
+          </div>
+          {transfert && (
+            <TransferParcModal missionId={m.id} currentZoneKey={m.parc_zone_key || null}
+              onClose={() => setTransfert(false)} onSuccess={() => { setTransfert(false); refresh() }} />
+          )}
+        </Bloc>
+      )}
+
+      {police && (
+        <Bloc ico="🚓" titre="Police" teinte="#ff4d5e">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <ChampPolice missionId={m.id} champ="police_zone" valeur={m.police_zone || ''} libelle="Zone de police" />
+            <ChampPolice missionId={m.id} champ="officer_name" valeur={m.officer_name || ''} libelle="Policier" />
+          </div>
+        </Bloc>
+      )}
+
+      {saisie && (
+        <Bloc ico="⚖️" titre="Saisie : réquisitoire, levée, Domaine" teinte="#c39bff" large>
+          <SaisiePanel mission={m} forceSaisie={fiche.parcZoneType === 'saisie' && !SAISIE.includes(String(m.source || ''))} onChanged={refresh} />
+        </Bloc>
+      )}
+
+      {m.source === 'police_accident' && (
+        <Bloc ico="🧾" titre="Contrôle de sortie" teinte="#2de2e6">
+          <ExitControlPanel missionId={m.id} status={m.status} refreshKey={0} onChanged={() => {}} />
+        </Bloc>
+      )}
+
+      <Bloc ico="🧑‍💼" titre="Visiteurs" teinte="#2de2e6">
+        <VisitorsPanel missionId={m.id} plate={m.vehicle_plate} screenKey="facturation" canManage={m.status === 'parked'} />
+      </Bloc>
+
+      <Bloc ico="📇" titre="Contacts et interactions" teinte="#3dff8a">
+        <FicheContactsPanel missionId={m.id} />
+      </Bloc>
+
+      <Bloc ico="📞" titre="Appels" teinte="#3dff8a">
+        <AppelsFiche missionId={m.id} />
+        <p className="text-xs text-ink-muted mt-1">Les appels Teams rattachés au dossier apparaissent ici.</p>
+      </Bloc>
+
+      <Bloc ico="🗂️" titre="Documents" teinte="#6fb0ff">
+        <ScanDocumentsCard missionId={m.id} />
+      </Bloc>
+
+      {!['cancelled', 'ignored'].includes(String(m.status)) && (
+        <Bloc ico="📝" titre="Abandon et vente" teinte="#6fb0ff">
+          <div className="flex flex-col gap-2">
+            <AbandonVehiculeButton missionId={m.id} source={m.source} plate={m.vehicle_plate} brand={m.vehicle_brand} model={m.vehicle_model} vin={m.vehicle_vin}
+              abandonAt={m.abandon_at ?? null} abandonData={m.abandon_data ?? null} />
+            <MettreEnVenteButton missionId={m.id} abandonAt={m.abandon_at ?? null} source={m.source} />
+          </div>
+        </Bloc>
+      )}
+
+      <Bloc ico="🕓" titre={`Historique du dossier (${logs.length})`} teinte="#8f7eb3" large>
+        {logs.length === 0 ? <p className="text-sm text-ink-muted">Aucun événement.</p> : (
+          <ol className="space-y-2 max-h-[26rem] overflow-y-auto pr-1">
+            {logs.map((l: any) => (
+              <li key={l.id} className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 text-sm">
+                <span className="text-ink-muted tabular-nums">{quand(l.created_at)}</span>
+                <span className="text-ink-secondary min-w-0 break-words">{l.notes || l.action}{l.actor?.name ? <span className="text-ink-muted"> · {l.actor.name}</span> : null}{l._lettre ? <span className="ml-1 text-xs font-bold rounded px-1.5 bg-surface-2 border text-ink">{l._lettre}</span> : null}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Bloc>
+    </div>
+  )
+}
