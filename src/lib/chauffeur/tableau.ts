@@ -13,6 +13,7 @@ export type MissionEnCours = {
   source: string | null; sourceLabel: string | null; sourceHex: string | null
   vehicle_brand: string | null; vehicle_model: string | null; incident_city: string | null; destination_city: string | null
   on_site_at: string | null; loaded_at: string | null
+  incident_address: string | null; message_client: boolean
 }
 export type TableauChauffeur = {
   prenom: string
@@ -22,6 +23,8 @@ export type TableauChauffeur = {
   aAccepter: number
   enCoursNb: number
   enCours: MissionEnCours | null
+  /** Toutes les missions attribuées, la plus avancée d'abord, celles à accepter ensuite (Olivier 29/11/2026). */
+  liste: MissionEnCours[]
   marche: number
 }
 
@@ -47,7 +50,7 @@ export async function lireTableauChauffeur(email: string): Promise<TableauChauff
 
   const [miss, caisse, jour, marche, cat] = await Promise.all([
     sb.from('incoming_missions')
-      .select('id, status, mission_type, incident_type, parent_mission_id, source, vehicle_brand, vehicle_model, incident_city, destination_address, on_site_at, loaded_at, assigned_at')
+      .select('id, status, mission_type, incident_type, parent_mission_id, source, vehicle_brand, vehicle_model, incident_city, incident_address, destination_address, on_site_at, loaded_at, assigned_at, driver_message, driver_message_ack_at')
       .eq('assigned_to', u.id).in('status', ['assigned', 'accepted', 'in_progress', 'delivering'])
       .order('assigned_at', { ascending: false }).limit(20),
     sb.from('cash_register').select('amount, type').eq('driver_id', u.id),
@@ -62,10 +65,21 @@ export async function lireTableauChauffeur(email: string): Promise<TableauChauff
   const especes = Math.round(((caisse.data || []) as any[]).reduce((s, e) =>
     e.type === 'encaissement' || e.type === 'reception' ? s + Number(e.amount || 0) : e.type === 'remise' ? s - Number(e.amount || 0) : s, 0) * 100) / 100
   const actives = missions.filter(m => m.status !== 'assigned')
-  const top = [...actives].sort((a, b) => (RANG[b.status] || 0) - (RANG[a.status] || 0))[0] || null
-  const src = top ? ((cat.data || []) as any[]).find(c => c.key === top.source) : null
-  const camion = (u as any).current_truck as { name?: string; plate?: string } | null
+  const catalogue = (cat.data || []) as any[]
   const ville = (a?: string | null) => (String(a || '').split(',').map(x => x.trim()).filter(Boolean).pop() || '').replace(/^\d{4}\s+/, '') || null
+  const vers = (x: any): MissionEnCours => {
+    const src = catalogue.find(c => c.key === x.source)
+    return {
+      id: x.id, status: x.status, mission_type: x.mission_type, incident_type: x.incident_type, parent_mission_id: x.parent_mission_id,
+      source: x.source, sourceLabel: src?.label || null, sourceHex: src?.display_color_hex || null,
+      vehicle_brand: x.vehicle_brand, vehicle_model: x.vehicle_model, incident_city: x.incident_city,
+      destination_city: ville(x.destination_address), on_site_at: x.on_site_at, loaded_at: x.loaded_at,
+      incident_address: x.incident_address, message_client: !!x.driver_message && !x.driver_message_ack_at,
+    }
+  }
+  const triees = [...missions].sort((a, b) => (RANG[b.status] || 0) - (RANG[a.status] || 0))
+  const top = triees.find(m => m.status !== 'assigned') || null
+  const camion = (u as any).current_truck as { name?: string; plate?: string } | null
   return {
     prenom: String(u.name || '').split(' ')[0] || '',
     camion: camion ? [camion.name, camion.plate].filter(Boolean).join(' · ') || null : null,
@@ -73,12 +87,8 @@ export async function lireTableauChauffeur(email: string): Promise<TableauChauff
     reussiesJour: jour.count || 0,
     aAccepter: missions.filter(m => m.status === 'assigned').length,
     enCoursNb: actives.length,
-    enCours: top ? {
-      id: top.id, status: top.status, mission_type: top.mission_type, incident_type: top.incident_type, parent_mission_id: top.parent_mission_id,
-      source: top.source, sourceLabel: src?.label || null, sourceHex: src?.display_color_hex || null,
-      vehicle_brand: top.vehicle_brand, vehicle_model: top.vehicle_model, incident_city: top.incident_city,
-      destination_city: ville(top.destination_address), on_site_at: top.on_site_at, loaded_at: top.loaded_at,
-    } : null,
+    enCours: top ? vers(top) : null,
+    liste: triees.map(vers),
     marche: marche.count || 0,
   }
 }

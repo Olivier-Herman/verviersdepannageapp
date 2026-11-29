@@ -351,11 +351,20 @@ export default function AppShell({
             (Dashboard inclus) est accessible via le burger. */}
         <div className="lg:hidden bg-surface border-b px-4 pt-12 pb-3 safe-top sticky top-0 z-20">
           <div className="flex items-center gap-3 mb-2">
+            {/* Espace chauffeur revu (Olivier 29/11/2026) : pour un chauffeur, les trois lignes ramènent au tableau de bord
+                « menu de jeu » ; sur le tableau de bord lui-même, elles ouvrent le menu complet (comme « Plus »). */}
+            {menuChauffeur && espace.chauffeur && cheminAS !== '/dashboard' ? (
+              <Link href="/dashboard" aria-label="Tableau de bord"
+                className="w-10 h-10 flex items-center justify-center bg-surface-hover rounded-md text-ink flex-shrink-0">
+                <Menu size={18} />
+              </Link>
+            ) : (
             <button onClick={() => setDrawerOpen(true)}
               aria-label="Ouvrir le menu"
               className="w-10 h-10 flex items-center justify-center bg-surface-hover rounded-md text-ink flex-shrink-0">
               <Menu size={18} />
             </button>
+            )}
             <Link
               href="/dashboard"
               title="Retour au dashboard"

@@ -5,30 +5,122 @@
 // Même allure en clair (photo de jour) et en Vice (photo de nuit) : titres en caractères de jeu dans les deux modes.
 // Toutes les données sont réelles (src/lib/chauffeur/tableau.ts). Préversion chauffeur_v2.
 import Link from 'next/link'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { endForMission, missionToLAState } from '@/lib/native/liveActivity'
 import { useT } from '@/lib/i18n/I18nProvider'
 import { etapeCourante } from '@/components/chauffeur/BarreEtapes'
 import { typeMission } from '@/components/chauffeur/CarteMission'
-import type { TableauChauffeur as Donnees } from '@/lib/chauffeur/tableau'
+import type { TableauChauffeur as Donnees, MissionEnCours } from '@/lib/chauffeur/tableau'
 
 export type Tuile = { id: string; href: string; ico: string; cle: string; sousCle: string; sousParams?: Record<string, string | number>; couleur: string; pastille?: string | null; grande?: boolean; urgence?: boolean }
 
 const euros = (n: number) => n.toLocaleString('fr-BE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
+// Position au moment du pointage, comme la fiche (non bloquant, 2 s au plus ; sans position, le pointage part quand même).
+async function position(): Promise<{ lat: number; lng: number } | null> {
+  try {
+    return await Promise.race([
+      (async () => {
+        try {
+          const { Capacitor } = await import('@capacitor/core')
+          if (Capacitor.isNativePlatform()) {
+            const { Geolocation } = await import('@capacitor/geolocation')
+            const p = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 1800 })
+            return { lat: p.coords.latitude, lng: p.coords.longitude }
+          }
+        } catch { /* web */ }
+        if (typeof navigator === 'undefined' || !navigator.geolocation) return null
+        return await new Promise<{ lat: number; lng: number } | null>(res => navigator.geolocation.getCurrentPosition(
+          p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 1800, maximumAge: 60000 }))
+      })(),
+      new Promise<null>(r => setTimeout(() => r(null), 2000)),
+    ])
+  } catch { return null }
+}
+
+/** Une mission attribuée : type, véhicule, trajet, étapes nommées, et le bouton de l'étape suivante (Olivier 29/11/2026, choix « mixte ») :
+ *  Accepter et Sur place se font ici, avec le même enregistrement que la fiche ; En route ouvre la fiche directement sur le choix
+ *  du GPS (comme son bouton) ; Chargé, Arrivé et Terminer ouvrent la fiche (photos, adresse, clôture chez l'assistance).
+ *  Un message du client à lire avant d'accepter : la fiche s'ouvre pour le montrer. */
+function CarteAction({ m }: { m: MissionEnCours }) {
+  const { t } = useT()
+  const router = useRouter()
+  const [enCours, setEnCours] = useState(false)
+  const [erreur, setErreur] = useState('')
+  const ty = typeMission(m)
+  const rem = ty === 'rem', rel = ty === 'rel'
+  // Mêmes étapes que la barre de la fiche (BarreEtapes) : le chauffeur voit ce que chaque trait veut dire.
+  const cles = rel ? ['accept', 'on_way', 'loaded', 'destination', 'close']
+    : rem ? ['accept', 'on_way', 'on_site', 'loaded', 'destination', 'close'] : ['accept', 'on_way', 'on_site', 'close']
+  const etape = etapeCourante({ status: m.status, onSite: !!m.on_site_at, loaded: !!m.loaded_at, isRem: rem, isRel: rel })
+  const total = cles.length
+  const typeCle = ({ rel: 'mission_detail.lock_type_rel', rem: 'mission_detail.lock_type_rem', dsp: 'mission_detail.lock_type_dsp', autre: 'mission_detail.lock_type_other' } as const)[ty]
+  const verrou = m.status === 'assigned'
+  const vehicule = verrou ? '' : [m.vehicle_brand, m.vehicle_model].filter(Boolean).join(' ')
+  const fiche = `/mission/${m.id}`
+
+  // Le bouton de l'étape suivante.
+  let action: { libelle: string; direct?: 'accept' | 'on_site'; href?: string } = { libelle: t('tableau_ch.open'), href: fiche }
+  if (verrou) action = m.message_client ? { libelle: t('mission_detail.btn_accept'), href: fiche } : { libelle: t('mission_detail.btn_accept'), direct: 'accept' }
+  else if (m.status === 'accepted') action = { libelle: rel ? t('mission_detail.btn_on_way_park') : t('mission_detail.btn_on_way'), href: `${fiche}?go=on_way` }
+  else if (m.status === 'in_progress' && !m.on_site_at && !rel) action = { libelle: t('mission_detail.btn_on_site'), direct: 'on_site' }
+  else if (rem && m.on_site_at && !m.loaded_at) action = { libelle: t('mission_detail.btn_loaded_truck'), href: fiche }
+  else if ((rem || rel) && m.loaded_at) action = { libelle: t('mission_detail.btn_arrived_dest'), href: fiche }
+  else if (!rem && !rel && m.on_site_at) action = { libelle: t('mission_detail.btn_finish'), href: fiche }
+
+  const agir = async (a: 'accept' | 'on_site') => {
+    if (enCours) return
+    setEnCours(true); setErreur('')
+    try {
+      // Comme la fiche : la carte « verrouillée » de l'écran iPhone se ferme sur le téléphone avant l'acceptation.
+      if (a === 'accept') {
+        try { await Promise.race([endForMission(m.id, missionToLAState({ status: 'assigned', incident_city: m.incident_city } as any)), new Promise(r => setTimeout(r, 1500))]) } catch { /* jamais bloquant */ }
+      }
+      const geo = await position()
+      const r = await fetch('/api/missions/driver-action', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mission_id: m.id, action: a, ...(geo || {}) }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || t('tableau_ch.action_error'))
+      router.refresh()
+    } catch (e: any) {
+      setErreur(e?.message || t('tableau_ch.action_error'))
+    } finally { setEnCours(false) }
+  }
+
+  return (
+    <div className={`tbc-encours tbc-mission${verrou ? ' verrou' : ''}`}>
+      <Link href={fiche} className="tbc-h">
+        {verrou ? t('tableau_ch.to_accept') : t('tableau_ch.current_mission')} {m.sourceLabel && <span>{m.sourceLabel}</span>}
+      </Link>
+      <Link href={fiche} className="tbc-c">
+        <b>{t(typeCle)}{vehicule ? ` · ${vehicule}` : ''}</b>
+        <small>📍 {verrou ? (m.incident_city || '—') : ([m.incident_city, m.destination_city].filter(Boolean).join(' → ') || '—')}</small>
+        {verrou && <small className="tbc-lock">🔒 {t('driver_list.locked')}</small>}
+      </Link>
+      <div className="tbc-etapes" style={{ gridTemplateColumns: `repeat(${total}, minmax(0,1fr))` }}>
+        {cles.map((k, i) => (
+          <span key={k} className={i < etape ? 'f' : i === etape ? 'c' : ''}><i /><em>{t(`fiche_v2.step_${k}`)}</em></span>
+        ))}
+      </div>
+      <div className="tbc-ou">
+        {t('fiche_v2.step_of', { n: Math.min(etape + 1, total), total })} · <b>{etape < total ? t(`fiche_v2.step_${cles[etape]}`) : t('fiche_v2.step_done')}</b>
+        {etape + 1 < total && <> — {t('tableau_ch.next')} : {t(`fiche_v2.step_${cles[etape + 1]}`)}</>}
+      </div>
+      <div className="tbc-act">
+        {action.direct
+          ? <button type="button" disabled={enCours} onClick={() => agir(action.direct!)}>{enCours ? t('mission_detail.loading') : action.libelle}</button>
+          : <Link href={action.href!}>{action.libelle}</Link>}
+      </div>
+      {erreur && <p className="tbc-err" role="alert">{erreur}</p>}
+    </div>
+  )
+}
+
 export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tuile[] }) {
   const { t } = useT()
-  const m = d.enCours
-  let etape = 0, cles: string[] = []
-  if (m) {
-    const ty = typeMission(m)
-    const rem = ty === 'rem', rel = ty === 'rel'
-    // Mêmes étapes que la barre de la fiche (BarreEtapes) : le chauffeur voit ici ce que chaque trait veut dire.
-    cles = rel ? ['accept', 'on_way', 'loaded', 'destination', 'close']
-      : rem ? ['accept', 'on_way', 'on_site', 'loaded', 'destination', 'close'] : ['accept', 'on_way', 'on_site', 'close']
-    etape = etapeCourante({ status: m.status, onSite: !!m.on_site_at, loaded: !!m.loaded_at, isRem: rem, isRel: rel })
-  }
-  const total = cles.length || 6
-  const typeCle = m ? ({ rel: 'mission_detail.lock_type_rel', rem: 'mission_detail.lock_type_rem', dsp: 'mission_detail.lock_type_dsp', autre: 'mission_detail.lock_type_other' } as const)[typeMission(m)] : null
-  const vehicule = m ? [m.vehicle_brand, m.vehicle_model].filter(Boolean).join(' ') : ''
   // Une demi-étoile par mission réussie : cinq étoiles pleines = 10 missions, l'objectif du jour (Olivier 29/11/2026).
   const demis = Math.min(10, d.reussiesJour)
 
@@ -52,30 +144,14 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
           </div>
         </div>
 
-        {m ? (
-          <Link href={`/mission/${m.id}`} className="tbc-encours">
-            <div className="tbc-h">{t('tableau_ch.current_mission')} {m.sourceLabel && <span>{m.sourceLabel}</span>}</div>
-            <div className="tbc-c">
-              <b>{typeCle ? t(typeCle) : ''}{vehicule ? ` · ${vehicule}` : ''}</b>
-              <small>📍 {[m.incident_city, m.destination_city].filter(Boolean).join(' → ') || '—'}</small>
-              <span className="tbc-go" aria-hidden>➜</span>
-            </div>
-            <div className="tbc-etapes" style={{ gridTemplateColumns: `repeat(${total}, minmax(0,1fr))` }}>
-              {cles.map((k, i) => (
-                <span key={k} className={i < etape ? 'f' : i === etape ? 'c' : ''}>
-                  <i /><em>{t(`fiche_v2.step_${k}`)}</em>
-                </span>
-              ))}
-            </div>
-            <div className="tbc-ou">
-              {t('fiche_v2.step_of', { n: Math.min(etape + 1, total), total })} · <b>{etape < total ? t(`fiche_v2.step_${cles[etape]}`) : t('fiche_v2.step_done')}</b>
-              {etape + 1 < total && <> — {t('tableau_ch.next')} : {t(`fiche_v2.step_${cles[etape + 1]}`)}</>}
-            </div>
-          </Link>
+        {d.liste.length ? (
+          <div className="tbc-liste">
+            {d.liste.map(x => <CarteAction key={x.id} m={x} />)}
+          </div>
         ) : (
           <Link href="/mission" className="tbc-encours tbc-vide">
             <div className="tbc-h">{t('tableau_ch.current_mission')}</div>
-            <div className="tbc-c"><b>{t('tableau_ch.no_current')}</b><small>{d.aAccepter ? t('tableau_ch.to_accept_n', { n: d.aAccepter }) : t('tableau_ch.no_current_hint')}</small><span className="tbc-go" aria-hidden>➜</span></div>
+            <div className="tbc-c"><b>{t('tableau_ch.no_current')}</b><small>{t('tableau_ch.no_current_hint')}</small><span className="tbc-go" aria-hidden>➜</span></div>
           </Link>
         )}
 
@@ -137,6 +213,21 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
 .tbc-ou { padding:4px 12px 11px; font-size:13px; color:var(--t2); }
 .tbc-ou b { color:var(--t1); }
 @keyframes tbc-cl { 50% { opacity:.35 } }
+.tbc-liste { display:flex; flex-direction:column; gap:10px; margin-top:170px; }
+.tbc-liste .tbc-encours { margin-top:0; }
+.tbc-mission .tbc-h, .tbc-mission .tbc-c { text-decoration:none; color:inherit; }
+.tbc-mission .tbc-h { color:#fff; }
+.tbc-mission.verrou .tbc-h { background:linear-gradient(90deg,var(--rouge),#ff8a3d); }
+.tbc-mission .tbc-c { display:flex; flex-direction:column; gap:3px; }
+.tbc-lock { color:var(--t3) !important; }
+.tbc-act { padding:0 12px 12px; }
+.tbc-act a, .tbc-act button { display:flex; align-items:center; justify-content:center; width:100%; min-height:52px; border:0; border-radius:14px;
+  background:var(--rose); color:#fff; text-decoration:none; font:400 19px var(--font-vice-titre),Impact,sans-serif; letter-spacing:.04em;
+  box-shadow:0 0 18px color-mix(in srgb,var(--rose) 45%,transparent); cursor:pointer; }
+.tbc-mission.verrou .tbc-act a, .tbc-mission.verrou .tbc-act button { background:var(--vert); color:#062312; box-shadow:0 0 18px color-mix(in srgb,var(--vert) 40%,transparent); }
+.tbc-act button:disabled { opacity:.6; }
+.tbc-act a:active, .tbc-act button:active { transform:scale(.98); }
+.tbc-err { margin:0 12px 12px; color:var(--rouge); font-size:13px; font-weight:600; }
 .tbc-vide .tbc-h { background:linear-gradient(90deg,#5d5273,#7a6c92); }
 .theme-dark .tbc-vide .tbc-h { background:linear-gradient(90deg,#36224f,#5a3d7a); }
 .tbc-vide .tbc-go { background:#5d5273; box-shadow:none; }

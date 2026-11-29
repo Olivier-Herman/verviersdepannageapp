@@ -2304,6 +2304,9 @@ export const sq: Dictionary = {
     restore_title: 'Hap arkëtimin për ta kthyer këtë automjet',
   },
   tableau_ch: {
+    to_accept:       'Për t’u pranuar',
+    open:            'Hap fletën',
+    action_error:    'Nuk u regjistrua : provo përsëri ose hap fletën.',
     next:            'pastaj',
     no_truck:        'Asnjë kamion i zgjedhur',
     cash_in_pocket:  'para në xhep',
