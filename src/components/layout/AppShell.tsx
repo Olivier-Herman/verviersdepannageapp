@@ -554,9 +554,8 @@ export function FooterActions({
     ? 'group relative w-full flex items-center justify-center p-2 rounded-md text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors'
     : 'flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors'
 
-  // Côté chauffeur, le sombre s'appelle « Vice » (Olivier 29/11/2026).
-  const { chauffeur } = useEspaceChauffeur()
-  const sombre = chauffeur ? 'Mode Vice' : 'Mode sombre'
+  // Les noms restent « Clair » et « Sombre » : l'allure Vice vaut pour les deux modes (Olivier 29/11/2026).
+  const sombre = 'Mode sombre'
   const themeLabel = theme === 'light' ? sombre : 'Mode clair'
 
   return (
@@ -569,7 +568,7 @@ export function FooterActions({
         className={btnCls}
       >
         {mounted && (theme === 'light' ? <Moon size={14} /> : <Sun size={14} />)}
-        {!collapsed && <span>{mounted ? (theme === 'light' ? (chauffeur ? 'Vice' : 'Sombre') : 'Clair') : 'Thème'}</span>}
+        {!collapsed && <span>{mounted ? (theme === 'light' ? 'Sombre' : 'Clair') : 'Thème'}</span>}
         {collapsed && <span className={TOOLTIP_CLS}>{themeLabel}</span>}
       </button>
       <button

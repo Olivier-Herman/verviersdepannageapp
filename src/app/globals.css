@@ -185,6 +185,14 @@
   --font-vice: var(--font-vice-titre);
 }
 .theme-dark.espace-chauffeur body { background-attachment: fixed; }
+/* Allure Vice aussi en mode clair, côté chauffeur (Olivier 29/11/2026, « mode clair aussi en allure Vice ») :
+   titres en caractères de jeu et marque rose, sur le fond clair habituel (lisible au soleil). */
+.theme-light.espace-chauffeur {
+  --brand-rgb:       214 19 106;
+  --brand-hover-rgb: 184 12 90;
+  --brand-soft-rgb:  253 228 240;
+  --font-vice: var(--font-vice-titre);
+}
 
 /* ─────────────────────────────────────────────────────────
    GLOBAL
