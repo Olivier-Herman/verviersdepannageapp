@@ -46,6 +46,8 @@ export interface VabCodeInput {
   keyLocation?: string
   /** Nombre de personnes à transporter (champ obligatoire de VAB). */
   numberOfPeople?: number
+  /** Essai : tout est préparé (commune, rue) mais « Créer » n'est pas cliqué. */
+  simulation?: boolean
 }
 
 export interface VabCodeResult { ok: boolean; steps: string[]; error?: string }
@@ -181,71 +183,88 @@ export function decoupeAdresse(adresse: string): { zip: string; city: string; st
  * figure, on le sélectionne : l'adresse suit toute seule et il n'y a rien à
  * retaper. Sinon on saisit code postal, ville, rue et numéro à la main.
  */
-async function createTowAssignment(cookie: string, input: VabCodeInput, steps: string[]): Promise<boolean> {
+export async function createTowAssignment(cookie: string, input: VabCodeInput, steps: string[]): Promise<boolean> {
+  // ⚠️ FORMULAIRE REFAIT PAR VAB (relevé le 29/11/2026 sur JJJ53X, demande réussie : affectation 57022503).
+  // Code postal + ville = UNE liste (« 4800 - VERVIERS », valeur F1210) ; la rue = une liste qui ne se remplit
+  // qu'APRÈS le choix de la commune (appel « Change ») ; le nom du lieu = un champ texte. L'ancien code visait des
+  // champs disparus et envoyait le formulaire SANS destination : VAB ne créait pas de remorquage (30 sur 38
+  // transformations du 01/10 au 29/11 sans mission de remorquage reçue).
   const url = `${BASE}/TowAssignments_Create.aspx?BreakdownAssignmentId=${input.assignmentId}`
   const html = await (await fetch(url, { headers: { 'User-Agent': UA, Cookie: cookie } })).text()
   const $ = cheerio.load(html)
+  const ajaxUrl = () => `${BASE}/TowAssignments_Create.aspx?_ts=${ts()}`
 
-  const nKey  = suffix($, 'wtComboBox_KeyLocation')
-  const nName = suffix($, 'wtComboBox_Destination_Name')
-  const nPays = suffix($, 'wtComboBox_Destination_Country')
-  const nZip  = suffix($, 'wtInput_Destination_ZipCode_NoAutoFill')
-  const nCity = suffix($, 'wtInput_Destination_City_NoAutoFill')
-  const nRue  = suffix($, 'wtInput_Destination_Street_NoAutoFill')
-  const nNum  = suffix($, 'wtInput_Destination_HouseNumber_NoAutoFill')
+  const nKey     = suffix($, 'wtComboBox_KeyLocation')
+  const nPers    = suffix($, 'wtInput_NumberOfPeople_NoAutoFill')
+  const nName    = suffix($, 'wtInput_Destination_Name_NoAutoFill')
+  const nCountry = suffix($, 'wtComboBox_Destination_Country')
+  const nZip     = suffix($, 'wtComboBox_ZipcodeCity')
+  const nStreet  = suffix($, 'wtComboBox_Destination_Street')
+  const nNum     = suffix($, 'wtInput_Destination_HouseNumber_NoAutoFill')
+  if (!nZip || !nStreet || !nNum) { steps.push('formulaire de remorquage méconnaissable (champs d’adresse introuvables)'); return false }
 
-  const b = formOf($)
+  const a = decoupeAdresse(input.destinationAddress || '')
+  if (!a.zip || !a.street) { steps.push(`adresse illisible : « ${input.destinationAddress || '—'} »`); return false }
+
+  // 1 — la commune, choisie dans LEUR liste : même code postal, et la ville qui correspond (FR ou NL).
+  const communes: { v: string; zip: string; ville: string }[] = []
+  $(`select[name="${nZip}"] option`).each((_, o) => {
+    const v = $(o).attr('value') || ''; const t = $(o).text().trim()
+    const m = t.match(/^(\d{4,5})\s*-\s*(.+)$/); if (v && m) communes.push({ v, zip: m[1], ville: m[2] })
+  })
+  const memeZip = communes.filter(c => c.zip === a.zip)
+  const commune = memeZip.find(c => plat(c.ville) === plat(a.city)) || memeZip.find(c => plat(a.city).includes(plat(c.ville)) || plat(c.ville).includes(plat(a.city))) || (memeZip.length === 1 ? memeZip[0] : null)
+  if (!commune) { steps.push(`commune introuvable dans la liste VAB : ${a.zip} ${a.city}`); return false }
+
+  const base = () => {
+    const b = formOf($)
+    if (nCountry) b.set(nCountry, '21')            // Belgique (les communes de la liste sont belges)
+    b.set(nZip, commune.v)
+    return b
+  }
+  const ajax = async (b: URLSearchParams, target: string, ajax: string, event?: string) => {
+    b.set('__EVENTTARGET', target); b.set('__EVENTARGUMENT', ''); b.set('__AJAX', ajax)
+    if (event) b.set('__AJAXEVENT', event); else b.delete('__AJAXEVENT')
+    const r = await post(cookie, ajaxUrl(), b, url)
+    absorb($, r)
+    return r
+  }
+
+  // 2 — « Change » sur la commune : VAB renvoie la liste des rues de cette commune.
+  const rz = await ajax(base(), nZip, `1400,1314,${toId(nZip)},0,0,0,0,0,0,`, 'Change')
+  const rues: { v: string; nom: string }[] = []
+  for (const m of rz.matchAll(/<option value=\\?"([A-Z]\d+)\\?"[^>]*>([^<]+)</g)) {
+    const nom = m[2].replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim()
+    if (!rues.some(r => r.v === m[1])) rues.push({ v: m[1], nom })
+  }
+  if (!rues.length) { steps.push(`aucune rue renvoyée par VAB pour ${commune.zip} ${commune.ville}`); return false }
+  const cible = plat(a.street)
+  const mots = cible.split(' ').filter(w => w.length > 2 && !['RUE', 'AVENUE', 'CHAUSSEE', 'PLACE', 'ROUTE', 'BOULEVARD', 'STRASSE', 'STR'].includes(w))
+  const rue = rues.find(r => plat(r.nom) === cible)
+    || rues.find(r => mots.length > 0 && mots.every(w => plat(r.nom).includes(w)))
+  if (!rue) { steps.push(`rue introuvable dans la liste VAB : « ${a.street} » (${commune.zip} ${commune.ville})`); return false }
+
+  // 3 — le reste du formulaire, puis « Créer ».
+  const b = base()
+  b.set(nStreet, rue.v)
+  b.set(nNum, a.number || '')
+  if (nName && input.destinationName) b.set(nName, input.destinationName.slice(0, 50))
   if (nKey) b.set(nKey, input.keyLocation || '1402')   // « garagiste » par défaut
-
-  // Deux champs obligatoires que le formulaire ne montre pas au premier regard :
-  // « Nombre de personnes » (marqué Mandatory, 0 par défaut) et le oui/non
-  // « Le Moteur Fonctionne? ». Sur un remorquage, le moteur ne tourne pas —
-  // c'est la raison même de l'enlèvement.
-  const nPers = suffix($, 'wtInput_NumberOfPeople_NoAutoFill')
+  // Deux champs obligatoires : « Nombre de personnes » et « Le Moteur Fonctionne? » (non : c'est un remorquage).
   if (nPers) b.set(nPers, String(input.numberOfPeople ?? 0))
   $('input[type=radio]').each((_, e) => {
     const n = $(e).attr('name') || ''
     if (/^\d{6,}$/.test(n) && $(e).attr('value') === 'False') b.set(n, 'False')
   })
-
-  // La liste des 104 destinations est leur réseau BMW. On ne s'en sert QUE sur
-  // une correspondance exacte du nom : « mieux vaut entrer une adresse à la main
-  // que sélectionner un mauvais garage » (Olivier 2026-08-14). Une simple
-  // inclusion de mots ferait passer « LOUYET MALMEDY » pour « Garage Sepulchre
-  // Malmedy » — un véhicule envoyé au mauvais endroit.
-  const a = decoupeAdresse(input.destinationAddress || '')
-  const nom = plat(input.destinationName || (input.destinationAddress || '').split(',')[0])
-  let connu = ''
-  $(`select[name="${nName}"] option`).each((_, o) => {
-    const v = $(o).attr('value') || ''
-    const lib = plat($(o).text())
-    if (!connu && v !== '__ossli_0' && lib && (lib === nom || nom.endsWith(` ${lib}`))) connu = v
-  })
-  // L'adresse reste le chemin normal : on ne prend leur fiche que si on ne sait
-  // pas écrire l'adresse nous-mêmes.
-  if (connu && a.zip && a.street) connu = ''
-
-  if (connu && nName) {
-    b.set(nName, connu)
-    steps.push(`destination : réseau VAB (${connu})`)
-  } else {
-    if (!a.zip || !a.street) { steps.push(`adresse illisible : « ${input.destinationAddress || '—'} »`); return false }
-    if (nPays) b.set(nPays, '21')                      // Belgique
-    if (nZip)  b.set(nZip,  a.zip)
-    if (nCity) b.set(nCity, a.city)
-    if (nRue)  b.set(nRue,  a.street)
-    if (nNum)  b.set(nNum,  a.number)
-    steps.push(`destination saisie : ${a.street} ${a.number}, ${a.zip} ${a.city}`)
-  }
+  steps.push(`destination : ${input.destinationName ? input.destinationName + ', ' : ''}${rue.nom} ${a.number}, ${commune.zip} ${commune.ville}`)
 
   const createId = linkId(html, 'wtLink_Create')
   if (!createId) { steps.push('bouton Créer introuvable'); return false }
-  b.set('__EVENTTARGET', toName(createId)); b.set('__EVENTARGUMENT', '')
-  b.set('__AJAX', `480,219,${createId},58,49,0,0,139,67,`)
-  const r = await post(cookie, url, b, url)
-  // « Champ obligatoire ! » est le gabarit du validateur, présent dans TOUTES
-  // les pages : le chercher faisait crier au refus sur des réponses saines.
-  // La seule preuve fiable est la disparition du dossier de leur liste.
+  if (input.simulation) { steps.push('simulation : « Créer » non cliqué'); return true }
+  const r = await ajax(b, toName(createId), `1400,1314,${createId},1124,40,2,0,0,2,`)
+  // VAB peut répondre « There is a problem retrieving the data from the VAB back-end application! » alors que la
+  // mission est bien créée (JJJ53X, 29/11/2026) : la preuve est la mission de remorquage dans leur liste,
+  // vérifiée après la clôture (runVabTowClose).
   const refus = /There was an error processing/.test(r)
   steps.push(refus ? 'remorquage refusé' : 'formulaire de remorquage envoyé')
   return !refus

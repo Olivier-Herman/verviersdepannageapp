@@ -193,6 +193,29 @@ export async function runVabOnSite(input: VabOnSiteInput): Promise<void> {
 }
 
 
+/** Après une demande de remorquage : la mission de remorquage existe-t-elle chez VAB ? Sinon, le dispatch le sait tout de suite. */
+async function verifierRemorquageVab(missionId: string, aidPanne: string) {
+  const sb = createAdminClient()
+  const { data: f } = await sb.from('incoming_missions').select('dossier_number, vab_assignment_ids, vehicle_plate, mission_number').eq('id', missionId).maybeSingle()
+  const dossier = String((f as any)?.dossier_number || '').split('/')[0].trim()
+  const { loginVab, listVabMissions } = await import('@/lib/vab/scraper')
+  let trouvee: string | null = null
+  for (let i = 0; i < 4 && !trouvee; i++) {
+    await new Promise(r => setTimeout(r, 15000))
+    const { missions } = await listVabMissions(await loginVab()).catch(() => ({ missions: [] as any[] }))
+    const m = missions.find((x: any) => /TowAssignments/i.test(String(x.detailHref || '')) && (!dossier || String(x.missionNumber) === dossier) && !String(x.detailHref).includes(aidPanne))
+    if (m) trouvee = String(m.detailHref).replace(/.*AssignmentId=/, '')
+  }
+  if (trouvee) {
+    const ids: string[] = Array.isArray((f as any)?.vab_assignment_ids) ? (f as any).vab_assignment_ids : []
+    if (!ids.includes(trouvee)) await sb.from('incoming_missions').update({ vab_assignment_ids: [...ids, trouvee], updated_at: new Date().toISOString() }).eq('id', missionId)
+    await sb.from('mission_logs').insert({ mission_id: missionId, action: 'vab_rem_cree', notes: `VAB : mission de remorquage ${trouvee} bien créée chez VAB.`, metadata: { assignmentId: trouvee } }).then(() => {}, () => {})
+    return
+  }
+  await sb.from('mission_logs').insert({ mission_id: missionId, action: 'vab_rem_absent', notes: 'VAB : la demande de remorquage est partie, mais aucune mission de remorquage n’apparaît chez VAB après 1 minute — à vérifier ou à faire dans Comet.', metadata: { dossier } }).then(() => {}, () => {})
+  await alerteComet(missionId, 'demande de remorquage pas reçue par VAB', `Aucune mission de remorquage n'apparaît chez VAB pour le dossier ${dossier || '?'}. À vérifier dans Comet, ou à demander à VAB par téléphone.`)
+}
+
 /** Échec de la clôture sur place : le dispatch le sait tout de suite (avant, seul le journal le disait). */
 async function alertOnSiteFailed(input: VabOnSiteInput, m: any, raison: string) {
   try {
@@ -628,6 +651,9 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
       const { demanderAdresseLivraison } = await import('@/lib/cloture/adresse-livraison')
       await demanderAdresseLivraison(input.missionId, adresseIllisible).catch(() => {})
     }
+    // La preuve d'une demande de remorquage, c'est la MISSION de remorquage dans la liste de VAB — pas l'absence
+    // d'erreur au formulaire (30 demandes parties sans destination du 01/10 au 29/11/2026, VAB ne créait rien).
+    if (codes.ok && tow) await verifierRemorquageVab(input.missionId, assignmentId).catch((e: any) => console.warn('[vab] vérification remorquage', e?.message))
     return
   } catch (e: any) {
     await log('vab_close_failed', `VAB : erreur pendant la clôture — ${e?.message || e}`, { assignmentId })

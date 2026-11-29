@@ -227,7 +227,7 @@ async function handleGET(req: Request) {
     const { runVabTowClose } = await import('@/lib/cloture/transform/vab')
     const DÉBUT = Date.now()
     const BUDGET_MS = (maxDuration - 45) * 1000   // marge pour la réponse HTTP
-    const DURÉE_TYPE_MS = 110_000                 // une clôture observée, majorée
+    const DURÉE_TYPE_MS = 175_000                 // une clôture observée, majorée, + vérification du remorquage chez VAB (29/11/2026)
     const résultats: { plaque: string; abouti: boolean }[] = []
 
     for (const cible of candidats) {
