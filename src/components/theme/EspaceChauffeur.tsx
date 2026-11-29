@@ -22,8 +22,8 @@ import { majCouleurBarre } from '@/lib/theme/couleur-barre'
 const CLE = 'vd_espace'
 const ROUTES_CHAUFFEUR = /^\/(mission|missions-dispo|encaissement|caisse|avance-fonds)(\/|$)/
 
-type Espace = { chauffeur: boolean; pilote: boolean; nouveautes: boolean; pret: boolean }
-const Ctx = createContext<Espace>({ chauffeur: false, pilote: false, nouveautes: false, pret: false })
+type Espace = { chauffeur: boolean; pilote: boolean; nouveautes: boolean; pret: boolean; bureauVice: boolean }
+const Ctx = createContext<Espace>({ chauffeur: false, pilote: false, nouveautes: false, pret: false, bureauVice: false })
 
 function lireCache(): { chauffeur: boolean; pilote: boolean } {
   try {
@@ -70,7 +70,7 @@ export function EspaceChauffeurProvider({ children }: { children: React.ReactNod
     majCouleurBarre()   // le sombre côté chauffeur (Vice) n'a pas la même couleur que le sombre du bureau
   }, [actif, vice])
 
-  return <Ctx.Provider value={{ chauffeur: etat.chauffeur, pilote: etat.pilote, nouveautes: etat.pilote, pret: etat.pret }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ chauffeur: etat.chauffeur, pilote: etat.pilote, nouveautes: etat.pilote, pret: etat.pret, bureauVice }}>{children}</Ctx.Provider>
 }
 
 export const useEspaceChauffeur = () => useContext(Ctx)

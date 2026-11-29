@@ -10,6 +10,8 @@ import { isPreviewOn }        from '@/lib/feature-flags'
 import AppShell               from '@/components/layout/AppShell'
 import TableauChauffeur, { type Tuile } from '@/components/chauffeur/TableauChauffeur'
 import { lireTableauChauffeur } from '@/lib/chauffeur/tableau'
+import AccueilBureau from '@/components/bureau/AccueilBureau'
+import { lireAccueilBureau } from '@/lib/bureau/accueil'
 import { chauffeurModules }   from '@/lib/work-mode-view'
 
 const ROLES_BUREAU = ['admin', 'superadmin', 'dispatcher', 'facturation', 'fourriere']
@@ -62,6 +64,16 @@ export default async function DashboardPage({ searchParams }: { searchParams?: R
         </AppShell>
       )
     }
+  }
+
+  // Bureau revu en « menu de jeu » (préversion bureau_v2 : Olivier Herman, Mobi, Jona — 29/11/2026). ?vue=ancien rouvre l'ancien.
+  if (!searchParams?.redirect && searchParams?.vue !== 'ancien' && work.mode !== 'chauffeur' && await isPreviewOn('bureau_v2', user.role, user.id)) {
+    const d = await lireAccueilBureau()
+    return (
+      <AppShell title="" userRole={String(user.role || '')} userName={String(user.name || '')} userEmail={user.email || undefined} userId={user.id} userModules={user.modules || []}>
+        <AccueilBureau d={d} prenom={String(user.name || '').split(' ')[0]} />
+      </AppShell>
+    )
   }
 
   return (

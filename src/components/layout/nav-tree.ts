@@ -37,6 +37,8 @@ export interface NavSection {
   requiresModules?: string[]
   /** Le module est exigé même pour un admin (la page n'a pas d'exception admin). Relances, Olivier 29/11/2026. */
   modulesStricts?: boolean
+  /** Avec modulesStricts : le superadmin passe quand même (Domaine : superadmin ou accès « Domaine et ventes », 29/11/2026). */
+  superadminPasse?: boolean
   /** Rôles dont AU MOINS UN est requis, en plus de `requires` (admin/superadmin passent toujours). */
   requiresRoles?: string[]
   /** Réservé au superadmin, en plus de `requires`. */
@@ -97,7 +99,7 @@ export const NAV_TREE_ESPACES: NavModule[] = [
       { href: '/fourriere/requisitoires',        label: 'Réquisitoires',          icon: FileText,      requires: '/fourriere', heading: 'Documents' },
       { href: '/fourriere/saisies',              label: 'États de frais',         icon: FileWarning,   requires: '/fourriere', heading: 'Facturation' },
       { href: '/fourriere/sorties',              label: 'Sorties',                icon: Trash2,        requires: '/fourriere', heading: 'Sorties' },
-      { href: '/fourriere/domaine',              label: 'Domaine',                icon: Landmark,      requires: '/fourriere', superadminOnly: true },   // Olivier 21/09 : le tableau Domaine doit avoir sa propre entrée, pas seulement l'onglet de Sorties
+      { href: '/fourriere/domaine',              label: 'Domaine',                icon: Landmark,      requires: '/fourriere', requiresModules: ['domaine'], modulesStricts: true, superadminPasse: true },   // Olivier 21/09 : le tableau Domaine doit avoir sa propre entrée, pas seulement l'onglet de Sorties
     ],
   },
   {
@@ -206,7 +208,7 @@ export const NAV_TREE: NavModule[] = [
       { href: '/fourriere/releve',              label: 'Relevé sans étiquette', icon: ListChecks,    requires: '/fourriere' },
       { href: '/fourriere/non-localises',       label: 'Non-localisés',         icon: AlertTriangle, requires: '/fourriere' },
       { href: '/fourriere/plan',                label: 'Plan du parc',          icon: MapIcon,           requires: '/fourriere' },
-      { href: '/fourriere/domaine',             label: 'Domaine',               icon: Landmark,      requires: '/fourriere', superadminOnly: true },
+      { href: '/fourriere/domaine',             label: 'Domaine',               icon: Landmark,      requires: '/fourriere', requiresModules: ['domaine'], modulesStricts: true, superadminPasse: true },
     ],
   },
   {
@@ -325,7 +327,7 @@ export function buildNavTree(visible: NavItem[], userRole: string, userModules: 
       && (!s.requiresRoles || isAdmin || s.requiresRoles.includes(userRole))   // Olivier 29/11/2026 : une entrée ne s'affiche que si sa page l'ouvre
       && (!s.hiddenWhenFlag || !flags[s.hiddenWhenFlag])
       && (!s.onlyWhenFlag || !!flags[s.onlyWhenFlag])
-      && (!s.requiresModules || (isAdmin && !s.modulesStricts) || s.requiresModules.some(m => userModules.includes(m))),
+      && (!s.requiresModules || (isAdmin && !s.modulesStricts) || (isSuperadmin && !!s.superadminPasse) || s.requiresModules.some(m => userModules.includes(m))),
     )
     if (sections.length === 0) continue
     const order = Math.min(...sections.map(s => rank.get(s.requires) ?? Number.MAX_SAFE_INTEGER))

@@ -22,6 +22,8 @@ import MobileNavDrawer from './MobileNavDrawer'
 import NavPalette from './NavPalette'
 import AppNavMini from './AppNavMini'
 import MobileTabBar from './MobileTabBar'
+import ChromeVice, { VICE_TITRE } from './ChromeVice'
+import { buildNavTree } from './nav-tree'
 import MenuBasChauffeur from '@/components/chauffeur/MenuBasChauffeur'
 import WorkModeButton from './WorkModeButton'
 import { chauffeurModules, type WorkMode } from '@/lib/work-mode-view'
@@ -193,14 +195,21 @@ export default function AppShell({
   // NOUVEL onglet — l'écran courant reste en place. window.open est appelé dans
   // le geste clavier lui-même, jamais après un await (sinon bloqué en pop-up).
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // Bureau sans menu latéral (préversion bureau_v2, 29/11/2026) : pas pour un chauffeur ni en mode Chauffeur.
+  const bureauVice = espace.bureauVice && !menuChauffeur && !enChauffeur
   useEffect(() => {
+    if (bureauVice) {
+      const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(true) } }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }
     if (!navV2) return
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); window.open('/recherche', '_blank', 'noopener') }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navV2])
+  }, [navV2, bureauVice])
   const { theme, toggleTheme, mounted } = useTheme()
   const { onDuty, setOnDuty, isLockedByDuty } = useOnDutyPing()
   // GPS piloté par les attributions (économie batterie) — monté UNE seule fois
@@ -222,6 +231,53 @@ export default function AppShell({
       <NotificationsProvider userId={userId || null}>
         <div>{children}</div>
       </NotificationsProvider>
+    )
+  }
+
+  if (bureauVice) {
+    return (
+     <InShell.Provider value={true}>
+     <NotificationsProvider userId={userId || null}>
+      <WatchPairingBridge />
+      <EspecesAlert />
+      <div className="min-h-screen flex flex-col">
+        <ChromeVice
+          modules={buildNavTree(visibleNav, navRole, navModules, true, navFlags)}
+          badges={navBadges}
+          userName={userName}
+          onPalette={() => setPaletteOpen(true)}
+          onEspaces={() => setDrawerOpen(true)}
+          outils={<>{work.available && <WorkModeButton mode={work.mode} />}<DispatchAlertBadge userRole={navRole} /><TruckSwitcherIcon /></>}
+          profil={<>
+            <UserBlock userName={userName} userRole={userRole} userId={userId} userEmail={userEmail} />
+            <StatusToggle onDuty={onDuty} setOnDuty={setOnDuty} isLockedByDuty={isLockedByDuty} />
+            <FooterActions theme={theme} toggleTheme={toggleTheme} mounted={mounted} />
+          </>}
+        />
+        <MobileNavDrawer
+          open={drawerOpen} onClose={() => setDrawerOpen(false)}
+          userName={userName} userRole={navRole} userRoles={navRoles} userEmail={userEmail} userId={userId} userModules={navModules}
+          navBadges={navBadges} navV2={true} espaces={true} flags={navFlags} navNow={navNow} navFavs={navFavs}
+          onToggleFavorite={toggleFavorite} onOpenPalette={() => { setDrawerOpen(false); setPaletteOpen(true) }}
+        />
+        <NavPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} espaces={true} flags={navFlags}
+          items={visibleNav} userRole={navRole} userModules={navModules} now={navNow} badges={navBadges} />
+        <VehicleCheckBanner />
+        <TruckCheckPopup />
+        <FinesMonthlyRecap />
+        <main className="flex-1 min-w-0 pb-24 lg:pb-6">
+          {(title || headerExtra || ancienAff) && (
+            <div className="max-w-[1500px] mx-auto px-3 lg:px-6 pt-5 flex flex-wrap items-end gap-x-4 gap-y-2">
+              {title && <h1 className="text-ink text-3xl lg:text-4xl leading-none tracking-wide select-none" style={VICE_TITRE}>{title}</h1>}
+              {ancienAff && <span className="rounded-full bg-stone-200 text-stone-800 text-xs font-semibold px-2 py-0.5">Ancien affichage</span>}
+              {headerExtra && <div className="flex-1 min-w-0">{headerExtra}</div>}
+            </div>
+          )}
+          {children}
+        </main>
+      </div>
+     </NotificationsProvider>
+     </InShell.Provider>
     )
   }
 
