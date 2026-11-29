@@ -22,7 +22,7 @@ export interface EnteteDossierV2 {
   paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
   photos: string[]
   /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
-  reperes: { zone: string | null; place: string | null; entree: string | null; nuits: number | null; cle: string | null; policeZone: string | null; policier: string | null }
+  reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; cle: string | null; policeZone: string | null; policier: string | null }
   fiche: { libelle: string; valeur: string }[]
 }
 
@@ -93,6 +93,7 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   const { data: gard } = auParc && !m.parked_at ? await sb.from('incoming_missions').select('parked_at, received_at').in('id', ids).not('parked_at', 'is', null).order('parked_at').limit(1) : { data: [] }
   const entreeIso = m.parked_at || (gard as any[])?.[0]?.parked_at || null
   const reperes = {
+    cleCode: (m.key_location || m.saisie_key_hook) ? { loc: m.key_location || null, hook: m.saisie_key_hook || null } : null,
     zone: auParc ? (m.parc_zone_key || null) : null,
     place: auParc ? ([m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ') || null) : null,
     entree: auParc ? jour(entreeIso) : null,

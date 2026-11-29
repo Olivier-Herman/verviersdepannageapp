@@ -5,6 +5,7 @@
 //  - à gauche : le véhicule (photo, fiche d'identité) et « ce qu'il faut pour sortir » ;
 //  - à droite : le paiement (tampon, montant à encaisser sans le détail des prix).
 import { Fragment } from 'react'
+import { KeyTag } from '@/components/missions/KeyInfoCard'
 import { PhotoPrincipale, Vignettes } from './PhotosDossier'
 import type { EnteteDossierV2 as Donnees } from '@/lib/dossier/entete-v2'
 
@@ -74,6 +75,8 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
                 {/* Étiquette du parc en haut à droite, repères alignés à droite dessous (Olivier 29/11). */}
                 {(d.reperes.zone || d.reperes.policeZone || d.reperes.policier) && (
                   <div className="shrink-0 flex flex-col items-end gap-1 text-right">
+                    {(d.reperes.zone || d.reperes.cleCode) && <div className="flex items-start gap-2">
+                    {d.reperes.cleCode && <KeyTag keyLocation={d.reperes.cleCode.loc} hook={d.reperes.cleCode.hook} />}
                     {d.reperes.zone && (
                       <div className="rounded-xl bg-amber-400 text-gray-900 px-3 py-1 text-center min-w-[64px]">
                         <span className="block text-[10px] font-bold uppercase tracking-wider">Zone</span>
@@ -81,6 +84,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
                         {d.reperes.place && <span className="block text-[10px] font-semibold">{d.reperes.place}</span>}
                       </div>
                     )}
+                    </div>}
                     {d.reperes.policeZone && <span className="text-sm font-semibold text-ink">{d.reperes.policeZone}</span>}
                     {d.reperes.policier && <span className="text-sm text-ink-secondary">👮 {d.reperes.policier}</span>}
                     {d.reperes.entree && <span className="text-xs text-ink-muted">au parc depuis le {d.reperes.entree}{d.reperes.nuits != null ? ` · ${d.reperes.nuits} nuit${d.reperes.nuits > 1 ? 's' : ''}` : ''}</span>}

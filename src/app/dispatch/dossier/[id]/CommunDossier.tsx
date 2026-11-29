@@ -115,28 +115,18 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
       {auParc && (
-        <Bloc ico="🅿️" titre="Au parc" teinte="#ffb347" large>
-          <div className="grid grid-cols-1 md:grid-cols-[auto_minmax(0,1fr)_auto] gap-4 items-center">
-            <div className="rounded-2xl bg-amber-400 text-gray-900 px-5 py-3 text-center min-w-[120px]">
-              <span className="block text-xs font-bold uppercase tracking-wider">Zone</span>
-              <b className="block text-5xl leading-none" style={VICE}>{m.parc_zone_key || '—'}</b>
-              {place && <span className="block text-xs font-semibold mt-1">{place}</span>}
-            </div>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-ink-muted">Entrée au parc</dt><dd className="text-ink font-semibold">{jour(m.parked_at || entree) || '—'}</dd>
-              <dt className="text-ink-muted">Sortie du parc</dt><dd className="text-ink font-semibold">{jour(m.parc_exit_at) || 'toujours au parc'}</dd>
-              <dt className="text-ink-muted">Clé</dt><dd className="text-ink font-semibold flex items-center gap-2">
-                <KeyTag keyLocation={m.key_location} hook={m.saisie_key_hook} />
-                <span>{m.saisie_key_hook ? `crochet ${m.saisie_key_hook}` : KEY_LOC[String(m.key_location || '')] || 'non renseignée'}</span></dd>
-            </dl>
+        <Bloc ico="🅿️" titre="Au parc" teinte="#ffb347">
+          {/* Zone, entrée et clé sont dans la carte du véhicule, en haut (Olivier 29/11 : ne pas doubler l'info). */}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm text-ink-muted">Sortie du parc : <b className="text-ink">{jour(m.parc_exit_at) || 'toujours au parc'}</b></span>
             {fourriere && (
-              <div className="flex flex-wrap md:flex-col gap-2">
+              <span className="ml-auto flex flex-wrap gap-2">
                 <button type="button" onClick={() => setTransfert(true)} className="h-11 px-4 rounded-xl border bg-surface-2 text-ink font-semibold">🔄 Transférer de zone</button>
                 <PrintLabelButton missionId={m.id} />
-              </div>
+              </span>
             )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
+          <div className="grid grid-cols-1 gap-2 mt-3">
             <Interrupteur missionId={m.id} champ="storage_waived" valeur={!!m.storage_waived} libelle="Pas de gardiennage" aide="Aucune nuit ne sera facturée pour ce véhicule." />
             <Interrupteur missionId={m.id} champ="redelivery_wait" valeur={!!m.redelivery_wait} libelle="Relivraison en attente" aide="Adresse connue, mais on nous demande d’attendre : le gardiennage continue." />
           </div>
@@ -154,7 +144,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
       )}
 
       {saisie && (
-        <Bloc ico="⚖️" titre="Saisie : réquisitoire, levée, Domaine" teinte="#c39bff" large>
+        <Bloc ico="⚖️" titre="Saisie : réquisitoire, levée, Domaine" teinte="#c39bff">
           <SaisiePanel mission={m} forceSaisie={fiche.parcZoneType === 'saisie' && !SAISIE.includes(String(m.source || ''))} onChanged={refresh} />
         </Bloc>
       )}
