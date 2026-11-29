@@ -6,7 +6,8 @@
 // police (zone, policier), saisie (réquisitoire, levée, Domaine), contrôle de sortie, visiteurs, contacts et appels,
 // documents, abandon et vente, historique de tout le dossier. Les composants sont ceux de la fiche : mêmes boutons,
 // mêmes enregistrements. Lecture et écriture comme sur la fiche racine.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import OfficerAutocomplete from '@/components/missions/OfficerAutocomplete'
 import { useRouter } from 'next/navigation'
 import SaisiePanel from '@/components/missions/SaisiePanel'
 import VisitorsPanel from '@/components/caisse/VisitorsPanel'
@@ -35,12 +36,14 @@ function Bloc({ ico, titre, teinte, children, large }: { ico: string; titre: str
 }
 
 function Interrupteur({ missionId, champ, valeur, libelle, aide }: { missionId: string; champ: string; valeur: boolean; libelle: string; aide: string }) {
+  const router = useRouter()
   const [v, setV] = useState(valeur)
+  useEffect(() => { setV(valeur) }, [valeur])
   const [busy, setBusy] = useState(false)
   const basculer = async () => {
     setBusy(true)
     const r = await fetch(`/api/missions/${missionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [champ]: !v }) }).catch(() => null)
-    if (r?.ok) setV(!v)
+    if (r?.ok) { setV(!v); router.refresh() }
     setBusy(false)
   }
   return (
@@ -51,19 +54,42 @@ function Interrupteur({ missionId, champ, valeur, libelle, aide }: { missionId: 
   )
 }
 
-function ChampPolice({ missionId, champ, valeur, libelle }: { missionId: string; champ: string; valeur: string; libelle: string }) {
-  const [v, setV] = useState(valeur)
-  const [etat, setEtat] = useState<'' | 'ok' | 'err'>('')
-  const sauver = async () => {
-    if (v === valeur) return
-    const r = await fetch(`/api/missions/${missionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [champ]: v.trim() || null }) }).catch(() => null)
-    setEtat(r?.ok ? 'ok' : 'err')
+// Police : MÊMES champs que la fiche (liste des zones, recherche du policier dans les contacts de la zone, policier relié
+// à la fiche) ; chaque changement s'enregistre sur la fiche racine puis la page se relit (Olivier 29/11 : « les champs
+// doivent réagir comme ceux de la fiche, agir sur la fiche, se synchroniser »).
+function BlocPoliceChamps({ missionId, zone, policier, onSaved }: { missionId: string; zone: string; policier: string; onSaved: () => void }) {
+  const [zones, setZones] = useState<{ name: string; odoo_company_id: number | null }[]>([])
+  const [z, setZ] = useState(zone)
+  const [nom, setNom] = useState(policier)
+  const [etat, setEtat] = useState('')
+  const minuteur = useRef<any>(null)
+  const nomRef = useRef(policier)
+  useEffect(() => { fetch('/api/police-zones').then(r => r.json()).then(d => setZones(Array.isArray(d?.zones) ? d.zones : [])).catch(() => {}) }, [])
+  useEffect(() => { setZ(zone) }, [zone])
+  useEffect(() => { setNom(policier) }, [policier])
+  const patch = async (champs: Record<string, any>) => {
+    setEtat('Enregistrement…')
+    const r = await fetch(`/api/missions/${missionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(champs) }).catch(() => null)
+    setEtat(r?.ok ? 'Enregistré' : 'Non enregistré, réessaie')
+    if (r?.ok) onSaved()
   }
+  const companyId = zones.find(x => x.name === z)?.odoo_company_id ?? null
   return (
-    <label className="block">
-      <span className="text-xs text-ink-muted">{libelle}{etat === 'ok' ? ' · enregistré' : etat === 'err' ? ' · non enregistré' : ''}</span>
-      <input value={v} onChange={e => { setV(e.target.value); setEtat('') }} onBlur={sauver} className="mt-1 w-full h-11 rounded-xl border bg-surface-2 px-3 text-ink" />
-    </label>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label className="block text-ink-secondary text-xs font-medium mb-1" htmlFor={`pz-${missionId}`}>Zone de police</label>
+        <select id={`pz-${missionId}`} value={z} onChange={e => { setZ(e.target.value); patch({ police_zone: e.target.value || null, officer_partner_id: null }) }}
+          className="w-full h-11 bg-surface border border-strong rounded-xl px-3 text-ink text-sm outline-none focus:border-brand">
+          <option value="">— Choisir —</option>
+          {zones.map(x => <option key={x.name} value={x.name}>{x.name}</option>)}
+          {z && !zones.some(x => x.name === z) && <option value={z}>{z}</option>}
+        </select>
+      </div>
+      <OfficerAutocomplete label="Nom du policier" value={nom} companyId={companyId}
+        onChange={v => { setNom(v); nomRef.current = v; clearTimeout(minuteur.current); minuteur.current = setTimeout(() => patch({ officer_name: v.trim() || null }), 900) }}
+        onPickPartner={id => { clearTimeout(minuteur.current); patch({ officer_partner_id: id, officer_name: nomRef.current.trim() || null }) }} />
+      {etat && <p className="sm:col-span-2 text-xs text-ink-muted">{etat}</p>}
+    </div>
   )
 }
 
@@ -123,10 +149,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
 
       {police && (
         <Bloc ico="🚓" titre="Police" teinte="#ff4d5e">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <ChampPolice missionId={m.id} champ="police_zone" valeur={m.police_zone || ''} libelle="Zone de police" />
-            <ChampPolice missionId={m.id} champ="officer_name" valeur={m.officer_name || ''} libelle="Policier" />
-          </div>
+          <BlocPoliceChamps missionId={m.id} zone={m.police_zone || ''} policier={m.officer_name || ''} onSaved={refresh} />
         </Bloc>
       )}
 
