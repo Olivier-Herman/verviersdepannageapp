@@ -26,7 +26,11 @@ function salut(d: Date) {
   return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'
 }
 
-export default function AccueilBureau({ d, prenom }: { d: Donnees; prenom: string }) {
+export type ActionBureau = { id: string; label: string; subtitle: string; href: string; icon: string }
+// Teintes des tuiles d'action, dans l'ordre (menu de jeu, comme l'accueil des chauffeurs).
+const TEINTES_ACTIONS = ['#ff2e88', '#3dff8a', '#2de2e6', '#ffb347', '#c39bff', '#ff4d5e', '#ffd23f', '#6fb0ff']
+
+export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees; prenom: string; actions?: ActionBureau[] }) {
   const { data: session } = useSession()
   const u = (session?.user || {}) as any
   const [flags, setFlags] = useState<Record<string, boolean>>({})
@@ -76,6 +80,27 @@ export default function AccueilBureau({ d, prenom }: { d: Donnees; prenom: strin
           </div>
         </div>
       </section>
+
+      {/* Mes fonctions (Olivier 30/11/2026) : celles de l'ancien tableau de bord, en grandes tuiles comme le menu de jeu
+          des chauffeurs — d'abord pour le téléphone, où il n'y a pas de barre d'espaces. */}
+      {actions.length > 0 && (
+        <section>
+          <h2 className="text-2xl tracking-wide text-ink" style={VICE_TITRE}>MES FONCTIONS</h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mt-3">
+            {actions.map((a, i) => {
+              const k = TEINTES_ACTIONS[i % TEINTES_ACTIONS.length]
+              return (
+                <Link key={a.id} href={a.href} className="min-h-[112px] rounded-2xl border bg-surface p-3.5 flex flex-col gap-1 hover:-translate-y-0.5 transition-transform active:scale-[0.98]"
+                  style={{ borderTop: `5px solid ${k}`, boxShadow: `inset 0 0 0 1px ${k}22` }}>
+                  <span className="text-3xl leading-none" aria-hidden>{a.icon}</span>
+                  <b className="text-lg leading-tight tracking-wide text-ink mt-1" style={VICE_TITRE}>{a.label.toUpperCase()}</b>
+                  {a.subtitle && <small className="text-xs text-ink-secondary leading-snug line-clamp-2">{a.subtitle}</small>}
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="grid lg:grid-cols-2 gap-4">
         <section className="bg-surface border rounded-2xl p-4">
