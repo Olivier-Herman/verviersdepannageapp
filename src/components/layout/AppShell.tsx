@@ -486,7 +486,9 @@ export default function AppShell({
         <FinesMonthlyRecap />
 
         {/* Contenu */}
-        <main className={`flex-1 overflow-y-auto ${navV2 && navNow.length > 0 ? 'pb-20 lg:pb-0' : ''}`}>
+        {/* Barre du bas chauffeur : la page lui réserve sa hauteur, sinon le dernier bouton (« Valider » de l'encaissement)
+            passait dessous (Olivier 30/11/2026). */}
+        <main className={`flex-1 overflow-y-auto ${menuChauffeur ? 'pb-[calc(env(safe-area-inset-bottom,0px)+104px)] lg:pb-0' : navV2 && navNow.length > 0 ? 'pb-20 lg:pb-0' : ''}`}>
           {pageAvecNav}
         </main>
       </div>
