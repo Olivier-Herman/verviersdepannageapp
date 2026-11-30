@@ -40,7 +40,11 @@ export async function lireAccueilBureau(): Promise<AccueilBureau> {
     const etape = m.status === 'delivering' ? 5 : m.loaded_at ? 4 : m.on_site_at ? 3 : m.on_way_at ? 2 : m.accepted_at ? 1 : 0
     enRoute.push({ id: m.id, plaque: m.vehicle_plate, vehicule, ville: m.incident_city, chauffeur: nom(m.assigned_to), source: s?.label || m.source, couleur: s?.display_color || null, etape, depuis: m.assigned_at || m.received_at })
   }
+  // « À facturer » = le chiffre de l'onglet À facturer (dossiers hors Touring, même cache que la pastille du menu), et non
+  // plus les fiches brutes : l'accueil disait 71 là où l'onglet disait 9 (vérification du bureau revu, 30/11/2026).
+  const { readTodoCount } = await import('@/lib/dossier/todo-count')
+  const todo = await readTodoCount(sb).catch(() => null)
   let retenus = 0, libres = 0
   for (const v of (parc || []) as any[]) etatSortie(v).etat === 'retenu' ? retenus++ : libres++
-  return { enRoute, aAttribuer: aAttribuer.slice(0, 6), retenus, libres, aFacturer: aFacturer || 0, aAttribuerNb: aAttribuer.length }
+  return { enRoute, aAttribuer: aAttribuer.slice(0, 6), retenus, libres, aFacturer: todo ? todo.count : (aFacturer || 0), aAttribuerNb: aAttribuer.length }
 }

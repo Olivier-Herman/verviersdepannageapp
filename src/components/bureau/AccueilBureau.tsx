@@ -150,7 +150,11 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
                 <span className="text-3xl" aria-hidden>{m.icon}</span>
                 <h3 className="text-xl sm:text-2xl tracking-wide text-ink mt-1 break-words" style={VICE_TITRE}>{m.label.toUpperCase()}</h3>
                 <ul className="mt-2 space-y-0.5 text-sm">
-                  {(chiffres[m.key] || [['Écrans', m.visibleSections.length]]).map(([l, v]) => <li key={l} className="flex justify-between gap-2 text-ink-secondary"><span>{l}</span><b className="text-ink">{v}</b></li>)}
+                  {/* Espaces sans chiffre dédié : les pastilles de leurs onglets (mêmes chiffres que le menu), sinon « rien en attente ». */}
+                  {(chiffres[m.key] || (() => {
+                    const l = m.visibleSections.filter(x => (badges[x.href] || 0) > 0).slice(0, 3).map(x => [x.label, badges[x.href]] as [string, number])
+                    return l.length ? l : [['Rien en attente', '✓'] as [string, string]]
+                  })()).map(([l, v]) => <li key={l} className="flex justify-between gap-2 text-ink-secondary min-w-0"><span className="truncate">{l}</span><b className="text-ink shrink-0">{v}</b></li>)}
                 </ul>
               </Link>
             )

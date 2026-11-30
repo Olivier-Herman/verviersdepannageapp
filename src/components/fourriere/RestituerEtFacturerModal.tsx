@@ -308,7 +308,7 @@ export default function RestituerEtFacturerModal({ mission, onClose, onSuccess }
     if (!createName.trim()) { setError('Nom requis'); return }
     if (!runPrecheckConfirms()) return
     setStep('submitting')
-    setActionMsg('Création du client dans Odoo...')
+    setActionMsg('Création du client dans l’ERP...')
     setError(null)
     try {
       const createRes = await fetch('/api/odoo/create-client', {
@@ -399,7 +399,7 @@ export default function RestituerEtFacturerModal({ mission, onClose, onSuccess }
                   <p className="text-ink-muted text-xs mt-0.5">Toucher pour facturer à ce client</p>
                 </button>
               )}
-              <p className="text-xs text-ink-muted">Ou recherche un autre client dans Odoo (nom et prénom inversés sont aussi essayés).</p>
+              <p className="text-xs text-ink-muted">Ou recherche un autre client dans l’ERP (nom et prénom inversés sont aussi essayés).</p>
               <div>
                 <label className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-1 block">
                   Nom du client
@@ -416,7 +416,7 @@ export default function RestituerEtFacturerModal({ mission, onClose, onSuccess }
               <button onClick={doSearch} disabled={searching || !searchName.trim()}
                 className="w-full py-2.5 bg-brand hover:bg-brand-hover text-white rounded-lg text-sm font-semibold transition disabled:opacity-50 flex items-center justify-center gap-2">
                 {searching ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                {searching ? 'Recherche...' : 'Rechercher dans Odoo'}
+                {searching ? 'Recherche...' : 'Rechercher dans l’ERP'}
               </button>
               <button onClick={() => { setCreateName(searchName.trim()); setStep('create') }}
                 className="w-full py-2 bg-surface-2 hover:bg-surface-hover border text-ink-secondary hover:text-ink rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2">

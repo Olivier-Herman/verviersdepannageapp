@@ -217,6 +217,8 @@ body {
      La police est appliquée via la classe `font-sans` sur <body> dans layout.tsx
      (qui résout vers var(--font-body) = Inter via next/font). */
   background: var(--bg-page-gradient);
+  /* Le dégradé reste calé sur l'écran : sur une page longue, il s'arrêtait vers 1000 px avec une autre teinte dessous (30/11/2026). */
+  background-attachment: fixed;
   color: var(--text-primary);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;

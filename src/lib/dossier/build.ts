@@ -355,7 +355,7 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
   }
   // Une facture Odoo encore en brouillon n'a pas de numéro : on la désigne par
   // son id Odoo jusqu'à ce que le cron verify-invoices ramène le numéro posté.
-  const refOf = (it: any) => it.invoice_number || (it.invoice_odoo_id ? `brouillon Odoo #${it.invoice_odoo_id}` : it.odoo_quote_id ? `devis Odoo #${it.odoo_quote_id}` : null)
+  const refOf = (it: any) => it.invoice_number || (it.invoice_odoo_id ? `brouillon ERP #${it.invoice_odoo_id}` : it.odoo_quote_id ? `devis ERP #${it.odoo_quote_id}` : null)
   const ODOO_URL = process.env.ODOO_URL || ''
   const draftUrl = (id: number) => ODOO_URL ? `${ODOO_URL}/web#id=${id}&model=account.move&view_type=form` : null
   const itemsBy: Record<string, any[]> = {}
@@ -498,7 +498,7 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
     const billedRefs = Array.from(new Set([
       // La part d'une assistance sous garantie n'est pas « la » facture du groupe : le solde client reste à facturer.
       ...billedItems.filter(it => it.kind !== 'GARANTIE').map(refOf).filter(Boolean),
-      ...(m.invoice_number ? [m.invoice_number] : (m.invoice_odoo_id && !billedItems.length ? [`brouillon Odoo #${m.invoice_odoo_id}`] : autoFact ? ['auto-facturation'] : [])),
+      ...(m.invoice_number ? [m.invoice_number] : (m.invoice_odoo_id && !billedItems.length ? [`brouillon ERP #${m.invoice_odoo_id}`] : autoFact ? ['auto-facturation'] : [])),
     ])) as string[]
 
     let amount = 0, note: string | null = null, nothing: string | null = null, days: number | null = null, amountUnknown = false
@@ -924,14 +924,14 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
       const e = (invMap[m.invoice_number] ||= { number: m.invoice_number, covers: new Set(), client: m.billed_to_name || null, amount: 0, at: m.invoiced_at || null, url: m.invoice_url || (m.invoice_odoo_id ? draftUrl(m.invoice_odoo_id) : null), ...payOf(m.invoice_number, m.invoice_odoo_id ? Number(m.invoice_odoo_id) : null) })
       e.covers.add(l.letter); e.amount = r2(e.amount + l.amount_htva); if (!e.url && m.invoice_url) e.url = m.invoice_url
     } else if (!m?.invoice_number && m?.invoice_odoo_id && !items0.length) {
-      const ref = `brouillon Odoo #${m.invoice_odoo_id}`
+      const ref = `brouillon ERP #${m.invoice_odoo_id}`
       const e = (invMap[ref] ||= { number: ref, covers: new Set(), client: m.billed_to_name || null, amount: 0, at: m.invoice_created_at || null, url: draftUrl(m.invoice_odoo_id), ...PAY0 })
       e.covers.add(l.letter); e.amount = r2(e.amount + l.amount_htva)
     }
   }
   const invoicesOut = Object.values(invMap).map(e => ({ ...e, covers: Array.from(e.covers).sort() }))
   // Dossier payé = au moins une facture et toutes soldées (les brouillons ne comptent pas comme factures).
-  const realInv = invoicesOut.filter(i => !/^brouillon Odoo/i.test(i.number))
+  const realInv = invoicesOut.filter(i => !/^brouillon (ERP|Odoo)/i.test(i.number))
   const allPaid = realInv.length > 0 && realInv.every(i => !!i.paid_at)
   const paidAt = allPaid ? realInv.map(i => i.paid_at!).sort().pop() || null : null
 

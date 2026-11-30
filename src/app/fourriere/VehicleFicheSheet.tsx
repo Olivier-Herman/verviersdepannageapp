@@ -336,7 +336,7 @@ function FicheContent({ fiche, userModules, userRole, router, onClose, onChanged
         </div>
         {/* Olivier 2026-06-04 : module fourriere uniquement.
             Ouvre RestituerEtFacturerModal :
-            1) Recherche client Odoo, ou creation si pas trouve (avec Google Maps)
+            1) Recherche client, ou creation si pas trouve (avec Google Maps)
             2) PATCH mission avec billed_to + infos client
             3) force-status to_invoice
             4) redirect /facturation?q=<num> */}
@@ -380,7 +380,7 @@ function FicheContent({ fiche, userModules, userRole, router, onClose, onChanged
             <a href={`${process.env.NEXT_PUBLIC_ODOO_URL || ''}/web#id=${m.odoo_vehicle_id}&model=fleet.vehicle&view_type=form`}
               target="_blank" rel="noreferrer"
               className="flex items-center gap-1.5 px-3 py-1.5 text-ink-muted hover:text-ink text-xs transition">
-              <ExternalLink size={12} /> Fiche véhicule Odoo
+              <ExternalLink size={12} /> Fiche véhicule ERP
             </a>
           )}
         </div>

@@ -30,7 +30,7 @@ export interface EnteteDossierV2 {
 
 export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean, sorti = false): Promise<EnteteDossierV2 | null> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name, billed_to_id, billed_to_name')
+    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name, billed_to_id, billed_to_name, zone_t_at')
     .eq('id', rootId).maybeSingle()
   if (!m) return null
   const ids = missionIds.length ? missionIds : [rootId]
@@ -63,7 +63,10 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
 
   const fmt = (n: number) => n.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
   let paiement: EnteteDossierV2['paiement']
-  if (estSaisie(m) && m.levee_saisie_payer !== 'client' && !(e.etat === 'libre' && totaux.due_tvac > 0.005))
+  // Payé d'abord : une saisie dont le client a réglé sa facture n'est plus « frais de justice, rien à réclamer »
+  // (vérification du 30/11/2026, 16NPLT : facture 2026/10/027 soldée).
+  if (paye) paiement = { genre: 'paye', titre: 'PAYÉ', montant: null, detail: 'Dossier réglé.' }
+  else if (estSaisie(m) && m.levee_saisie_payer !== 'client' && !(e.etat === 'libre' && totaux.due_tvac > 0.005))
     paiement = { genre: 'frais_justice', titre: 'FRAIS DE JUSTICE', montant: null, detail: 'Porté sur l’état de frais : rien à réclamer à la personne.' }
   // isAssistanceSource laisse passer les fiches parc, garage, inconnues ou reprises d'Odoo : elles montrent leur montant réel.
   // Olivier 30/11/2026 (2DCN251) : un accident police repris par une assistance garde sa source, seuls le payeur et le
@@ -71,7 +74,6 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   else if ((isAssistanceSource(m.source) && !/^(legacy|fourriere|garage|unknown)/.test(String(m.source || '')))
     || (m.billed_to_id && (await assistancePartnerIds(sb)).has(Number(m.billed_to_id))))
     paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: `Pris en charge par ${m.billed_to_id && !isAssistanceSource(m.source) && m.billed_to_name ? m.billed_to_name : 'l’assistance'} : rien à réclamer au client.` }
-  else if (paye) paiement = { genre: 'paye', titre: 'PAYÉ', montant: null, detail: 'Dossier réglé.' }
   // Garage payeur (Car Avenue, EBAC, Centracar… : sources « garage » hors « clients du garage » qui paient sur place) :
   // le dossier se facture au garage, rien à encaisser (Olivier 30/11/2026, 10240330 : « non payé, à facturer et pas à
   // encaisser »). La famille vient du catalogue des sources (étiquette encaissement_chauffeur), pas d'une liste en dur.
@@ -123,7 +125,8 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     zone: auParc ? (m.parc_zone_key || null) : null,
     place: auParc ? ([m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ') || null) : null,
     entree: auParc || sorti ? jour(entreeIso2) : null,
-    nuits: auParc && !sorti && entreeIso ? nightsBetween(entreeIso) : null,
+    // Zone T (chez le garagiste) : le gardiennage est arrêté, pas de compteur de nuits (vérification du 30/11/2026, 16NPLT).
+    nuits: auParc && !sorti && entreeIso && !m.zone_t_at ? nightsBetween(entreeIso) : null,
     sortie: sorti ? jour(sortieIso) : null,
     cle: [cleLibelle, keyHook ? `crochet ${keyHook}` : null].filter(Boolean).join(' · ') || null,
     cleManque: auParc && !sorti && !keyLoc && !keyHook,

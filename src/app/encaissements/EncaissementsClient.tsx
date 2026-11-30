@@ -149,7 +149,7 @@ export default function EncaissementsClient({
           className="bg-surface border border rounded-xl px-3 py-2 text-ink-muted text-xs outline-none appearance-none">
           <option value="">Tous types</option>
           <option value="intervention">Encaissements app</option>
-          <option value="odoo_payment">Encaissements Odoo</option>
+          <option value="odoo_payment">Encaissements enregistrés</option>
           <option value="advance">Avances de fonds</option>
           <option value="transfer">Transferts</option>
         </select>
@@ -182,7 +182,7 @@ export default function EncaissementsClient({
           <p className="text-success text-lg font-bold">+{formatEur(totalEncaissements)}</p>
         </div>
         <div className="bg-surface-2 rounded-xl p-3 border border">
-          <p className="text-ink-muted text-xs">Encaissements Odoo</p>
+          <p className="text-ink-muted text-xs">Encaissements enregistrés</p>
           <p className="text-success text-lg font-bold">+{formatEur(totalOdoo)}</p>
         </div>
         <div className="bg-surface-2 rounded-xl p-3 border border">
@@ -236,7 +236,7 @@ export default function EncaissementsClient({
                     ) : entry.type === 'odoo_payment' ? (
                       <span className="text-info text-xs font-semibold bg-info-soft
                                        px-2 py-0.5 rounded-full border border-info/30">
-                        🏦 Odoo {entry.odoo_status === 'pending' ? '⏳' : ''}
+                        🏦 ERP {entry.odoo_status === 'pending' ? '⏳' : ''}
                       </span>
                     ) : entry.type === 'transfer_out' ? (
                       <span className="text-critical text-xs font-semibold bg-critical-soft
@@ -318,7 +318,7 @@ export default function EncaissementsClient({
                     ) : entry.type === 'odoo_payment' ? (
                       <span className="text-info text-xs font-semibold bg-info-soft
                                        px-2 py-0.5 rounded-full border border-info/30">
-                        🏦 Odoo {entry.odoo_status === 'pending' ? '⏳' : ''}
+                        🏦 ERP {entry.odoo_status === 'pending' ? '⏳' : ''}
                       </span>
                     ) : entry.type === 'transfer_out' ? (
                       <span className="text-critical text-xs font-semibold bg-critical-soft
@@ -350,7 +350,7 @@ export default function EncaissementsClient({
               <div className="flex items-center justify-between">
                 <p className="text-ink-muted text-xs">
                   {entry.type === 'advance'      ? (entry.notes || 'Avance de fonds')
-                  : entry.type === 'odoo_payment' ? (entry.notes || 'Paiement Odoo sans facture')
+                  : entry.type === 'odoo_payment' ? (entry.notes || 'Paiement sans facture')
                   :                                 (entry.client_name || 'Client inconnu')}
                 </p>
                 <p className="text-ink-faint text-xs">{PAYMENT_LABELS[entry.payment_mode] || entry.payment_mode}</p>
@@ -375,7 +375,7 @@ export default function EncaissementsClient({
               <div>
                 <h2 className="text-ink font-bold text-lg">
                   {selected.type === 'advance'                                ? 'Avance de fonds'
-                  : selected.type === 'odoo_payment'                          ? `Paiement Odoo${selected.notes ? ' — ' + selected.notes : ''}`
+                  : selected.type === 'odoo_payment'                          ? `Paiement${selected.notes ? ' — ' + selected.notes : ''}`
                   : selected.type === 'transfer_out'                          ? '📤 Transfert sortant'
                   : selected.type === 'transfer_in'                           ? '📥 Transfert entrant'
                   :                                                             selected.reference}
@@ -396,12 +396,12 @@ export default function EncaissementsClient({
 
             {[
               ['Type',      selected.type === 'advance'                          ? '📄 Avance de fonds'
-                          : selected.type === 'odoo_payment'                     ? `🏦 Encaissement Odoo${selected.odoo_status === 'pending' ? ' (en cours de traitement)' : ''}`
+                          : selected.type === 'odoo_payment'                     ? `🏦 Encaissement ERP${selected.odoo_status === 'pending' ? ' (en cours de traitement)' : ''}`
                           : selected.type === 'transfer_out'                     ? '📤 Transfert vers un collègue'
                           : selected.type === 'transfer_in'                      ? '📥 Transfert reçu d\'un collègue'
                           :                                                        '💳 Encaissement'],
               ['Détails',   (selected.type === 'transfer_out' || selected.type === 'transfer_in') ? (selected.notes || null) : null],
-              ['Référence Odoo', selected.type === 'odoo_payment' ? selected.notes : null],
+              ['Référence ERP', selected.type === 'odoo_payment' ? selected.notes : null],
               ['Véhicule',  selected.plate ? `${selected.plate}${selected.brand_text ? ` — ${selected.brand_text} ${selected.model_text}` : ''}` : null],
               ['Motif',     selected.motif_text],
               ['Paiement',  PAYMENT_LABELS[selected.payment_mode] || selected.payment_mode],
@@ -442,7 +442,7 @@ export default function EncaissementsClient({
                   <div className="space-y-3">
                     <p className="text-xs text-ink-muted leading-relaxed">
                       Suppression définitive. La caisse du chauffeur est corrigée
-                      {selected.synced_to_odoo ? ', le devis Odoo est annulé' : ''}
+                      {selected.synced_to_odoo ? ', le devis est annulé' : ''}
                       {selected.mission_id ? ', la mission est recalculée' : ''}.
                       {!['cash', 'unpaid', ''].includes(selected.payment_mode) && (
                         <span className="text-critical"> ⚠ Un paiement carte n’est PAS remboursé automatiquement.</span>

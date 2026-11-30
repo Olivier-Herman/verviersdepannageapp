@@ -61,7 +61,13 @@ export default function ChromeVice({ modules, badges, userName, onPalette, onEsp
     return best
   }, [espaces, path])
   const lien = (m: BuiltModule) => m.visibleSections[0]?.href || m.href || '/dashboard'
-  const compte = (m: BuiltModule) => (m.visibleSections.length ? m.visibleSections : [{ href: m.href || '' } as NavSection]).reduce((n, s) => n + (badges[s.href] || 0), 0)
+  // Total de l'espace = somme des pastilles de SES onglets, chaque travail compté une fois : un onglet parent (/facturation)
+  // ne s'ajoute pas à son sous-onglet qui compte la même chose (/facturation/dossiers) — 30/11/2026, compteurs incohérents.
+  const compte = (m: BuiltModule) => {
+    const secs = m.visibleSections.length ? m.visibleSections : [{ href: m.href || '' } as NavSection]
+    return secs.filter(s => !secs.some(o => o.href !== s.href && o.href.startsWith(s.href + '/') && (badges[o.href] || 0) > 0))
+      .reduce((n, s) => n + (badges[s.href] || 0), 0)
+  }
 
   const [ouvert, setOuvert] = useState(false)
   const refProfil = useRef<HTMLDivElement>(null)
@@ -78,7 +84,7 @@ export default function ChromeVice({ modules, badges, userName, onPalette, onEsp
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b safe-top">
+      <header className="sticky top-0 z-30 bg-surface backdrop-blur border-b safe-top">
         <div className="max-w-[1500px] mx-auto px-3 lg:px-6 h-16 flex items-center gap-3 min-w-0">
           <Link href="/dashboard" aria-label="Accueil" className="shrink-0 text-2xl leading-none tracking-wide text-ink" style={VICE_TITRE}>
             VD<span className="text-brand">SOFT</span>
@@ -93,7 +99,7 @@ export default function ChromeVice({ modules, badges, userName, onPalette, onEsp
                   style={{ ['--k' as any]: TEINTE[m.key] || 'rgb(var(--brand-rgb))' }}
                   className={`relative shrink-0 inline-flex items-center gap-1.5 h-11 px-3 rounded-xl text-[15px] font-semibold transition-colors ${actif ? 'bg-surface-2 text-ink shadow-[inset_0_-3px_0_var(--k)]' : 'text-ink-secondary hover:text-ink hover:bg-surface-hover'}`}>
                   <span aria-hidden>{m.icon}</span>{m.label}
-                  {n > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-brand text-white text-[11px] font-bold grid place-items-center">{n > 99 ? '99+' : n}</span>}
+                  {n > 0 && <span title={`${n} à traiter dans ${m.label} (total des onglets)`} className="min-w-[20px] h-5 px-1.5 rounded-full bg-brand text-white text-[11px] font-bold grid place-items-center">{n > 99 ? '99+' : n}</span>}
                 </Link>
               )
             })}
@@ -145,7 +151,7 @@ export default function ChromeVice({ modules, badges, userName, onPalette, onEsp
       </header>
 
       {/* Barre du bas (téléphone). */}
-      <nav aria-label="Raccourcis" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t grid grid-flow-col auto-cols-fr pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Raccourcis" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface backdrop-blur border-t grid grid-flow-col auto-cols-fr pb-[env(safe-area-inset-bottom)]">
         {[
           { k: 'accueil', i: '🏠', l: 'Accueil', href: '/dashboard', actif: path === '/dashboard' },
           { k: 'operations', i: '📡', l: 'Dispatch', href: espaces.find(m => m.key === 'operations') ? lien(espaces.find(m => m.key === 'operations')!) : null, actif: courant?.m.key === 'operations' },

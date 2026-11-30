@@ -1736,7 +1736,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
             ? t('police_v2.collect_btn')
             : `${cfg!.icon} ${t('create_mission.create_mission_btn')}`
         return (
-          <div className="fixed bottom-0 left-0 right-0 bg-surface/95 border-t border px-4 py-4 shadow-lg">
+          <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border px-4 py-4 shadow-lg">
             <button onClick={handleSubmit} disabled={loading}
               className={`w-full py-4 ${cfg!.color} disabled:opacity-50 text-white font-bold rounded-2xl text-base shadow-md`}>
               {submitLabel}

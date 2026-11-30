@@ -327,7 +327,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
             Modifier / corriger la levée
           </button>
           {/* Sortie physique du véhicule après une levée définitive : le propriétaire
-              est venu le rechercher. Pas de facture Odoo ici — frais de justice = état
+              est venu le rechercher. Pas de facture ici — frais de justice = état
               de frais final au SPF Justice ; à charge du client = « Facturer » dans la
               Vue dossier. Olivier 09/09/2026 (1AJP474). */}
           {mission.levee_saisie_type !== 'temporaire' && (mission as any).status === 'parked' && (
@@ -387,7 +387,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
               <span className="text-ink-secondary text-xs font-medium">Qui paie les frais ?</span>
               <div className="grid grid-cols-2 gap-2 mt-1">
                 {([['frais_justice', 'Frais de justice', 'État de frais au SPF Justice — le dossier finit à la date de levée'],
-                   ['client', 'Le client paie', 'Facture Odoo au client ; le parc suivant passe au tarif « autre »']] as const).map(([val, label, hint]) => (
+                   ['client', 'Le client paie', 'Facture au client ; le parc suivant passe au tarif « autre »']] as const).map(([val, label, hint]) => (
                   <button key={val} type="button" onClick={() => { setPayer(val); setError(null) }}
                     className={`p-2 rounded-lg border text-left transition ${
                       payer === val ? 'bg-rose-600 text-white border-rose-600' : 'bg-surface hover:bg-surface-hover border-strong text-ink'

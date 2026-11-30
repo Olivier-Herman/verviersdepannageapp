@@ -389,7 +389,7 @@ export default function ReconciliationClient({
               <p className="mt-2 text-xs text-ink-muted">
                 Payé le {x.at ? day(x.at.slice(0, 10)) : '—'} par {x.cardBrand || 'carte'}
                 {x.by ? ` · encaissé par ${x.by}` : (terminalOf(p) ? ` · ${terminalOf(p)}` : '')}
-                {' · '}la facture est encore ouverte dans Odoo.
+                {' · '}la facture est encore ouverte dans l’ERP.
               </p>
             </div>
           ))}
@@ -432,8 +432,8 @@ export default function ReconciliationClient({
                       <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${st.cls}`}>{st.label}</span>
                       {p.previouslyDone && (
                         <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-warning"
-                          title="Ce versement avait déjà été rapproché par le module. Son lettrage a été défait dans Odoo — la ligne bancaire est de nouveau ouverte.">
-                          lettrage défait dans Odoo
+                          title="Ce versement avait déjà été rapproché par le module. Son lettrage a été défait dans l’ERP — la ligne bancaire est de nouveau ouverte.">
+                          lettrage défait dans l’ERP
                         </span>
                       )}
                       {terminalOf(p) && (
@@ -526,7 +526,7 @@ export default function ReconciliationClient({
                             : x.issue === 'gap' ? 'border-alert bg-alert-soft'
                             : 'border-purple bg-purple-soft'}`}>
                             {x.issue === 'lost'
-                              ? <>Cette facture est encore ouverte dans Odoo alors que le client a payé. Le rapprochement va la solder.</>
+                              ? <>Cette facture est encore ouverte dans l’ERP alors que le client a payé. Le rapprochement va la solder.</>
                               : x.explanation}
                           </p>
                         )}

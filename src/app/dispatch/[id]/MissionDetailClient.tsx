@@ -3209,7 +3209,7 @@ export default function MissionDetailClient({
 
               {/* Bloc Police (zone + agent) — au-dessus de Véhicule/Intervention.
                   Olivier 2026-06-14 : agent en autocomplete des contacts de la
-                  société Odoo de la zone. */}
+                  société dans l’ERP de la zone. */}
               {(form.source || initialMission.source || '').startsWith('police_') && (
                 <div className="relative z-30 bg-surface border rounded-2xl p-5 hover:border-brand/30 transition md-card-enter space-y-3">
                   <h2 className="text-ink font-semibold text-sm flex items-center gap-2"><span>🚓</span> Police</h2>
@@ -4374,7 +4374,7 @@ export default function MissionDetailClient({
                     </div>
                   )}
                   {/* Restituer et facturer — réservé à l'équipe facturation.
-                      Recherche/création client Odoo, passe la mission à facturer
+                      Recherche/création client, passe la mission à facturer
                       puis bascule sur le module Facturation. Olivier 2026-06-14. */}
                   {(userModules.includes('facturation') || ['admin', 'superadmin'].includes(userRole)) && (
                     <button
@@ -4458,7 +4458,7 @@ export default function MissionDetailClient({
 
               {/* Avance de fonds — Olivier 2026-06-01 : permet a un dispatcher
                   (ou admin) d enregistrer une avance liee a cette mission. La
-                  facture sera ajoutee au devis Odoo lors de la facturation. */}
+                  facture sera ajoutee au devis lors de la facturation. */}
               <a
                 href={`/avance-fonds?mission_id=${initialMission.id}&plate=${encodeURIComponent(initialMission.vehicle_plate || '')}&brand=${encodeURIComponent(initialMission.vehicle_brand || '')}&model=${encodeURIComponent(initialMission.vehicle_model || '')}&mission_ref=${encodeURIComponent(initialMission.dossier_number || initialMission.external_id || '')}`}
                 className="block w-full py-3 bg-indigo-50 border-2 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100 text-indigo-900 rounded-2xl text-sm font-bold text-center transition md-card-enter"
@@ -4790,7 +4790,7 @@ export default function MissionDetailClient({
                 {odooTicketUrl ? (
                   <a href={odooTicketUrl} target="_blank" rel="noopener noreferrer"
                     className="block w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium text-center transition">
-                    🔗 Ouvrir le dossier Odoo ↗
+                    🔗 Ouvrir le dossier ERP ↗
                   </a>
                 ) : loadingOdoo ? (
                   <div className="text-ink-muted text-sm text-center py-2">⏳ Création du dossier ERP…</div>

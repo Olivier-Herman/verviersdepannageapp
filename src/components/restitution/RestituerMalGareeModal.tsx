@@ -245,7 +245,7 @@ export default function RestituerMalGareeModal({ mission, userHasOdooAccess, onC
     }
 
     // Mode invoice ou driver_cash : partner + payments requis
-    if (!selectedPartner) { setErr('Sélectionne un client Odoo'); return }
+    if (!selectedPartner) { setErr('Sélectionne un client'); return }
     if (!paymentsValid) { setErr(`Total paiements ${sumPayments.toFixed(2)} € != total dû ${totalTvac.toFixed(2)} €`); return }
 
     const mode = userHasOdooAccess ? 'invoice' : 'driver_cash'
@@ -449,7 +449,7 @@ export default function RestituerMalGareeModal({ mission, userHasOdooAccess, onC
                           disabled={creatingPartner || !newPartnerName.trim()}
                           className="w-full px-3 py-2 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg disabled:opacity-50 transition flex items-center justify-center gap-2">
                           {creatingPartner ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
-                          Créer dans Odoo
+                          Créer dans l’ERP
                         </button>
                       </div>
                     ) : (
@@ -578,9 +578,9 @@ export default function RestituerMalGareeModal({ mission, userHasOdooAccess, onC
                       {/* Indicateur du flow */}
                       <div className="bg-info/5 border border-info/30 rounded-lg p-3 text-xs text-ink-secondary">
                         {userHasOdooAccess ? (
-                          <>📄 Tu as accès Odoo : la validation créera <strong>le devis Odoo direct</strong>, mission passera à <strong>completed</strong>.</>
+                          <>📄 Tu as accès à l’ERP : la validation créera <strong>le devis direct</strong>, mission passera à <strong>completed</strong>.</>
                         ) : (
-                          <>🚛 Pas d&apos;accès Odoo : on bascule sur le module <strong>Encaissement Chauffeur</strong> (mission passe à to_invoice, devis Odoo créé plus tard par le service Facturation).</>
+                          <>🚛 Pas d&apos;accès Odoo : on bascule sur le module <strong>Encaissement Chauffeur</strong> (mission passe à to_invoice, devis créé plus tard par le service Facturation).</>
                         )}
                       </div>
                     </>
@@ -616,7 +616,7 @@ export default function RestituerMalGareeModal({ mission, userHasOdooAccess, onC
             className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg text-sm transition flex items-center gap-2">
             {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
             {noChargeMode ? 'Restituer sans frais'
-              : userHasOdooAccess ? 'Restituer + Devis Odoo'
+              : userHasOdooAccess ? 'Restituer + Devis'
               : 'Restituer + Encaissement chauffeur'}
           </button>
         </div>

@@ -46,7 +46,7 @@ export default function MissionReussie({ missionId, client, plaque, children }: 
       </div>
       {/* Fermer : toujours visible en haut à gauche (à droite, le bouton « Sam » le cachait), même si le bouton du bas est sous le pli (Olivier 29/11/2026). */}
       <button type="button" onClick={() => router.push('/mission')} aria-label={t('fiche_v2.close')}
-        className="absolute z-10 left-4 top-[max(1rem,env(safe-area-inset-top))] w-12 h-12 rounded-full bg-surface/90 border shadow-card grid place-items-center text-ink text-2xl leading-none backdrop-blur">✕</button>
+        className="absolute z-10 left-4 top-[max(1rem,env(safe-area-inset-top))] w-12 h-12 rounded-full bg-surface border shadow-card grid place-items-center text-ink text-2xl leading-none backdrop-blur">✕</button>
       <div className="relative w-full max-w-sm text-center space-y-1 pt-[26vh]">
         <div className="mx-auto w-20 h-20 rounded-full bg-success-soft border-2 border-success-fill grid place-items-center text-4xl shadow-[0_0_30px_rgb(var(--brand-rgb)/0.25)]">🏁</div>
         <p className="text-ink-muted text-sm pt-2">{t('fiche_v2.well_done')}</p>

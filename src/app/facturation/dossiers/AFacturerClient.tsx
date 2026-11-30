@@ -86,7 +86,7 @@ export function readDossier(d: Dossier, ai: AutoInfo | undefined, comex: ComexIn
   const paid = !!d.paid
   const lastReminder = invoices.map(i => i.reminder_30_at ? { at: i.reminder_30_at, level: 30 } : i.reminder_15_at ? { at: i.reminder_15_at, level: 15 } : null).filter(Boolean).sort((a, b) => String(b!.at).localeCompare(String(a!.at)))[0] || null
   const partial = !paid && invoices.some(i => i.payment_state === 'partial')
-  const payNote = paid ? `payée le ${fmtDay(d.paid_at)}` : lastReminder ? `relancé le ${fmtDay(lastReminder.at)} (J+${lastReminder.level})` : partial ? 'partiellement payée' : 'suivi dans Odoo'
+  const payNote = paid ? `payée le ${fmtDay(d.paid_at)}` : lastReminder ? `relancé le ${fmtDay(lastReminder.at)} (J+${lastReminder.level})` : partial ? 'partiellement payée' : 'suivi dans l’ERP'
 
   const steps: Step[] = [
     { key: 'int', label: 'Intervention', state: 'done', note: fmtDay(d.received_at) },
@@ -103,7 +103,7 @@ export function readDossier(d: Dossier, ai: AutoInfo | undefined, comex: ComexIn
     if (invoices.length) {
       const openDays = daysSince(mainInv.at)
       const follow = lastReminder ? `Relancé le ${fmtDay(lastReminder.at)} (J+${lastReminder.level})${lastReminder.level === 15 ? ' · seconde relance à J+30' : ''}.` : 'Relance client à J+15 puis J+30 après l\'échéance.'
-      return { ...base, who: 'client', headline: `Facture ${invoices.map(i => cleanRef(i.number)).join(', ')} émise${mainInv.at ? ` le ${fmtDay(mainInv.at)}` : ''}${openDays != null && openDays > 0 ? ` — ouverte depuis ${openDays} j` : ''}`, detail: `${eur(invoices.reduce((s, i) => s + i.amount, 0))} HTVA · ${invoices.map(i => i.client).filter(Boolean).join(', ')}${partial ? ' · partiellement payée' : ''} · le paiement se lit dans Odoo, le dossier se ferme seul. ${follow}`, primary: mainInv.url ? { label: 'Ouvrir dans Odoo', kind: 'odoo', href: mainInv.url, tone: 'ghost' } : undefined }
+      return { ...base, who: 'client', headline: `Facture ${invoices.map(i => cleanRef(i.number)).join(', ')} émise${mainInv.at ? ` le ${fmtDay(mainInv.at)}` : ''}${openDays != null && openDays > 0 ? ` — ouverte depuis ${openDays} j` : ''}`, detail: `${eur(invoices.reduce((s, i) => s + i.amount, 0))} HTVA · ${invoices.map(i => i.client).filter(Boolean).join(', ')}${partial ? ' · partiellement payée' : ''} · le paiement se lit dans l’ERP, le dossier se ferme seul. ${follow}`, primary: mainInv.url ? { label: 'Ouvrir dans Odoo', kind: 'odoo', href: mainInv.url, tone: 'ghost' } : undefined }
     }
     return { ...base, who: 'fini', headline: 'Rien à facturer', detail: d.legs.map(l => l.nothing_to_bill).filter(Boolean)[0] || undefined }
   }
@@ -158,12 +158,12 @@ export function readDossier(d: Dossier, ai: AutoInfo | undefined, comex: ComexIn
 }
 
 const WHO: Record<Who, { label: string; cls: string; dot: string }> = {
-  nous:   { label: 'À nous',   cls: 'bg-amber-50 border-amber-300 text-amber-900',   dot: 'bg-amber-500' },
-  robot:  { label: 'Robot',    cls: 'bg-violet-50 border-violet-300 text-violet-900', dot: 'bg-violet-500' },
-  eux:    { label: 'Chez eux', cls: 'bg-sky-50 border-sky-300 text-sky-900',         dot: 'bg-sky-500' },
-  client: { label: 'Client',   cls: 'bg-teal-50 border-teal-300 text-teal-900',      dot: 'bg-teal-500' },
-  veille: { label: 'Pas prêt', cls: 'bg-slate-50 border-slate-200 text-slate-700',   dot: 'bg-slate-400' },
-  fini:   { label: 'Terminé',  cls: 'bg-slate-50 border-slate-200 text-slate-500',   dot: 'bg-slate-300' },
+  nous:   { label: 'À nous',   cls: 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200',   dot: 'bg-amber-500' },
+  robot:  { label: 'Robot',    cls: 'bg-violet-50 dark:bg-violet-500/15 border-violet-300 dark:border-violet-500/40 text-violet-900 dark:text-violet-200', dot: 'bg-violet-500' },
+  eux:    { label: 'Chez eux', cls: 'bg-sky-50 dark:bg-sky-500/15 border-sky-300 dark:border-sky-500/40 text-sky-900 dark:text-sky-200',         dot: 'bg-sky-500' },
+  client: { label: 'Client',   cls: 'bg-teal-50 dark:bg-teal-500/15 border-teal-300 dark:border-teal-500/40 text-teal-900 dark:text-teal-200',      dot: 'bg-teal-500' },
+  veille: { label: 'Pas prêt', cls: 'bg-slate-50 dark:bg-slate-500/15 border-slate-200 dark:border-slate-500/40 text-slate-700 dark:text-slate-300',   dot: 'bg-slate-400' },
+  fini:   { label: 'Terminé',  cls: 'bg-slate-50 dark:bg-slate-500/15 border-slate-200 dark:border-slate-500/40 text-slate-500',   dot: 'bg-slate-300' },
 }
 // Bande de couleur à gauche de la carte (habillage) : qui a la main.
 const BAND: Record<Who, string> = { nous: 'border-l-amber-500', robot: 'border-l-violet-500', eux: 'border-l-sky-500', client: 'border-l-teal-500', veille: 'border-l-slate-300', fini: 'border-l-slate-200' }
@@ -369,6 +369,8 @@ export default function AFacturerClient({ initial, autoById, comexById = {}, isS
         <div>
           <h1 className={habille ? 'text-2xl lg:text-3xl font-extrabold tracking-tight' : 'text-ink text-2xl font-bold leading-tight'}>{habille ? 'À facturer' : '🧾 À facturer'}</h1>
           <p className={habille ? 'text-white/75 text-sm mt-1 [&_b]:text-white' : 'text-ink-muted text-sm mt-0.5'}>
+            {/* Total en tête = la pastille de l'onglet « À facturer » (même travail, 30/11/2026), puis son détail. */}
+            {(() => { const t = (counts.nous || 0) + (counts.robot || 0) + (counts.eux || 0); return t > (counts.nous || 0) ? <><b className="text-ink">{t}</b> à facturer : </> : null })()}
             <b className="text-ink">{counts.nous || 0}</b> dossier{(counts.nous || 0) > 1 ? 's' : ''} nous attend{(counts.nous || 0) > 1 ? 'ent' : ''}
             {counts.robot ? ` · ${counts.robot} au robot` : ''}{counts.eux ? ` · ${counts.eux} chez eux` : ''} · le montant s'affiche à l'ouverture du dossier
           </p>
@@ -421,7 +423,7 @@ export default function AFacturerClient({ initial, autoById, comexById = {}, isS
         ))}
       </div>
       )}
-      <TabLegend items={[...TABS.filter(t => t.dot).map(t => ({ dot: t.dot, label: t.label, text: t.help })), { dot: 'bg-green-500', label: 'Payé', text: 'lu dans Odoo toutes les 2 h → le dossier passe « Terminé » seul ; le client est relancé à J+15 puis J+30 après l\'échéance (jamais le Parquet ni les assisteurs)' }]} />
+      <TabLegend items={[...TABS.filter(t => t.dot).map(t => ({ dot: t.dot, label: t.label, text: t.help })), { dot: 'bg-green-500', label: 'Payé', text: 'lu dans l’ERP toutes les 2 h → le dossier passe « Terminé » seul ; le client est relancé à J+15 puis J+30 après l\'échéance (jamais le Parquet ni les assisteurs)' }]} />
       {/* Assisteurs */}
       <div className="flex items-center gap-1.5 flex-wrap text-xs">
         {SOURCE_GROUPS.map(g => (
@@ -485,7 +487,7 @@ export default function AFacturerClient({ initial, autoById, comexById = {}, isS
             <div className="px-4 py-2 border-t bg-surface-2/60 flex items-center gap-3 text-xs">
               <button onClick={() => setOpen(s => { const n = new Set(s); n.has(d.root_id) ? n.delete(d.root_id) : n.add(d.root_id); return n })} className="text-ink-secondary hover:text-ink font-semibold">{isOpen ? '▾' : '▸'} Détails · {d.legs.length} groupe{d.legs.length > 1 ? 's' : ''}{d.invoices.length ? ` · ${d.invoices.length} facture${d.invoices.length > 1 ? 's' : ''}` : ''}</button>
               <span className="ml-auto flex items-center gap-3">
-                {d.legs.some(l => l.billed_refs.some(x => /^brouillon Odoo/i.test(x))) && <button disabled={busy === d.root_id} onClick={async () => { setBusy(d.root_id); try { await fetch(`/api/dossier/${d.root_id}/verify-invoices`, { method: 'POST' }); await refreshOne(d.root_id) } finally { setBusy(null) } }} className="text-ink-secondary hover:text-ink">Vérifier la facture</button>}
+                {d.legs.some(l => l.billed_refs.some(x => /^brouillon ERP/i.test(x))) && <button disabled={busy === d.root_id} onClick={async () => { setBusy(d.root_id); try { await fetch(`/api/dossier/${d.root_id}/verify-invoices`, { method: 'POST' }); await refreshOne(d.root_id) } finally { setBusy(null) } }} className="text-ink-secondary hover:text-ink">Vérifier la facture</button>}
                 {comexById[d.root_id] && !comexById[d.root_id].accepted_at && <Link href="/touring-comex" className="text-ink-secondary hover:text-ink">Ouvrir COMEX ↗</Link>}
                 <Link href={`/facturation/dossiers/${d.root_id}`} className="text-brand hover:underline font-semibold">Facturation du dossier</Link>
                 <Link href={`/dispatch/dossier/${d.root_id}`} className="text-ink-secondary hover:text-ink">Vue dossier ↗</Link>

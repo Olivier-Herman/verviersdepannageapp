@@ -332,7 +332,7 @@ export default function AdvicesClient() {
                           <span className="text-ink-secondary">Déjà réglée par l'assureur, reprise ici.</span>
                           <button
                             onClick={async () => {
-                              if (!window.confirm(`Rouvrir ${x.invoiceName} (${Math.abs(x.amount).toFixed(2)} €) ? Le paiement d'origine est délettré dans Odoo : la facture redevient due, et la reprise se lettre avec le virement.`)) return
+                              if (!window.confirm(`Rouvrir ${x.invoiceName} (${Math.abs(x.amount).toFixed(2)} €) ? Le paiement d'origine est délettré dans l’ERP : la facture redevient due, et la reprise se lettre avec le virement.`)) return
                               const r = await fetch('/api/finance/advices', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reopen: { invoiceId: x.invoiceId, linkKey: x.linkKey, amount: x.amount, adviceRef: i.advice?.reference || null } }) })
                               const j = await r.json().catch(() => ({}))
                               if (r.ok) { setToast(`${j.reopened?.invoice || x.invoiceName} rouverte`); load(true) } else setToast(j.error || `Erreur ${r.status}`)

@@ -65,7 +65,7 @@ export default function MissionInvoicesBanner({ missionId }: { missionId: string
   return (
     <div className="px-4 lg:px-8 pt-6 space-y-3">
       {/* Partiellement facturée : postes déjà émis, groupés par facture partielle
-          (devis Odoo) avec le n° de facture récupéré automatiquement. */}
+          (devis) avec le n° de facture récupéré automatiquement. */}
       {billed.length > 0 && (() => {
         // Groupage par odoo_quote_id (1 facture partielle = 1 devis).
         const groups = new Map<string, BilledItem[]>()
@@ -108,7 +108,7 @@ export default function MissionInvoicesBanner({ missionId }: { missionId: string
                           {invNum}
                         </span>
                       ) : (
-                        <span className="text-ink-faint text-xs italic">facture Odoo à émettre</span>
+                        <span className="text-ink-faint text-xs italic">facture à émettre</span>
                       )}
                       {info?.invoice_url
                         ? <a href={info.invoice_url} target="_blank" rel="noopener noreferrer" className="text-xs text-amber-700 dark:text-amber-300 underline whitespace-nowrap">Facture ↗</a>
