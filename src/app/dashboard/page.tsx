@@ -14,6 +14,7 @@ import AccueilBureau from '@/components/bureau/AccueilBureau'
 import { lireAccueilBureau } from '@/lib/bureau/accueil'
 import { chauffeurModules }   from '@/lib/work-mode-view'
 import { MAIN_ACTIONS, MODULES, actionVisible } from '@/lib/dashboard/actions'
+import { fonctionsMasquees } from '@/lib/dashboard/masquees'
 
 const ROLES_BUREAU = ['admin', 'superadmin', 'dispatcher', 'facturation', 'fourriere']
 
@@ -72,7 +73,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: R
     const d = await lireAccueilBureau()
     // Les fonctions de l'ancien tableau de bord (créer une mission, mes missions, encaisser…), mêmes règles (Olivier 30/11).
     const ctx = { userRole: String(user.role || ''), userModules: user.modules || [], sessionUser: user, hasTowsoft: !!dbUser?.towsoft_name, accesPaiements: (await accesPaiements(session)).lot, enChauffeur: false }
-    const actions = [...MAIN_ACTIONS, ...MODULES.map(m => ({ ...m, subtitle: '' }))].filter(a => actionVisible(a.id, ctx)).map(a => ({ id: a.id, label: a.label, subtitle: a.subtitle, href: a.href, icon: a.icon }))
+    const masquees = await fonctionsMasquees(user.id)
+    const actions = [...MAIN_ACTIONS, ...MODULES.map(m => ({ ...m, subtitle: '' }))].filter(a => actionVisible(a.id, ctx) && !masquees.includes(a.id)).map(a => ({ id: a.id, label: a.label, subtitle: a.subtitle, href: a.href, icon: a.icon }))
     return (
       <AppShell title="" userRole={String(user.role || '')} userName={String(user.name || '')} userEmail={user.email || undefined} userId={user.id} userModules={user.modules || []}>
         <AccueilBureau d={d} prenom={String(user.name || '').split(' ')[0]} actions={actions} />
@@ -86,6 +88,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: R
       hasTowsoft={!!dbUser?.towsoft_name}
       enChauffeur={work.mode === 'chauffeur'}
       accesPaiements={(await accesPaiements(session)).lot}
+      masquees={await fonctionsMasquees(user.id)}
     />
   )
 }
