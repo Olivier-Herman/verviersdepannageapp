@@ -10,6 +10,7 @@ import { etatSortie, estSaisie, levee, type ConditionSortie, type EtatSortie } f
 import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-control'
 import { nightsBetween } from '@/lib/parc/nights'
 import { KEY_LOCATION_LABELS } from '@/lib/key-location'
+import { assistancePartnerIds } from '@/lib/restitution/server'
 
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
@@ -29,7 +30,7 @@ export interface EnteteDossierV2 {
 
 export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean, sorti = false): Promise<EnteteDossierV2 | null> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name')
+    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name, billed_to_id, billed_to_name')
     .eq('id', rootId).maybeSingle()
   if (!m) return null
   const ids = missionIds.length ? missionIds : [rootId]
@@ -65,8 +66,11 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   if (estSaisie(m) && m.levee_saisie_payer !== 'client' && !(e.etat === 'libre' && totaux.due_tvac > 0.005))
     paiement = { genre: 'frais_justice', titre: 'FRAIS DE JUSTICE', montant: null, detail: 'Porté sur l’état de frais : rien à réclamer à la personne.' }
   // isAssistanceSource laisse passer les fiches parc, garage, inconnues ou reprises d'Odoo : elles montrent leur montant réel.
-  else if (isAssistanceSource(m.source) && !/^(legacy|fourriere|garage|unknown)/.test(String(m.source || '')))
-    paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: 'Pris en charge par l’assistance : rien à réclamer au client.' }
+  // Olivier 30/11/2026 (2DCN251) : un accident police repris par une assistance garde sa source, seuls le payeur et le
+  // n° de dossier passent à l'assistance — le payeur fait donc foi, comme pour la restitution (assistancePartnerIds).
+  else if ((isAssistanceSource(m.source) && !/^(legacy|fourriere|garage|unknown)/.test(String(m.source || '')))
+    || (m.billed_to_id && (await assistancePartnerIds(sb)).has(Number(m.billed_to_id))))
+    paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: `Pris en charge par ${m.billed_to_id && !isAssistanceSource(m.source) && m.billed_to_name ? m.billed_to_name : 'l’assistance'} : rien à réclamer au client.` }
   else if (paye) paiement = { genre: 'paye', titre: 'PAYÉ', montant: null, detail: 'Dossier réglé.' }
   else if (totaux.due_tvac > 0.005) paiement = { genre: 'du', titre: 'NON PAYÉ', montant: totaux.due_tvac, detail: `À encaisser : ${fmt(totaux.due_tvac)} TVAC${totaux.collected > 0.005 ? ` · déjà encaissé ${fmt(totaux.collected)}` : ''}.` }
   else paiement = { genre: 'rien', titre: 'RIEN À ENCAISSER', montant: null, detail: totaux.collected > 0.005 ? `Encaissé sur place : ${fmt(totaux.collected)}.` : 'Aucun montant dû pour l’instant.' }
