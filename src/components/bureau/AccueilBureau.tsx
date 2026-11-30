@@ -64,7 +64,7 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
       <InterrupteurAssistants partie="bandeau" />
 
       <section className="rounded-3xl p-5 lg:p-8 text-white overflow-hidden relative" style={{ background: 'radial-gradient(120% 120% at 0% 0%, #ff2e88 0%, #7a1fa2 45%, #140b22 100%)' }}>
-        <div className="grid lg:grid-cols-[1fr_auto] gap-6 items-end relative">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-6 items-end relative min-w-0">
           <div>
             <p className="text-xs font-mono tracking-widest opacity-80">{quand}</p>
             <h1 className="text-5xl lg:text-7xl leading-[0.95] tracking-wide mt-2" style={VICE_TITRE}>{maintenant ? salut(maintenant) : 'Bonjour'} {prenom}.<br />Où vas-tu ?</h1>
@@ -102,8 +102,8 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
         </section>
       )}
 
-      <div className="grid lg:grid-cols-2 gap-4">
-        <section className="bg-surface border rounded-2xl p-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
+        <section className="bg-surface border rounded-2xl p-4 min-w-0">
           <h2 className="text-xl tracking-wide text-ink mb-3" style={VICE_TITRE}>⚡ À TRAITER MAINTENANT <span className="text-ink-muted">{aTraiter.length}</span></h2>
           {aTraiter.length === 0 ? <p className="text-ink-secondary text-sm py-6 text-center">Rien en attente. Belle journée.</p> : (
             <div className="space-y-2">
@@ -117,7 +117,7 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
             </div>
           )}
         </section>
-        <section className="bg-surface border rounded-2xl p-4">
+        <section className="bg-surface border rounded-2xl p-4 min-w-0">
           <h2 className="text-xl tracking-wide text-ink mb-3" style={VICE_TITRE}>🚚 SUR LA ROUTE <span className="text-ink-muted">{d.enRoute.length}</span></h2>
           {d.enRoute.length === 0 ? <p className="text-ink-secondary text-sm py-6 text-center">Aucune dépanneuse en mission.</p> : (
             <div className="space-y-2">
@@ -160,9 +160,9 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
 
       <section>
         <h2 className="text-2xl tracking-wide text-ink" style={VICE_TITRE}>TOUS LES ÉCRANS <small className="text-sm text-ink-muted font-sans tracking-normal">un appui</small></h2>
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mt-3 min-w-0">
           {espaces.map(m => (
-            <section key={m.key} className="rounded-2xl border bg-surface p-4">
+            <section key={m.key} className="rounded-2xl border bg-surface p-4 min-w-0">
               <h3 className="text-lg tracking-wide mb-2 text-ink" style={{ ...VICE_TITRE, borderLeft: `4px solid ${TEINTE[m.key]}`, paddingLeft: 8 }}>{m.icon} {m.label.toUpperCase()} <span className="text-ink-muted">{m.visibleSections.length}</span></h3>
               <div className="flex flex-wrap gap-1.5">
                 {m.visibleSections.map(s => <Link key={s.href} href={s.href} className="h-10 px-3 rounded-lg border bg-surface-2 text-sm font-semibold text-ink-secondary hover:text-ink grid place-items-center">{s.label}</Link>)}

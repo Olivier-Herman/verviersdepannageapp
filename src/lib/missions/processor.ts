@@ -1521,8 +1521,13 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
       const ALWAYS = new Set(['raw_content', 'parsed_data', 'parse_confidence', 'sender_email', 'updated_at', 'source_format'])
       const cols = Object.keys(updatePayload).filter(k => !ALWAYS.has(k))
       const { data: cur } = await supabase.from('incoming_missions').select(cols.join(', ')).eq('id', existingMissionId).maybeSingle()
+      // Une adresse « route sans nom » (position GPS sans rue) n'est pas une vraie adresse : celle du mail la remplace,
+      // les coordonnées go&assist restent (Olivier 30/11/2026, 10240336 : le mail disait « 40, Rue de Flère »).
+      const SANS_NOM = /sans\s+nom|unnamed\s+road|naamloze\s+weg|unbenannte\s+stra/i
       for (const k of cols) {
         const v = (cur as any)?.[k]
+        const adresseVide = /_address$/.test(k) && typeof v === 'string' && SANS_NOM.test(v) && typeof updatePayload[k] === 'string' && !SANS_NOM.test(String(updatePayload[k]))
+        if (adresseVide && String(updatePayload[k]).trim()) { mergedFromMail.push(k); continue }
         if (v != null && v !== '') delete updatePayload[k]
         else if (updatePayload[k] != null && updatePayload[k] !== '') mergedFromMail.push(k)
       }
