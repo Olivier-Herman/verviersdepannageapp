@@ -1883,6 +1883,8 @@ export default function MissionDetailClient({
   // Convertit la virgule en point au moment de la saisie pour que Number()
   // fonctionne (en BE on tape '490,50' alors que JS attend '490.50').
   // A utiliser pour special_tarif_htva, amount_to_collect, amount_guaranteed.
+  // Tarif spécial saisi en TVAC : le texte tapé est gardé tel quel pendant la saisie (Olivier 30/11/2026).
+  const [tarifTvacSaisi, setTarifTvacSaisi] = useState<string | null>(null)
   const fNum = (k: keyof typeof form) => (v: string) => {
     const normalized = v.replace(',', '.')
     setForm(prev => ({ ...prev, [k]: normalized }))
@@ -3762,27 +3764,42 @@ export default function MissionDetailClient({
                     Pas visible cote chauffeur (pas un encaissement client). */}
                 <div className={`mt-4 border-2 rounded-xl p-3 ${
                   form.special_tarif_htva && Number(form.special_tarif_htva) > 0
-                    ? 'border-amber-500 bg-amber-50'
-                    : 'border-dashed border-amber-300 bg-amber-50/30'
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/10'
+                    : 'border-dashed border-amber-300 bg-amber-50/30 dark:border-amber-500/50 dark:bg-amber-500/5'
                 }`}>
-                  <Field label={
-                    <span className="flex items-center gap-2">
-                      <span className="text-amber-700 text-base">⚡</span>
-                      <span className="text-amber-900 font-semibold">Tarif spécial HTVA (écrase le calcul)</span>
-                    </span>
-                  }>
-                    <Input
-                      value={form.special_tarif_htva}
-                      onChange={fNum('special_tarif_htva')}
-                      placeholder="Ex: 250.00"
-                    />
-                  </Field>
-                  <p className="text-amber-900 text-xs mt-2">
-                    À utiliser uniquement si tu as convenu d&apos;un prix spécifique avec le client / l&apos;assistance.
+                  <p className="flex items-center gap-2 text-sm mb-2">
+                    <span className="text-amber-700 dark:text-amber-300 text-base">⚡</span>
+                    <span className="text-amber-900 dark:text-amber-100 font-semibold">Tarif spécial (écrase le calcul)</span>
+                  </p>
+                  {/* Saisie en HTVA ou en TVAC (Olivier 30/11/2026) : le TVAC donne le HTVA = TVAC / 1,21 sur 4 décimales, pour
+                      que la facture retombe exactement sur le prix convenu. */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Prix HTVA">
+                      <Input
+                        value={form.special_tarif_htva}
+                        onChange={v => { setTarifTvacSaisi(null); fNum('special_tarif_htva')(v) }}
+                        placeholder="Ex: 250.00"
+                      />
+                    </Field>
+                    <Field label="ou prix TVAC">
+                      <Input
+                        value={tarifTvacSaisi ?? (form.special_tarif_htva && Number(form.special_tarif_htva) > 0 ? (Math.round(Number(form.special_tarif_htva) * 1.21 * 100) / 100).toFixed(2) : '')}
+                        onChange={v => {
+                          const t = v.replace(',', '.')
+                          setTarifTvacSaisi(t)
+                          const n = Number(t)
+                          fNum('special_tarif_htva')(t.trim() === '' ? '' : Number.isFinite(n) && n > 0 ? String(Math.round((n / 1.21) * 10000) / 10000) : form.special_tarif_htva)
+                        }}
+                        placeholder="Ex: 302.50"
+                      />
+                    </Field>
+                  </div>
+                  <p className="text-amber-900 dark:text-amber-200/90 text-xs mt-2">
+                    À utiliser uniquement si tu as convenu d&apos;un prix spécifique avec le client / l&apos;assistance. Remplis l&apos;un des deux champs, l&apos;autre se calcule.
                   </p>
                   {form.special_tarif_htva && Number(form.special_tarif_htva) > 0 && (
-                    <p className="text-amber-900 text-xs mt-1 font-semibold">
-                      🔔 Le tarif spécial est ACTIF — {Number(form.special_tarif_htva).toFixed(2)} € HTVA sera facturé.
+                    <p className="text-amber-900 dark:text-amber-100 text-xs mt-1 font-semibold">
+                      🔔 Le tarif spécial est ACTIF — {Number(form.special_tarif_htva).toFixed(2)} € HTVA ({(Math.round(Number(form.special_tarif_htva) * 1.21 * 100) / 100).toFixed(2)} € TVAC) sera facturé.
                     </p>
                   )}
                 </div>
