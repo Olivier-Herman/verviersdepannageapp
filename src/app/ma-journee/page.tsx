@@ -14,6 +14,7 @@ import { authOptions }       from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
 import { isPreviewOn }       from '@/lib/feature-flags'
 import { sessionAccess }     from '@/lib/access'
+import { fonctionsMasquees } from '@/lib/dashboard/masquees'
 import { loadFacturationDossiers, loadComexById } from '@/lib/dossier/todo-count'
 import { getAutoInvoiceRules, checkAutoInvoiceEligible } from '@/lib/facturation/auto-invoice'
 import AppShell              from '@/components/layout/AppShell'
@@ -32,6 +33,9 @@ export default async function MaJourneePage() {
   const canFacturation = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['facturation'] }).ok
   const canFourriere   = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['fourriere'] }).ok
   const canMails       = sessionAccess(session, { roles: ['admin', 'superadmin', 'mail_agent'] }).ok
+  // Même réglage que les tuiles de l'accueil : « Véhicule apporté » caché si la tuile gardiennage_arrivee l'est (Momo, 30/11).
+  const masquees = await fonctionsMasquees(u.id)
+  const canApporte = canFourriere && !masquees.includes('gardiennage_arrivee')
 
   // Dossiers à facturer : même chargement que /facturation/dossiers.
   let dossiers: any[] = []
@@ -54,7 +58,7 @@ export default async function MaJourneePage() {
       <MaJourneeClient
         firstName={String(u.name || '').split(' ')[0] || ''}
         dossiers={dossiers} autoById={autoById} comexById={comexById}
-        canFacturation={canFacturation} canFourriere={canFourriere} canMails={canMails}
+        canFacturation={canFacturation} canFourriere={canFourriere} canMails={canMails} canApporte={canApporte}
       />
     </AppShell>
   )

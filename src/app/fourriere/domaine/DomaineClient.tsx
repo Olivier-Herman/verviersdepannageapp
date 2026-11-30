@@ -202,11 +202,11 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
         </div>
         <div>
           {!embedded && <h1 className="text-ink text-xl font-bold">🏛️ Vente d'épaves — Registre Domaine</h1>}
-          <p className="text-ink-muted text-sm">Reflet fidèle des tableaux de Rosemarie (toutes les lignes, rapprochées ou non). Gardiennage = Date IN → Date OUT au tarif parc saisie. <span className="text-amber-600 font-semibold">Orange = non rapproché à une fiche VD Soft</span> (mais compté).</p>
+          <p className="text-ink-muted text-sm">Reflet fidèle des tableaux de Rosemarie (toutes les lignes, rapprochées ou non). Gardiennage = Date IN → Date OUT au tarif parc saisie. <span className="text-amber-600 dark:text-amber-400 font-semibold">Orange = non rapproché à une fiche VD Soft</span> (mais compté).</p>
         </div>
 
         {sortiesEnTete && vue !== 'facture' && attente.length > 0 && (
-          <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-2 text-amber-900">
+          <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 rounded-2xl p-4 space-y-2 text-amber-900 dark:text-amber-200">
             <p className="font-bold">Ventes sans date de sortie : {attente.length} vente{attente.length > 1 ? 's' : ''}, {attente.reduce((s, v) => s + v.auParc, 0)} véhicule(s) encore au parc</p>
             <p className="text-xs">Indique le jour où l'acheteur est venu les chercher : tous les véhicules de la vente sortent du parc et passent « à facturer », comme dans le registre.</p>
             <div className="divide-y divide-amber-200">
@@ -214,7 +214,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
                 <div key={v.vente} className="flex items-center gap-3 flex-wrap py-2.5">
                   <div className="flex-1 min-w-[200px] text-sm"><b>Vente du {fmt(v.vente)}</b>{v.firms.length ? ` · ${v.firms.join(', ')}` : ''}<span className="block text-xs">{v.lines} ligne(s) · {v.auParc} au parc{v.plates.length ? ` : ${v.plates.join(', ')}` : ''}</span></div>
                   <input type="date" aria-label={`Date de sortie de la vente du ${fmt(v.vente)}`} value={dateSortie[v.vente] || new Date().toISOString().slice(0, 10)} onChange={e => setDateSortie(d => ({ ...d, [v.vente]: e.target.value }))}
-                    className="min-h-[44px] bg-white border border-amber-300 rounded-xl px-3 text-sm text-slate-800" />
+                    className="min-h-[44px] bg-white dark:bg-surface border border-amber-300 dark:border-amber-500/40 rounded-xl px-3 text-sm text-slate-800 dark:text-slate-200" />
                   <button disabled={sortant === v.vente} onClick={async () => { setSortant(v.vente); await editVente(v.vente, dateSortie[v.vente] || new Date().toISOString().slice(0, 10)); setSortant(null) }}
                     className="min-h-[44px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold disabled:opacity-50">{sortant === v.vente ? '…' : `Sortir ${v.auParc || v.lines} véhicule${(v.auParc || v.lines) > 1 ? 's' : ''}`}</button>
                 </div>
@@ -294,8 +294,8 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
               </button>
             </div>
           )}
-          {counts && <p className="text-xs text-ink-muted">{counts.count} ligne(s) · <span className="text-emerald-600 font-semibold">{counts.matched} rapprochée(s)</span> · <span className="text-amber-600 font-semibold">{counts.unmatched} non rapprochée(s)</span></p>}
-          {msg && <p className="text-sm text-amber-600">{msg}</p>}
+          {counts && <p className="text-xs text-ink-muted">{counts.count} ligne(s) · <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{counts.matched} rapprochée(s)</span> · <span className="text-amber-600 dark:text-amber-400 font-semibold">{counts.unmatched} non rapprochée(s)</span></p>}
+          {msg && <p className="text-sm text-amber-600 dark:text-amber-400">{msg}</p>}
         </div>
 
         {vue !== 'facture' && groups && (groups.length === 0 ? (
@@ -321,7 +321,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
                 {groups.map(g => (
                   <Fragment key={g.vente}>
                     <tr className="bg-indigo-50/60 border-b">
-                      <td colSpan={10} className="px-3 py-1.5 text-indigo-800 text-xs font-bold uppercase tracking-wide">
+                      <td colSpan={10} className="px-3 py-1.5 text-indigo-800 dark:text-indigo-200 text-xs font-bold uppercase tracking-wide">
                         🏷️ Vente d'épaves du {fmt(g.vente)} — {g.rows.length} véhicule{g.rows.length > 1 ? 's' : ''}
                         {g.firm && <span className="normal-case font-semibold"> · Firme : {g.firm}</span>}
                         <span className="normal-case font-medium ml-3 text-indigo-700 dark:text-indigo-300">
@@ -339,7 +339,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
                           <td className="px-2 py-1.5 font-mono font-semibold text-ink">{r.numero || '—'}</td>
                           <td className="px-2 py-1.5 text-ink-secondary">{r.vehicle || '—'}</td>
                           <td className="px-2 py-1.5 text-ink-secondary font-mono text-xs">{r.vin || '—'}</td>
-                          <td className="px-2 py-1.5 text-ink-secondary">{fmt(r.dateIn) || <span className="text-amber-600">?</span>}</td>
+                          <td className="px-2 py-1.5 text-ink-secondary">{fmt(r.dateIn) || <span className="text-amber-600 dark:text-amber-400">?</span>}</td>
                           <td className="px-2 py-1.5">
                             <input type="date" defaultValue={r.dateOut || ''}
                               onBlur={e => { const v = e.target.value; if (v !== (r.dateOut || '')) edit('set_date_out', r.id, v || null) }}
@@ -354,14 +354,14 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
                           </td>
                           <td className="px-2 py-1.5">
                             {r.prepared
-                              ? <span className="text-emerald-600 font-bold text-xs">✅ Prêt</span>
+                              ? <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs">✅ Prêt</span>
                               : <button onClick={() => edit('toggle_prepare', r.id, true)}
                                   className="text-xs px-2 py-1 rounded border bg-surface-2 hover:bg-surface-hover font-semibold">Préparation OK</button>}
                           </td>
                           <td className="px-2 py-1.5 whitespace-nowrap">
                             {r.missionId
                               ? <Link href={`/dispatch/${r.missionId}`} className="text-brand font-semibold hover:underline text-xs">{r.missionNumber ? `#${r.missionNumber}` : 'Voir'}{r.zone ? ` · ${r.zone}` : ''}</Link>
-                              : <span className="text-amber-600 text-xs font-semibold" title={r.outcome === 'ambiguous' ? 'VIN ambigu' : 'Absente de VD Soft (TowSoft ?)'}>⚠ non rapproché</span>}
+                              : <span className="text-amber-600 dark:text-amber-400 text-xs font-semibold" title={r.outcome === 'ambiguous' ? 'VIN ambigu' : 'Absente de VD Soft (TowSoft ?)'}>⚠ non rapproché</span>}
                             <button onClick={() => reprint(r.id)} title="Réimprimer l'étiquette VENDU DOMAINE"
                               className="ml-2 text-xs px-1.5 py-0.5 rounded border bg-surface-2 hover:bg-surface-hover">🖨</button>
                           </td>
@@ -376,7 +376,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
                     </tr>
                   </Fragment>
                 ))}
-                <tr className="bg-indigo-100 font-bold">
+                <tr className="bg-indigo-100 dark:bg-indigo-500/15 font-bold">
                   <td className="px-2 py-2" colSpan={5}>TOTAL</td>
                   <td className="px-2 py-2 text-right">{totalDays}</td>
                   <td className="px-2 py-2 text-right">{total.toFixed(2)} €</td>

@@ -83,7 +83,7 @@ export default function PoliciersClient() {
 
   if (erreur) return (
     <div className="px-3 lg:px-6 py-6 max-w-[1800px] mx-auto">
-      <div className="rounded-2xl border border-red-300 bg-red-50 text-red-800 p-4 flex items-center gap-3 flex-wrap">
+      <div className="rounded-2xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-200 p-4 flex items-center gap-3 flex-wrap">
         <span className="font-semibold">La liste n’a pas pu se charger : {erreur}</span>
         <button onClick={charger} className="min-h-[44px] px-4 rounded-xl bg-red-700 text-white font-bold">Réessayer</button>
       </div>
@@ -95,7 +95,7 @@ export default function PoliciersClient() {
 
   return (
     <div className="px-3 lg:px-6 pt-3 pb-10 max-w-[1800px] min-w-0 [contain:inline-size] mx-auto space-y-3">
-      <div className="rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 p-3.5 text-sm leading-relaxed">
+      <div className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 p-3.5 text-sm leading-relaxed">
         Véhicules au parc <b>sans réquisitoire</b>. Le nom du policier s’écrit sur la fiche. Tant que <b>« Relancer ce policier »</b> n’est pas cochée,
         aucune relance ne part : le nom est seulement enregistré. Cochée, la demande de réquisitoire part au policier dès que tu cliques « Enregistrer », puis une relance par semaine ; la fiche quitte alors cette liste et se suit dans « Manquants ».
       </div>
@@ -128,7 +128,7 @@ export default function PoliciersClient() {
                       <span className="font-mono font-bold text-[13px] px-2 py-0.5 rounded-md border border-app bg-surface">{i.plaque || 'sans plaque'}</span>
                       <Link href={`/dispatch/${i.id}`} className="font-semibold text-ink hover:underline">#{i.fiche ?? '—'}</Link>
                       <span className="text-ink-secondary">{i.vehicule || '—'}</span>
-                      {i.ancienne && <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">ancien logiciel</span>}
+                      {i.ancienne && <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-500/15 text-slate-700 dark:text-slate-300">ancien logiciel</span>}
                     </div>
                     <div className="text-xs text-ink-muted mt-1">
                       Au parc depuis le {jour(i.entree)}{m != null ? ` (${m} mois)` : ''} · zone {i.zone_parc || '—'}
@@ -136,8 +136,8 @@ export default function PoliciersClient() {
                     </div>
                     <div className="text-xs text-ink-muted">Enlevé : {i.adresse || '—'}{i.zone_deduite ? ' · zone déduite du lieu' : ''}</div>
                   </div>
-                  {i.relances_coupees && !dirty && <span className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-amber-100 text-amber-800">relances coupées</span>}
-                  {i.relances && !dirty && <span className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800">relancé{i.nb_relances ? ` ${i.nb_relances}×` : ''}</span>}
+                  {i.relances_coupees && !dirty && <span className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200">relances coupées</span>}
+                  {i.relances && !dirty && <span className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200">relancé{i.nb_relances ? ` ${i.nb_relances}×` : ''}</span>}
                 </div>
 
                 <div className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-2.5">
@@ -147,13 +147,13 @@ export default function PoliciersClient() {
                       onPickPartner={id => changer(i, { policier_id: id })}
                       companyId={i.societe_zone} allZones={!i.societe_zone} />
                     {i.requerant && !b.policier.trim() && (
-                      <button onClick={() => changer(i, { policier: i.requerant!.split(/\s+/)[0], policier_id: null })} className="mt-1.5 min-h-[36px] px-2.5 rounded-lg text-xs font-semibold border border-sky-300 bg-sky-50 text-sky-800">
+                      <button onClick={() => changer(i, { policier: i.requerant!.split(/\s+/)[0], policier_id: null })} className="mt-1.5 min-h-[36px] px-2.5 rounded-lg text-xs font-semibold border border-sky-300 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/10 text-sky-800 dark:text-sky-200">
                         Chercher « {i.requerant} » (requérant de l’ancien logiciel)
                       </button>
                     )}
                     {b.policier.trim() && (b.policier_id
-                      ? <span className="block mt-1 text-[11px] font-semibold text-emerald-700">✓ relié à son contact police</span>
-                      : <span className="block mt-1 text-[11px] font-semibold text-amber-700">pas relié : choisis le policier dans la liste des contacts</span>)}
+                      ? <span className="block mt-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">✓ relié à son contact police</span>
+                      : <span className="block mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">pas relié : choisis le policier dans la liste des contacts</span>)}
                   </div>
                   <label className="block">
                     <span className="text-xs font-semibold text-ink-secondary">Remarque</span>
@@ -168,7 +168,7 @@ export default function PoliciersClient() {
                     Relancer ce policier pour le réquisitoire
                   </label>
                   <div className="ml-auto flex items-center gap-2">
-                    {flash?.id === i.id && <span className={`text-xs font-semibold ${flash.ok ? 'text-emerald-700' : 'text-red-700'}`}>{flash.ok ? '✓' : '⚠'} {flash.msg}</span>}
+                    {flash?.id === i.id && <span className={`text-xs font-semibold ${flash.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}`}>{flash.ok ? '✓' : '⚠'} {flash.msg}</span>}
                     {dirty && <button onClick={() => setBrouillons(s => { const n = { ...s }; delete n[i.id]; return n })} className="min-h-[44px] px-3 rounded-xl text-sm font-semibold text-ink-secondary border border-app">Annuler</button>}
                     <button onClick={() => enregistrer(i)} disabled={!dirty || busy === i.id}
                       className="min-h-[44px] px-4 rounded-xl text-sm font-bold bg-sky-700 text-white disabled:opacity-40">
