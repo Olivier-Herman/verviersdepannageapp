@@ -15,6 +15,8 @@ import { assistancePartnerIds } from '@/lib/restitution/server'
 
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
+  /** Factures validées dans l'ERP, avec leurs lignes (tuile « Facture » sous le paiement). */
+  factures: FactureDossier[]
   auParc: boolean
   /** Une sortie ou une restitution est faite (bloc « Sortie » terminé), même si une fiche est encore notée au parc. */
   sorti: boolean
@@ -142,5 +144,5 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     policeZone: m.police_zone || null,
     policier: m.officer_name || null,
   }
-  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche, reperes }
+  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche, reperes, factures }
 }

@@ -54,7 +54,7 @@ const MISSION_COLS = 'id, parent_mission_id, dossier_leg, external_id, mission_n
 
 interface OdooMove {
   id: number; name: string; state: string; move_type: string
-  payment_state: string | null; amount_residual: number; amount_total: number
+  payment_state: string | null; amount_residual: number; amount_total: number; amount_untaxed?: number
   invoice_date: string | null; invoice_date_due: string | null
   partner_id: [number, string] | false; payment_reference: string | false
 }
@@ -83,7 +83,7 @@ async function loadOpenInvoicedMissions(sb: any, limit = 600): Promise<any[]> {
 async function readMoves(missions: any[]): Promise<{ byId: Map<number, OdooMove>; byName: Map<string, OdooMove> }> {
   const ids = Array.from(new Set(missions.map(m => Number(m.invoice_odoo_id)).filter(n => Number.isFinite(n) && n > 0)))
   const names = Array.from(new Set(missions.filter(m => !m.invoice_odoo_id && m.invoice_number).map(m => String(m.invoice_number).trim())))
-  const fields = ['id', 'name', 'state', 'move_type', 'payment_state', 'amount_residual', 'amount_total', 'invoice_date', 'invoice_date_due', 'partner_id', 'payment_reference']
+  const fields = ['id', 'name', 'state', 'move_type', 'payment_state', 'amount_residual', 'amount_total', 'amount_untaxed', 'invoice_date', 'invoice_date_due', 'partner_id', 'payment_reference']
   const byId = new Map<number, OdooMove>(); const byName = new Map<string, OdooMove>()
   const keep = (mv: OdooMove) => { byId.set(mv.id, mv); if (mv.name) byName.set(String(mv.name).trim(), mv) }
   for (const part of chunk(ids, 200)) {
@@ -116,16 +116,20 @@ export async function syncInvoicePayments(sb: any): Promise<PaymentSyncSummary> 
 }
 
 /** Facture d'un dossier, lue dans l'ERP à l'ouverture (tuile de paiement). */
-export interface FactureDossier { numero: string; total: number; reste: number; payee: boolean; date: string | null }
+export interface LigneFacture { libelle: string; qte: number; htva: number; tvac: number }
+export interface FactureDossier { id: number; numero: string; total: number; htva: number; reste: number; payee: boolean; date: string | null; client: string | null; url: string | null; lignes: LigneFacture[] }
 
 /**
  * Lecture directe des factures d'un dossier à son ouverture (Olivier 30/11/2026, 2FVZ006 : facture acquittée mais
  * « non payé » jusqu'au passage suivant du robot, toutes les 2 h). Pose paid_at comme le robot si l'ERP dit payée.
  */
 export async function facturesDuDossier(sb: any, missionIds: string[]): Promise<FactureDossier[]> {
-  if (!missionIds.length) return []
-  const { data } = await sb.from('incoming_missions').select(MISSION_COLS).in('id', missionIds)
+  // Les groupes « sortie » du dossier portent un identifiant composé (pas une fiche) : un seul suffit à faire échouer la requête.
+  const ids = Array.from(new Set(missionIds.filter(x => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x))))
+  if (!ids.length) return []
+  const { data, error } = await sb.from('incoming_missions').select(MISSION_COLS).in('id', ids)
     .or('invoice_odoo_id.not.is.null,invoice_number.not.is.null')
+  if (error) throw new Error(`Factures du dossier illisibles : ${error.message}`)
   const missions = (data || []).filter((m: any) => m.invoice_odoo_id || /^[A-Z0-9/\-.]{4,}$/i.test(String(m.invoice_number || '').trim()))
   if (!missions.length) return []
   const idx = await readMoves(missions)
@@ -135,7 +139,16 @@ export async function facturesDuDossier(sb: any, missionIds: string[]): Promise<
   for (const m of missions) {
     const mv = moveOf(m, idx)
     if (!isPostedInvoice(mv) || vues.has(mv.id)) continue
-    vues.set(mv.id, { numero: mv.name, total: Number(mv.amount_total || 0), reste: Number(mv.amount_residual || 0), payee: !!mv.payment_state && PAID_STATES.has(mv.payment_state), date: mv.invoice_date || null })
+    const base = process.env.ODOO_URL || ''
+    vues.set(mv.id, { id: mv.id, numero: mv.name, total: Number(mv.amount_total || 0), htva: Number(mv.amount_untaxed || 0), reste: Number(mv.amount_residual || 0), payee: !!mv.payment_state && PAID_STATES.has(mv.payment_state), date: mv.invoice_date || null, client: mv.partner_id ? mv.partner_id[1] : null, url: base ? `${base}/web#id=${mv.id}&model=account.move&view_type=form` : null, lignes: [] })
+  }
+  // Lignes de facture (Olivier 30/11/2026 : « une tuile avec le numéro et les lignes de facture »), une lecture pour toutes.
+  if (vues.size) {
+    const lignes = await odooRpc<any[]>('account.move.line', 'search_read', [[['move_id', 'in', Array.from(vues.keys())], ['display_type', '=', 'product']]], { fields: ['move_id', 'name', 'quantity', 'price_subtotal', 'price_total', 'sequence'], order: 'sequence, id' }).catch(() => [])
+    for (const l of lignes || []) {
+      const f = vues.get(Array.isArray(l.move_id) ? l.move_id[0] : l.move_id)
+      if (f) f.lignes.push({ libelle: String(l.name || '').split('\n')[0], qte: Number(l.quantity || 0), htva: Number(l.price_subtotal || 0), tvac: Number(l.price_total || 0) })
+    }
   }
   return Array.from(vues.values()).sort((a, b) => a.numero.localeCompare(b.numero))
 }
