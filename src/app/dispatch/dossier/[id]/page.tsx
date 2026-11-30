@@ -8,6 +8,7 @@
 // Accès : superadmin toujours ; les autres si flag 'dossier_view' = all.
 // /dispatch/[id] reste inchangée.
 
+import { facturesDuDossier } from '@/lib/facturation/paiements'
 import { getServerSession }  from 'next-auth'
 import { redirect }          from 'next/navigation'
 import { authOptions }       from '@/lib/auth'
@@ -66,11 +67,14 @@ export default async function DossierPage({ params, searchParams }: { params: { 
 
   // Bureau revu : montants du calcul COMPLET (le calcul rapide garde des montants figés : 1 331 € dans l'en-tête contre
   // 2 268,47 € dans le bandeau, vérification du 29/11). ~1,2 s de plus, seulement pour les pilotes.
+  // Paiement lu dans l'ERP à l'ouverture, avant le calcul complet : une facture acquittée débloque la sortie tout de
+  // suite, sans attendre le robot des paiements (Olivier 30/11/2026, 2FVZ006 : « ça doit être instantané »).
+  const factures = bureauV2 ? await facturesDuDossier(sb, dossier.legs.map(l => l.mission_id)).catch(() => []) : []
   const complet = bureauV2 ? await buildDossier(params.id).catch(() => null) : null
   const ref = complet || dossier
   const sorti = ref.legs.some(l => l.kind === 'out' && !l.open)
   const entete = bureauV2
-    ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), ref.totals, !!(ref as any).paid, sorti).catch(() => null)
+    ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), ref.totals, !!(ref as any).paid || (factures.length > 0 && factures.every(f => f.payee)), sorti, factures).catch(() => null)
     : null
   const vehicule = [dossier.vehicle?.brand, dossier.vehicle?.model].filter(Boolean).join(' ') || null
 

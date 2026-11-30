@@ -111,6 +111,36 @@ export async function syncInvoicePayments(sb: any): Promise<PaymentSyncSummary> 
   out.scanned = missions.length
   if (!missions.length) return out
   const idx = await readMoves(missions)
+  await appliquerPaiements(sb, missions, idx, out)
+  return out
+}
+
+/** Facture d'un dossier, lue dans l'ERP à l'ouverture (tuile de paiement). */
+export interface FactureDossier { numero: string; total: number; reste: number; payee: boolean; date: string | null }
+
+/**
+ * Lecture directe des factures d'un dossier à son ouverture (Olivier 30/11/2026, 2FVZ006 : facture acquittée mais
+ * « non payé » jusqu'au passage suivant du robot, toutes les 2 h). Pose paid_at comme le robot si l'ERP dit payée.
+ */
+export async function facturesDuDossier(sb: any, missionIds: string[]): Promise<FactureDossier[]> {
+  if (!missionIds.length) return []
+  const { data } = await sb.from('incoming_missions').select(MISSION_COLS).in('id', missionIds)
+    .or('invoice_odoo_id.not.is.null,invoice_number.not.is.null')
+  const missions = (data || []).filter((m: any) => m.invoice_odoo_id || /^[A-Z0-9/\-.]{4,}$/i.test(String(m.invoice_number || '').trim()))
+  if (!missions.length) return []
+  const idx = await readMoves(missions)
+  const ouvertes = missions.filter((m: any) => !m.paid_at)
+  if (ouvertes.length) await appliquerPaiements(sb, ouvertes, idx, { scanned: 0, paid: 0, updated_states: 0, missing: 0, paid_refs: [], errors: [] })
+  const vues = new Map<number, FactureDossier>()
+  for (const m of missions) {
+    const mv = moveOf(m, idx)
+    if (!isPostedInvoice(mv) || vues.has(mv.id)) continue
+    vues.set(mv.id, { numero: mv.name, total: Number(mv.amount_total || 0), reste: Number(mv.amount_residual || 0), payee: !!mv.payment_state && PAID_STATES.has(mv.payment_state), date: mv.invoice_date || null })
+  }
+  return Array.from(vues.values()).sort((a, b) => a.numero.localeCompare(b.numero))
+}
+
+async function appliquerPaiements(sb: any, missions: any[], idx: { byId: Map<number, OdooMove>; byName: Map<string, OdooMove> }, out: PaymentSyncSummary): Promise<void> {
   const now = new Date().toISOString()
   const paidMoves = new Set<number>()
 
@@ -153,7 +183,6 @@ export async function syncInvoicePayments(sb: any): Promise<PaymentSyncSummary> 
       }
     } catch (e: any) { out.errors.push(`${m.external_id || m.id} : ${e?.message || e}`) }
   }
-  return out
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
