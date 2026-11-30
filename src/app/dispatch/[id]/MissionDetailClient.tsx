@@ -629,7 +629,7 @@ function ForceParkModal({ missionId, currentDepotId, currentZone, onClose, onDon
   )
 }
 
-export function PrintLabelButton({ missionId }: { missionId: string }) {
+export function PrintLabelButton({ missionId, compact }: { missionId: string; compact?: boolean }) {
   const [loading, setLoading] = useState(false)
   const [status,  setStatus]  = useState<'idle' | 'ok' | 'error'>('idle')
   const [error,   setError]   = useState<string | null>(null)
@@ -648,6 +648,17 @@ export function PrintLabelButton({ missionId }: { missionId: string }) {
     } finally { setLoading(false) }
   }
 
+  // Version compacte (bloc « Au parc » du dossier revu) : un bouton de la même hauteur que « Transférer de zone ».
+  if (compact) return (
+    <div className="min-w-0">
+      <button type="button" onClick={doPrint} disabled={loading}
+        className="w-full h-12 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2">
+        {loading ? '⏳ Impression…' : '🖨️ Imprimer l\'étiquette'}
+      </button>
+      {status === 'ok'    && <p className="text-success text-xs mt-1 text-center">✅ Étiquette envoyée à l&apos;imprimante</p>}
+      {status === 'error' && <p className="text-critical text-xs mt-1 text-center">⚠ {error}</p>}
+    </div>
+  )
   return (
     <div className="bg-surface border rounded-2xl p-4 hover:border-brand/30 transition md-card-enter">
       <button
@@ -4401,7 +4412,9 @@ export default function MissionDetailClient({
 
               {/* Panneau Saisie (réquisitoire / levée de saisie / Domaine) —
                   Olivier 2026-06-14 : remonté en haut du bloc droit. */}
-              {(['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source) || parcZoneType === 'saisie') && (
+              {/* Dans le dossier revu, la saisie est commune (bloc « Police et saisie ») : pas de 2e panneau par bloc, qui
+                  lirait la fiche de parc (sans motif ni réquisitoire) — Olivier 30/11/2026. */}
+              {!sansCommun && (['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source) || parcZoneType === 'saisie') && (
                 <SaisiePanel
                   mission={initialMission as any}
                   forceSaisie={parcZoneType === 'saisie' && !['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source)}

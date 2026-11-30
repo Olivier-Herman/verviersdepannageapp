@@ -112,6 +112,8 @@ export async function PATCH(
     'snc_scenario', 'snc_requires_balisage', 'snc_remorque', 'snc_supplements',
     // Olivier 2026-06-14 : bloc police éditable depuis la fiche dispatch.
     'police_zone', 'officer_name', 'officer_partner_id',
+    // Olivier 30/11/2026 : n° de PV modifiable dans le bloc Police du dossier revu.
+    'police_pv_number',
     // Olivier 2026-06-18 : clés (emplacement chauffeur + crochet boîte saisie bureau).
     'key_location', 'saisie_key_hook',
     // Olivier 2026-07-14 : date de réouverture d'un garage fermé (éditable dispatch).

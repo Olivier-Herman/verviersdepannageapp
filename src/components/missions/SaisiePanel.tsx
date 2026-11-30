@@ -356,7 +356,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
             <Unlock size={15} /> Saisie en cours — levée non enregistrée
           </p>
           {!open && (
-            <button onClick={() => setOpen(true)}
+            <button onClick={() => setOpen(true)} data-action="levee"
               className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold">
               🔓 Levée de saisie
             </button>

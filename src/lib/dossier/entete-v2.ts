@@ -8,6 +8,9 @@
 //    pas le détail des prix — Olivier 29/11).
 import { etatSortie, estSaisie, levee, type ConditionSortie, type EtatSortie } from '@/lib/parc/etat-sortie'
 import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-control'
+import { nightsBetween } from '@/lib/parc/nights'
+import { KEY_LOCATION_LABELS } from '@/lib/key-location'
+import { assistancePartnerIds } from '@/lib/restitution/server'
 
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
@@ -20,12 +23,14 @@ export interface EnteteDossierV2 {
   remarques: RemarqueBureau[]
   paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
   photos: string[]
+  /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
+  reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; sortie: string | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
   fiche: { libelle: string; valeur: string }[]
 }
 
 export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number }, paye: boolean, sorti = false): Promise<EnteteDossierV2 | null> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin')
+    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name, billed_to_id, billed_to_name')
     .eq('id', rootId).maybeSingle()
   if (!m) return null
   const ids = missionIds.length ? missionIds : [rootId]
@@ -61,8 +66,11 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   if (estSaisie(m) && m.levee_saisie_payer !== 'client' && !(e.etat === 'libre' && totaux.due_tvac > 0.005))
     paiement = { genre: 'frais_justice', titre: 'FRAIS DE JUSTICE', montant: null, detail: 'Porté sur l’état de frais : rien à réclamer à la personne.' }
   // isAssistanceSource laisse passer les fiches parc, garage, inconnues ou reprises d'Odoo : elles montrent leur montant réel.
-  else if (isAssistanceSource(m.source) && !/^(legacy|fourriere|garage|unknown)/.test(String(m.source || '')))
-    paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: 'Pris en charge par l’assistance : rien à réclamer au client.' }
+  // Olivier 30/11/2026 (2DCN251) : un accident police repris par une assistance garde sa source, seuls le payeur et le
+  // n° de dossier passent à l'assistance — le payeur fait donc foi, comme pour la restitution (assistancePartnerIds).
+  else if ((isAssistanceSource(m.source) && !/^(legacy|fourriere|garage|unknown)/.test(String(m.source || '')))
+    || (m.billed_to_id && (await assistancePartnerIds(sb)).has(Number(m.billed_to_id))))
+    paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: `Pris en charge par ${m.billed_to_id && !isAssistanceSource(m.source) && m.billed_to_name ? m.billed_to_name : 'l’assistance'} : rien à réclamer au client.` }
   else if (paye) paiement = { genre: 'paye', titre: 'PAYÉ', montant: null, detail: 'Dossier réglé.' }
   else if (totaux.due_tvac > 0.005) paiement = { genre: 'du', titre: 'NON PAYÉ', montant: totaux.due_tvac, detail: `À encaisser : ${fmt(totaux.due_tvac)} TVAC${totaux.collected > 0.005 ? ` · déjà encaissé ${fmt(totaux.collected)}` : ''}.` }
   else paiement = { genre: 'rien', titre: 'RIEN À ENCAISSER', montant: null, detail: totaux.collected > 0.005 ? `Encaissé sur place : ${fmt(totaux.collected)}.` : 'Aucun montant dû pour l’instant.' }
@@ -74,8 +82,6 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   const fiche = [
     { libelle: 'Source', valeur: (srcCat as any)?.label || m.source || '' },
     { libelle: 'Lieu', valeur: m.incident_city || '' },
-    { libelle: 'Au parc depuis', valeur: auParc ? (jour(m.parked_at || m.received_at) || '') : '' },
-    { libelle: 'Place', valeur: auParc ? place : '' },
     { libelle: 'Châssis', valeur: m.vehicle_vin || '' },
   ].filter(l => l.valeur)
   const photos = Array.isArray(m.driver_photos) ? (m.driver_photos as any[]).filter(p => typeof p === 'string' && p.startsWith('https://')) : []
@@ -87,5 +93,37 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     conditions.push({ id: 'paiement' as any, titre: 'Paiement', ok: false, detail: `${fmt(paiement.montant)} TVAC à encaisser avant la sortie.` })
     if (e.etat === 'libre') raisonFinale = `Peut sortir dès que ${fmt(paiement.montant)} TVAC sont encaissés.`
   }
-  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche }
+  // Clé : la fiche de départ d'abord, sinon une autre fiche du dossier (fiche de parc, relivraison…). Libellés de la liste
+  // unique (src/lib/key-location.ts) : Dans le véhicule, Bureau / Digibox Rent A Car, Digibox Dépannage, Pas de clé.
+  let keyLoc: string | null = m.key_location || null, keyHook: string | null = m.saisie_key_hook || null
+  if (!keyLoc && !keyHook && ids.length > 1) {
+    const { data: autres } = await sb.from('incoming_missions').select('key_location, saisie_key_hook').in('id', ids).neq('id', rootId)
+    const k = (autres || []).find((x: any) => x.key_location || x.saisie_key_hook)
+    if (k) { keyLoc = k.key_location || null; keyHook = k.saisie_key_hook || null }
+  }
+  const cleLibelle = keyLoc ? (KEY_LOCATION_LABELS[keyLoc] || `🔑 ${keyLoc}`) : null
+  // Entrée au parc : la fiche de départ, sinon le début du gardiennage (fiche de parc du dossier).
+  const { data: gard } = auParc && !m.parked_at ? await sb.from('incoming_missions').select('parked_at, received_at').in('id', ids).not('parked_at', 'is', null).order('parked_at').limit(1) : { data: [] }
+  const entreeIso = m.parked_at || (gard as any[])?.[0]?.parked_at || null
+  // Sortie du parc : affichée seulement quand le véhicule est sorti (Olivier 30/11 : « toujours au parc » n'apporte rien).
+  let sortieIso: string | null = null
+  if (sorti) {
+    const { data: sorties } = await sb.from('incoming_missions').select('parc_exit_at').in('id', ids).not('parc_exit_at', 'is', null).order('parc_exit_at', { ascending: false }).limit(1)
+    sortieIso = (sorties as any[])?.[0]?.parc_exit_at || null
+  }
+  const { data: entreeSortie } = sorti && !entreeIso ? await sb.from('incoming_missions').select('parked_at').in('id', ids).not('parked_at', 'is', null).order('parked_at').limit(1) : { data: [] }
+  const entreeIso2 = entreeIso || (entreeSortie as any[])?.[0]?.parked_at || null
+  const reperes = {
+    cleCode: (keyLoc || keyHook) ? { loc: keyLoc, hook: keyHook } : null,
+    zone: auParc ? (m.parc_zone_key || null) : null,
+    place: auParc ? ([m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ') || null) : null,
+    entree: auParc || sorti ? jour(entreeIso2) : null,
+    nuits: auParc && !sorti && entreeIso ? nightsBetween(entreeIso) : null,
+    sortie: sorti ? jour(sortieIso) : null,
+    cle: [cleLibelle, keyHook ? `crochet ${keyHook}` : null].filter(Boolean).join(' · ') || null,
+    cleManque: auParc && !sorti && !keyLoc && !keyHook,
+    policeZone: m.police_zone || null,
+    policier: m.officer_name || null,
+  }
+  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche, reperes }
 }

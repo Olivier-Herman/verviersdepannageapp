@@ -57,14 +57,16 @@ export function conditionsSortie(m: MissionSortie, ctx: ContexteSortie = {}): Co
   if (m.police_blocked) {
     out.push({ id: 'blocage', titre: 'Blocage police', ok: !!ctx.blocageLeve,
       detail: ctx.blocageLeve ? 'Débloqué par un responsable.' : 'Véhicule bloqué par la police : seul un responsable peut le débloquer.' })
-  } else {
+  } else if (!estSaisie(m)) {
     out.push({ id: 'blocage', titre: 'Pas de blocage police', ok: true, detail: '' })
   }
+  // Une saisie sans levée EST un blocage police (Olivier 29/11/2026 : « si c'est une saisie et qu'on n'a pas de levée,
+  // c'est qu'il y a un blocage police ») : une seule ligne, jamais « Pas de blocage police » à côté.
   if (estSaisie(m)) {
     const l = levee(m)
     // Une levée TEMPORAIRE permet la sortie vers un garagiste (le véhicule revient), pas la sortie définitive.
     const ok = (l.presente && l.definitive) || !!ctx.sortieSansLevee
-    out.push({ id: 'levee', titre: 'Levée de saisie', ok,
+    out.push({ id: 'levee', titre: 'Blocage police : levée de saisie', ok,
       detail: ctx.sortieSansLevee && !(l.presente && l.definitive) ? 'Sortie sans levée autorisée par un responsable.'
         : l.presente && !l.definitive ? `${l.texte} Sortie vers un garagiste seulement ; la sortie définitive attend la levée définitive.`
         : l.texte })

@@ -95,7 +95,7 @@ export async function plusTardRelPolice(sb: Sb, notifId: string, userId: string)
 /** Décision du dispatch. Le premier qui répond décide. */
 export async function deciderRelPolice(sb: Sb, relId: string, user: { id: string; name?: string | null }, choix: ChoixRelPolice): Promise<{ ok: boolean; error?: string; already?: boolean; note?: string }> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, mission_number, status, source, external_id, dossier_number, vehicle_plate, assigned_to, loaded_at, parent_mission_id, dossier_leg, billed_to_id, billed_to_name, destination_address, destination_name, destination_lat, destination_lng, rel_police')
+    .select('id, mission_number, status, source, external_id, dossier_number, vehicle_plate, assigned_to, loaded_at, parent_mission_id, dossier_leg, billed_to_id, billed_to_name, destination_address, destination_name, destination_lat, destination_lng, rel_police, client_name, client_phone, client_email, assisted_name, assisted_phone, assistance_contrat')
     .eq('id', relId).maybeSingle()
   if (!m) return { ok: false, error: 'Mission introuvable' }
   const rp = (m as any).rel_police as RelPolice | null
@@ -146,6 +146,9 @@ export async function deciderRelPolice(sb: Sb, relId: string, user: { id: string
     // l'assistance passent sur la fiche (Olivier 17/11/2026, 1FEO036 / 2CLX890).
     const dossier = String(m.dossier_number || '').trim() || null
     if (ids.length) await sb.from('incoming_missions').update({ billed_to_id: m.billed_to_id, billed_to_name: m.billed_to_name, ...(dossier ? { dossier_number: dossier } : {}), updated_at: now }).in('id', ids)
+    // Olivier 30/11/2026 (2DCN251, Touring) : les coordonnées reçues de l'assistance (client, assisté, contrat) passent
+    // aussi sur la fiche police, seulement dans les champs vides — rien de ce que le bureau a déjà écrit n'est remplacé.
+    await completerContactsDepuisAssistance(sb, p.id, m, now)
   }
 
   await sb.from('incoming_missions').update({ rel_police: { ...rp, decision: choix, decided_at: now, decided_by: user.id, decided_by_name: user.name || null, payeur_avant: payeurAvant }, updated_at: now }).eq('id', m.id)
@@ -166,4 +169,21 @@ export async function deciderRelPoliceParNotif(sb: Sb, notifId: string, userId: 
   if (choix === 'plus_tard') return plusTardRelPolice(sb, notifId, userId)
   const { data: me } = await sb.from('users').select('name').eq('id', userId).maybeSingle()
   return deciderRelPolice(sb, d.mission_id, { id: userId, name: (me as any)?.name || null }, choix)
+}
+
+/** Recopie sur la fiche police les coordonnées que l'assistance a envoyées (client, assisté, contrat), champs vides seulement. */
+export async function completerContactsDepuisAssistance(sb: any, ficheId: string, m: any, now = new Date().toISOString()) {
+  const CHAMPS = ['client_name', 'client_phone', 'client_email', 'assisted_name', 'assisted_phone', 'assistance_contrat'] as const
+  const { data: f } = await sb.from('incoming_missions').select(CHAMPS.join(', ')).eq('id', ficheId).maybeSingle()
+  if (!f) return []
+  const patch: Record<string, any> = {}
+  for (const c of CHAMPS) {
+    const vide = (f as any)[c] == null || String((f as any)[c]).trim() === ''
+    const val = m?.[c]
+    // Jamais notre propre nom (« VERVIERS DEP - … FRAIS A PAYER » envoyé par certaines assistances comme assisté).
+    if (vide && val != null && String(val).trim() !== '' && !/verviers\s*d[eé]p/i.test(String(val))) patch[c] = val
+  }
+  if (!Object.keys(patch).length) return []
+  await sb.from('incoming_missions').update({ ...patch, updated_at: now }).eq('id', ficheId)
+  return Object.keys(patch)
 }

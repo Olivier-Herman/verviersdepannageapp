@@ -5,13 +5,34 @@
 //  - à gauche : le véhicule (photo, fiche d'identité) et « ce qu'il faut pour sortir » ;
 //  - à droite : le paiement (tampon, montant à encaisser sans le détail des prix).
 import { Fragment } from 'react'
+import { KeyTag } from '@/components/missions/KeyInfoCard'
 import { PhotoPrincipale, Vignettes } from './PhotosDossier'
 import type { EnteteDossierV2 as Donnees } from '@/lib/dossier/entete-v2'
 
 const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
 const fmtQuand = (iso: string) => new Date(iso).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null }) {
+// Une condition bloquante (rouge) ouvre l'outil qui la règle (Olivier 30/11/2026 : « un onglet bloquant ouvre le module
+// pour résorber le problème ») : paiement et déblocage police → la restitution (encaissement, demande de déblocage à un
+// responsable) ; levée de saisie → le formulaire de levée du bloc Police et saisie ; contrôle de sortie → son bloc ;
+// scénario Siabis → l'intervention concernée, dessous.
+const RESOUDRE: Record<string, string> = {
+  paiement: 'Encaisser', blocage: 'Demander le déblocage', levee: 'Enregistrer la levée', controle_sortie: 'Voir le contrôle', snc: 'Choisir le scénario',
+}
+function resoudre(id: string, rootId?: string) {
+  if ((id === 'paiement' || id === 'blocage') && rootId) { window.location.href = `/restitution/${rootId}`; return }
+  const cible = id === 'levee' ? 'bloc-saisie' : id === 'controle_sortie' ? 'bloc-controle' : 'actions-dossier'
+  const el = document.getElementById(cible)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  el.animate?.([{ boxShadow: '0 0 0 0 rgba(255,77,94,0)' }, { boxShadow: '0 0 0 4px rgba(255,77,94,.8)' }, { boxShadow: '0 0 0 0 rgba(255,77,94,0)' }], { duration: 1400 })
+  if (id === 'levee') setTimeout(() => (el.querySelector('[data-action="levee"]') as HTMLButtonElement | null)?.click(), 450)
+}
+
+export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun, rootId }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null
+  rootId?: string
+  /** Champs communs modifiables (véhicule, lieu, destination, assisté, relivraison) dans la carte du véhicule (Olivier 29/11). */
+  commun?: React.ReactNode }) {
   const retenu = d.etat === 'retenu'
   const verdict = d.sorti
     ? { titre: 'SORTI DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: d.auParc ? 'Sortie ou restitution faite, mais le véhicule est encore noté au parc : à sortir du parc.' : 'Sortie ou restitution faite.' }
@@ -64,36 +85,71 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference }: { d:
               ? <PhotoPrincipale photos={d.photos} />
               : <div className="rounded-xl h-28 sm:h-auto sm:aspect-[4/3] bg-surface-2 grid place-items-center text-4xl text-ink-muted" aria-hidden>🚗</div>}
             <div className="min-w-0">
-              <h3 className="text-3xl leading-none tracking-wide text-ink" style={VICE}>{vehicule || 'Véhicule'}</h3>
-              {plaque && <span className="inline-block mt-2 font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{plaque}</span>}
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm mt-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-3xl leading-none tracking-wide text-ink" style={VICE}>{vehicule || 'Véhicule'}</h3>
+                  {plaque && <span className="inline-block mt-2 font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{plaque}</span>}
+                </div>
+                {/* Étiquette du parc en haut à droite, repères alignés à droite dessous (Olivier 29/11). */}
+                {(d.reperes.zone || d.reperes.policeZone || d.reperes.policier || d.reperes.cle || d.reperes.cleManque || d.reperes.entree) && (
+                  <div className="shrink-0 flex flex-col items-end gap-1 text-right">
+                    {(d.reperes.zone || d.reperes.cleCode) && <div className="flex items-start gap-2">
+                    {d.reperes.cleCode && <KeyTag keyLocation={d.reperes.cleCode.loc} hook={d.reperes.cleCode.hook} />}
+                    {d.reperes.zone && (
+                      <div className="rounded-xl bg-amber-400 text-gray-900 px-3 py-1 text-center min-w-[64px]">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider">Zone</span>
+                        <b className="block text-3xl leading-none" style={VICE}>{d.reperes.zone}</b>
+                        {d.reperes.place && <span className="block text-[10px] font-semibold">{d.reperes.place}</span>}
+                      </div>
+                    )}
+                    </div>}
+                    {d.reperes.policeZone && <span className="text-sm font-semibold text-ink">{d.reperes.policeZone}</span>}
+                    {d.reperes.policier && <span className="text-sm text-ink-secondary">👮 {d.reperes.policier}</span>}
+                    {d.reperes.entree && <span className="text-xs text-ink-muted">{d.reperes.sortie || d.sorti ? 'entré au parc le' : 'au parc depuis le'} {d.reperes.entree}{d.reperes.nuits != null ? ` · ${d.reperes.nuits} nuit${d.reperes.nuits > 1 ? 's' : ''}` : ''}</span>}
+                    {d.reperes.sortie && <span className="text-xs font-semibold text-ink">sorti du parc le {d.reperes.sortie}</span>}
+                    {d.reperes.cle && <span className="text-sm font-semibold text-ink">{d.reperes.cle}</span>}
+                    {d.reperes.cleManque && <span className="text-sm font-bold rounded-lg px-2 py-0.5 bg-orange-100 text-orange-900 border border-orange-300 dark:bg-orange-500/15 dark:text-orange-100 dark:border-orange-500/40">🔑 Clé non renseignée</span>}
+                  </div>
+                )}
+              </div>
+              {commun ? <div className="mt-3 text-sm">{d.fiche.filter(l => l.libelle === 'Source').map(l => <p key={l.libelle} className="text-ink-muted mb-1">Source : <span className="text-ink font-medium">{l.valeur}</span></p>)}{commun}</div> : <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm mt-3">
                 {d.fiche.map(l => <Fragment key={l.libelle}><dt className="text-ink-muted">{l.libelle}</dt><dd className="text-ink font-medium truncate">{l.valeur}</dd></Fragment>)}
-              </dl>
+              </dl>}
               <Vignettes photos={d.photos} />
             </div>
           </div>
-          {d.auParc && !d.sorti && (
-            <div className="mt-4">
-              <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
-              <div className="space-y-2">
-                {d.conditions.map(c => (
-                  <div key={c.id} className={`grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 ${c.ok ? 'bg-surface-2' : 'bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50'}`}>
-                    <span className={`w-[34px] h-[34px] rounded-full grid place-items-center text-white font-extrabold ${c.ok ? 'bg-[#11793f]' : 'bg-[#c0182b]'}`}>{c.ok ? '✓' : '✕'}</span>
-                    <span className="min-w-0"><b className={`block ${c.ok ? 'text-ink' : 'text-red-900 dark:text-red-200'}`}>{c.titre}</b>{c.detail && <small className={`${c.ok ? 'text-ink-secondary' : 'text-red-800 dark:text-red-300'} text-[13.5px]`}>{c.detail}</small>}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </section>
 
-        <section className={`rounded-2xl border-2 p-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 items-center self-start ${tampon[d.paiement.genre]}`}>
+        <div className="flex flex-col gap-3 min-w-0">
+                  <section className={`rounded-2xl border-2 p-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 items-center ${tampon[d.paiement.genre]}`}>
           <span className="border-[3px] rounded-xl px-3 py-1 rotate-[-5deg] text-center text-2xl leading-tight tracking-wider" style={VICE}>{d.paiement.titre}</span>
           <div className="min-w-0">
             {d.paiement.montant != null && <p className="text-3xl leading-none" style={VICE}>{d.paiement.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</p>}
             <p className="text-sm text-gray-700 dark:text-ink-secondary mt-1">{d.paiement.detail}</p>
           </div>
         </section>
+          {d.auParc && !d.sorti && (
+            <section className="rounded-2xl border bg-surface p-4">
+              <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
+              <div className="space-y-2">
+                {d.conditions.map(c => {
+                  const contenu = <>
+                    <span className={`w-[34px] h-[34px] rounded-full grid place-items-center text-white font-extrabold ${c.ok ? 'bg-[#11793f]' : 'bg-[#c0182b]'}`}>{c.ok ? '✓' : '✕'}</span>
+                    <span className="min-w-0"><b className={`block ${c.ok ? 'text-ink' : 'text-red-900 dark:text-red-200'}`}>{c.titre}</b>{c.detail && <small className={`${c.ok ? 'text-ink-secondary' : 'text-red-800 dark:text-red-300'} text-[13.5px]`}>{c.detail}</small>}</span>
+                  </>
+                  if (c.ok) return <div key={c.id} className="grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 bg-surface-2">{contenu}</div>
+                  return (
+                    <button key={c.id} type="button" onClick={() => resoudre(c.id, rootId)}
+                      className="w-full text-left grid grid-cols-[34px_minmax(0,1fr)_auto] gap-3 items-center rounded-xl border px-3 py-2.5 min-h-[44px] bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50 hover:border-red-500 dark:hover:border-red-400 transition-colors">
+                      {contenu}
+                      <span className="text-sm font-bold rounded-lg px-3 py-1.5 bg-[#c0182b] text-white whitespace-nowrap">{RESOUDRE[c.id] || 'Régler'} ›</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   )

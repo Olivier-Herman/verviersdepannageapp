@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Bandeau, CONTENEUR_HABILLE, RECHERCHE_BANDEAU, BOUTON_BANDEAU } from '@/components/ui/Bandeau'
 
-interface V { id: string; plate: string | null; brand: string | null; model: string | null; zone: string | null; zone_label: string | null; nights: number; source: string | null; mission_number: number | null }
+interface V { id: string; plate: string | null; brand: string | null; model: string | null; zone: string | null; zone_label: string | null; nights: number; source: string | null; mission_number: number | null; zone_waiting?: boolean }
 interface Z { key: string; label: string; waiting?: boolean }
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s.\-_/]/g, '')
@@ -61,7 +61,7 @@ export default function ZonesClient() {
   return (
     <div className={CONTENEUR_HABILLE}>
       <Bandeau teinte="vert" titre="Parc par zone"
-        sousTitre={<><b>{rows.length}</b> véhicules · <b>{cols.filter(c => c.z.waiting).reduce((s, c) => s + c.items.length, 0)}</b> en zone d'attente, à ranger · glisse un véhicule dans une autre zone, ou coche-en plusieurs</>}
+        sousTitre={<><b>{rows.length}</b> véhicules · <b>{rows.filter(v => !v.zone || v.zone_waiting).length}</b> à ranger · glisse un véhicule dans une autre zone, ou coche-en plusieurs</>}
         droite={<>
           <div className="relative flex-1 min-w-0"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Plaque, marque, n°…" className={RECHERCHE_BANDEAU} aria-label="Rechercher" /></div>
           <button onClick={load} className={BOUTON_BANDEAU} title="Rafraîchir">↻</button>
@@ -93,7 +93,7 @@ export default function ZonesClient() {
                 <header className={`flex items-center gap-2 px-3 py-2.5 border-b ${z.waiting ? 'text-amber-900 border-amber-200' : 'text-ink'}`}>
                   <b className="text-2xl font-extrabold tabular-nums leading-none">{items.length}</b>
                   <span className="font-bold truncate">{z.label}</span>
-                  {z.waiting && <span className="text-[11px] font-bold uppercase tracking-wide">à ranger</span>}
+                  {(() => { const n = z.key === '_sans' ? items.length : items.filter(v => v.zone_waiting).length; return n > 0 ? <span className="text-[11px] font-bold uppercase tracking-wide">{n === items.length ? 'à ranger' : `${n} à ranger`}</span> : null })()}
                   {vis.length > 0 && <button onClick={() => toutCocher(vis)} className="ml-auto min-h-[36px] px-2 text-xs font-semibold opacity-70 hover:opacity-100">Tout</button>}
                 </header>
                 <ul className="max-h-[420px] overflow-y-auto divide-y">
