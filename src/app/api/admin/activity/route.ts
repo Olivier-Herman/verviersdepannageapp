@@ -45,7 +45,21 @@ export async function GET(req: Request) {
   const { data: logs, error } = await query
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const rows = logs || []
+  // Recherches de fiches (Olivier 30/11/2026, « qui quoi quand ») : mêlées au flux, action « recherche ».
+  let recherches: any[] = []
+  if (!action || 'recherche'.includes(action.toLowerCase())) {
+    let rq = (sb as any).from('recherches_log').select('id, user_id, texte, categories, resultats, updated_at')
+      .gte('updated_at', since).order('updated_at', { ascending: false }).limit(limit)
+    if (before) rq = rq.lt('updated_at', before)
+    if (user)   rq = rq.eq('user_id', user)
+    if (q)      rq = rq.ilike('texte', `%${q}%`)
+    const { data: rs } = await rq
+    recherches = (rs || []).map((x: any) => ({
+      id: `r-${x.id}`, mission_id: null, actor_id: x.user_id, action: 'recherche', metadata: null, created_at: x.updated_at,
+      notes: `Recherche « ${x.texte} » — ${x.resultats ?? 0} résultat${x.resultats === 1 ? '' : 's'}${x.categories && x.categories !== 'mission' ? ` (${x.categories})` : ''}`,
+    }))
+  }
+  const rows = [...(logs || []), ...recherches].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit)
   const actorIds   = [...new Set(rows.map(r => r.actor_id).filter(Boolean))] as string[]
   const missionIds = [...new Set(rows.map(r => r.mission_id).filter(Boolean))] as string[]
 

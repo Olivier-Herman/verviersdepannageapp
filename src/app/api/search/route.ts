@@ -666,6 +666,9 @@ export async function GET(req: Request) {
     categories[r.category].push(r)
   }
 
+  // Qui a cherché quoi, quand (Olivier 30/11/2026) : visible dans Réglages > Journal.
+  await import('@/lib/recherche/journal').then(m => m.noterRecherche((session.user as any)?.id, qRaw, catsParam || 'mission', out.length)).catch(() => {})
+
   return NextResponse.json({
     query: qRaw,
     total: out.length,
