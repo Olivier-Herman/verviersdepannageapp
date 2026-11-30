@@ -130,7 +130,7 @@ export async function PATCH(
   // On charge l etat actuel pour comparer (source avant change + verrou tarifaire).
   const { data: before } = await supabase
     .from('incoming_missions')
-    .select('redelivery_address, status, source, external_id, snc_scenario, mission_type, incident_type, amount_to_collect, amount_to_collect_manual, amount_guaranteed, special_tarif_htva, incident_lat, incident_lng, incident_address, incident_city, incident_country, incident_borne_km, incident_sens, incident_at, destination_lat, destination_lng, destination_name, destination_address, destination_borne_km, destination_sens, redelivery_address, redelivery_lat, redelivery_lng, depot_depart_id, depot_depart_locked, snc_requires_balisage, snc_remorque, snc_supplements, intervention_date, parked_at, delivering_at, received_at, extra_addresses, billed_to_id, billed_to_name, vehicle_plate, tariff_locked, transport_vehicle_category, transport_price_per_km_htva')
+    .select('redelivery_address, status, source, external_id, snc_scenario, mission_type, incident_type, amount_to_collect, amount_to_collect_manual, amount_guaranteed, special_tarif_htva, incident_lat, incident_lng, incident_address, incident_city, incident_country, incident_borne_km, incident_sens, incident_at, destination_lat, destination_lng, destination_name, destination_address, destination_borne_km, destination_sens, redelivery_address, redelivery_lat, redelivery_lng, depot_depart_id, depot_depart_locked, snc_requires_balisage, snc_remorque, snc_supplements, intervention_date, parked_at, delivering_at, received_at, extra_addresses, billed_to_id, billed_to_name, vehicle_plate, tariff_locked, transport_vehicle_category, transport_price_per_km_htva, awaiting_payment, payment_amount')
     .eq('id', params.id)
     .maybeSingle()
 
@@ -425,6 +425,19 @@ export async function PATCH(
         snc_scenario:  updates.snc_scenario ?? null,
         actor:         (session.user as any)?.email || null,
       },
+    })
+  }
+
+  // Paiement immédiat levé quand le dispatch change la source (Olivier 30/11/2026, 10240330 : appel privé créé par le
+  // chauffeur, passé en garage Car Avenue, « Franck a toujours mission en attente de paiement »). Une mission créée en
+  // « paiement sur place » (appel privé, Siabis non couvert, mal garée payée) ne bloque plus le chauffeur dès que sa
+  // source change : le payeur est alors décidé par le dispatch. Rien n'est levé si un encaissement a déjà commencé.
+  if (before?.awaiting_payment && before?.source && 'source' in updates && updates.source !== before.source && !Number(before.payment_amount || 0)) {
+    const { error: apErr } = await supabase.from('incoming_missions').update({ awaiting_payment: false, updated_at: new Date().toISOString() }).eq('id', params.id).eq('awaiting_payment', true)
+    if (!apErr) await supabase.from('mission_logs').insert({
+      mission_id: params.id, action: 'paiement_immediat_leve',
+      notes: `Paiement sur place levé : source changée (${before.source} → ${updates.source}), le chauffeur n'encaisse plus`,
+      metadata: { from_source: before.source, to_source: updates.source, actor: (session.user as any)?.email || null },
     })
   }
 

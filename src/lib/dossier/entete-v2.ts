@@ -21,7 +21,7 @@ export interface EnteteDossierV2 {
   raison: string
   conditions: ConditionSortie[]
   remarques: RemarqueBureau[]
-  paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
+  paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'a_facturer' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
   photos: string[]
   /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
   reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; sortie: string | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
@@ -72,6 +72,11 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     || (m.billed_to_id && (await assistancePartnerIds(sb)).has(Number(m.billed_to_id))))
     paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: `Pris en charge par ${m.billed_to_id && !isAssistanceSource(m.source) && m.billed_to_name ? m.billed_to_name : 'l’assistance'} : rien à réclamer au client.` }
   else if (paye) paiement = { genre: 'paye', titre: 'PAYÉ', montant: null, detail: 'Dossier réglé.' }
+  // Garage payeur (Car Avenue, EBAC, Centracar… : sources « garage » hors « clients du garage » qui paient sur place) :
+  // le dossier se facture au garage, rien à encaisser (Olivier 30/11/2026, 10240330 : « non payé, à facturer et pas à
+  // encaisser »). La famille vient du catalogue des sources (étiquette encaissement_chauffeur), pas d'une liste en dur.
+  else if (/^garage/.test(String(m.source || '')) && !((await sb.from('mission_source_catalog').select('tags').eq('key', m.source).maybeSingle()).data?.tags || []).some((t: string) => ['encaissement_chauffeur', 'client_garage'].includes(t)))
+    paiement = { genre: 'a_facturer', titre: 'À FACTURER', montant: totaux.due_tvac > 0.005 ? totaux.due_tvac : null, detail: `Non payé : facturé ${m.billed_to_name ? `à ${m.billed_to_name}` : 'au garage'}, rien à encaisser sur place.` }
   else if (totaux.due_tvac > 0.005) paiement = { genre: 'du', titre: 'NON PAYÉ', montant: totaux.due_tvac, detail: `À encaisser : ${fmt(totaux.due_tvac)} TVAC${totaux.collected > 0.005 ? ` · déjà encaissé ${fmt(totaux.collected)}` : ''}.` }
   else paiement = { genre: 'rien', titre: 'RIEN À ENCAISSER', montant: null, detail: totaux.collected > 0.005 ? `Encaissé sur place : ${fmt(totaux.collected)}.` : 'Aucun montant dû pour l’instant.' }
 
