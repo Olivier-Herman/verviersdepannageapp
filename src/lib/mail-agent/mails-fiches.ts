@@ -5,7 +5,8 @@
 // citent la plaque, le n° de dossier d'assistance ou le n° de PV d'une fiche deviennent une interaction « E-mail »
 // de cette fiche (objet, expéditeur, lien vers le mail). On ne touche pas aux mails : rien n'est déplacé ni marqué.
 // Écartés : les avis automatiques des assistances (ils ont créé la fiche), les lettres d'info, et les mails internes
-// (de nous vers nous : alertes, rapports, transferts). Un même mail vu dans deux boîtes n'est rattaché qu'une fois.
+// (de nous vers nous : alertes, rapports, transferts), les paiements et relevés des assistances. Un même mail vu dans
+// deux boîtes n'est rattaché qu'une fois.
 
 import { getAppOnlyToken, SEARCH_MAILBOXES } from '@/lib/graph-mail-search'
 
@@ -13,6 +14,9 @@ const G = 'https://graph.microsoft.com/v1.0'
 const NOUS = /@(verviersdepannage\.(com|be)|hoos\.cloud)$/i
 const AUTOMATIQUE = /no-?reply|donotreply|ri@touring|imamobile|assistance@imabenelux|microsoftexchange|notifications@|newsletter|nouvelles@|news\./i
 const STATUTS_EXCLUS = '(cancelled,ignored,parse_error)'
+/** Paiements et relevés des assistances (Olivier 30/11 : « paiement et relevé assistance à éviter dans les attachements ») :
+ *  ils citent des dizaines de dossiers et ne disent rien du véhicule. Les réponses (RE:, TR:) aussi. */
+export const OBJET_EXCLU = /paiement|payement|betaling|remittance|avis de r[eè]glement|relev[ée] des dossiers|relev[ée] de compte|extrait de compte|rekeninguittreksel/i
 
 const norm = (s: string) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const esc = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -82,6 +86,7 @@ export async function rattacherMailsAuxFiches(sb: any, opts: { heures?: number; 
         if (!de || AUTOMATIQUE.test(de)) continue
         const dest = [...(m.toRecipients || []), ...(m.ccRecipients || [])].map((x: any) => String(x?.emailAddress?.address || '').toLowerCase())
         if (NOUS.test(de) && dest.every(d => NOUS.test(d))) continue        // de nous vers nous
+        if (OBJET_EXCLU.test(String(m.subject || ''))) continue             // paiements et relevés
         const texte = `${m.subject || ''}\n${String(m.body?.content || '').slice(0, 20000)}`
         const parFiche = new Map<string, string[]>()
         for (const c of cles) if (c.re.test(texte)) for (const id of c.ids) parFiche.set(id, [...(parFiche.get(id) || []), `${LIBELLE[c.genre]} ${c.valeur}`])

@@ -8,6 +8,7 @@ import { T } from '@/lib/i18n/T'
 import { useT } from '@/lib/i18n/I18nProvider'
 import { useSheetStack } from '@/components/sheets/SheetStackProvider'
 import ScanButton from '@/components/ScanButton'
+import { useSourceCatalog } from '@/lib/missions/source-tags-client'
 import { Search, Loader2, Sparkles, Clock, X, ExternalLink, FileText, ArrowRight } from 'lucide-react'
 
 interface SearchResult {
@@ -65,6 +66,23 @@ interface Props {
   userModules:  string[]
 }
 
+// Recherche approfondie (Olivier 30/11/2026 : « marque + période, marque + rue, etc. ») : chaque champ rempli s'ajoute.
+type Criteres = { marque: string; modele: string; plaque: string; vin: string; lieu: string; personne: string; police: string; dossier: string; texte: string; source: string; type: string; etat: string; du: string; au: string }
+const CRIT_VIDES: Criteres = { marque: '', modele: '', plaque: '', vin: '', lieu: '', personne: '', police: '', dossier: '', texte: '', source: '', type: '', etat: '', du: '', au: '' }
+const CHAMPS_TEXTE: { k: keyof Criteres; label: string; ph: string }[] = [
+  { k: 'marque',   label: 'Marque',                ph: 'ex. Volkswagen' },
+  { k: 'modele',   label: 'Modèle',                ph: 'ex. Golf' },
+  { k: 'plaque',   label: 'Plaque (ou un morceau)', ph: 'ex. 1ABC ou 123' },
+  { k: 'vin',      label: 'N° de châssis (ou la fin)', ph: 'ex. 218817' },
+  { k: 'lieu',     label: 'Rue, commune ou adresse', ph: 'ex. rue de Liège, Pepinster' },
+  { k: 'personne', label: 'Client, assisté ou téléphone', ph: 'ex. Dupont, 0475…' },
+  { k: 'police',   label: 'Policier, zone ou n° de PV', ph: 'ex. Vesdre, LI.12…' },
+  { k: 'dossier',  label: 'N° de dossier ou de fiche', ph: 'ex. 2026BE46…' },
+  { k: 'texte',    label: 'Dans les remarques',    ph: 'ex. clé chez le garage' },
+]
+const TYPES_AV: [string, string][] = [['', 'Tous les types'], ['remorquage', 'Remorquage'], ['depannage', 'Dépannage sur place'], ['relivraison', 'Relivraison'], ['trajet_vide', 'Trajet à vide'], ['transport', 'Transport'], ['gardiennage', 'Gardiennage (assistance, saisie, Siabis)'], ['autre', 'Autre']]
+const ETATS_AV: [string, string][] = [['', 'Tous (sauf annulées)'], ['parc', 'Au parc maintenant'], ['gardiennage', 'Gardiennage'], ['en_cours', 'En cours'], ['terminees', 'Terminées'], ['annulees', 'Annulées']]
+
 function getRecent(): string[] {
   if (typeof window === 'undefined') return []
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') } catch { return [] }
@@ -113,6 +131,16 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     return new Set(['mission'])
   })
   const [recent,        setRecent]        = useState<string[]>([])
+  const [avancee,       setAvancee]       = useState(() => searchParams?.get('avancee') === '1')
+  const [crit,          setCrit]          = useState<Criteres>(() => {
+    const c = { ...CRIT_VIDES }
+    for (const k of Object.keys(c) as (keyof Criteres)[]) c[k] = searchParams?.get(`av_${k}`) || ''
+    return c
+  })
+  const [plafond,       setPlafond]       = useState(false)
+  const sourcesCat = useSourceCatalog()
+  const critParams = new URLSearchParams(Object.entries(crit).filter(([, v]) => v.trim()) as [string, string][]).toString()
+  const nbCrit = Object.values(crit).filter(v => v.trim()).length
   const debounceRef = useRef<any>(null)
   const abortRef    = useRef<AbortController | null>(null)
   const inputRef    = useRef<HTMLInputElement>(null)
@@ -142,6 +170,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     clearTimeout(debounceRef.current)
     abortRef.current?.abort()
 
+    if (avancee) return
     const trimmed = query.trim()
     if (trimmed.length < MIN_LENGTH) {
       setResults({}); setTotal(0); setError(null); setLoading(false)
@@ -167,7 +196,45 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
         setLoading(false)
       }
     }, DEBOUNCE_MS)
-  }, [query, activeCats])
+  }, [query, activeCats, avancee])
+
+  // Recherche approfondie : relancée à chaque changement de critère (après une courte pause de frappe).
+  useEffect(() => {
+    if (!avancee) return
+    clearTimeout(debounceRef.current)
+    abortRef.current?.abort()
+    const url = new URL(window.location.href)
+    for (const k of Object.keys(CRIT_VIDES)) url.searchParams.delete(`av_${k}`)
+    url.searchParams.set('avancee', '1')
+    for (const [k, v] of Object.entries(crit)) if (v.trim()) url.searchParams.set(`av_${k}`, v.trim())
+    window.history.replaceState({}, '', url.toString())
+    if (!critParams) { setResults({}); setTotal(0); setError(null); setLoading(false); setPlafond(false); return }
+    setLoading(true); setError(null)
+    debounceRef.current = setTimeout(async () => {
+      const ctl = new AbortController()
+      abortRef.current = ctl
+      try {
+        const res = await fetch(`/api/search/avancee?${critParams}`, { signal: ctl.signal, cache: 'no-store' })
+        const j = await res.json().catch(() => ({}))
+        if (!res.ok) { setError(j.error || 'La recherche a échoué, réessayez.'); setResults({}); setTotal(0); return }
+        setResults(j.categories || {}); setTotal(j.total || 0); setPlafond(!!j.plafond)
+      } catch (e: any) {
+        if (e.name !== 'AbortError') setError(e.message || 'Connexion perdue, réessayez.')
+      } finally { setLoading(false) }
+    }, DEBOUNCE_MS)
+  }, [avancee, critParams])
+
+  function basculerAvancee() {
+    const next = !avancee
+    setAvancee(next)
+    setResults({}); setTotal(0); setError(null); setPlafond(false)
+    if (!next) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('avancee')
+      for (const k of Object.keys(CRIT_VIDES)) url.searchParams.delete(`av_${k}`)
+      window.history.replaceState({}, '', url.toString())
+    }
+  }
 
   function toggleCat(cat: string) {
     setActiveCats(prev => {
@@ -232,9 +299,9 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     setRecent([])
   }
 
-  const hasQuery   = query.trim().length >= MIN_LENGTH
+  const hasQuery   = avancee ? nbCrit > 0 : query.trim().length >= MIN_LENGTH
   const noResults  = hasQuery && !loading && total === 0 && !error
-  const showWelcome = !hasQuery
+  const showWelcome = !hasQuery && !avancee
 
   return (
     <AppShell
@@ -314,6 +381,65 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Recherche approfondie : plusieurs champs qui s'additionnent */}
+          <div className="rs-card-enter -mt-2 space-y-3">
+            <button type="button" onClick={basculerAvancee} aria-expanded={avancee}
+              className={`min-h-[44px] px-4 rounded-xl border text-sm font-semibold inline-flex items-center gap-2 transition ${avancee ? 'bg-brand text-white border-brand' : 'bg-surface text-ink hover:bg-surface-hover'}`}>
+              🔎 Recherche approfondie {avancee ? '· fermer' : ''}
+            </button>
+            {avancee && (
+              <div className="bg-surface border-2 border-brand/40 rounded-2xl p-4 space-y-3">
+                <p className="text-sm text-ink-secondary">Remplissez un ou plusieurs champs : ils s’additionnent (par exemple marque + période, ou marque + rue). La barre de recherche du haut n’est pas utilisée dans ce mode.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {CHAMPS_TEXTE.map(c => (
+                    <label key={c.k} className="block">
+                      <span className="block text-xs font-medium text-ink-secondary mb-1">{c.label}</span>
+                      <input value={crit[c.k]} onChange={e => setCrit(x => ({ ...x, [c.k]: e.target.value }))} placeholder={c.ph}
+                        className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand" />
+                    </label>
+                  ))}
+                  <label className="block">
+                    <span className="block text-xs font-medium text-ink-secondary mb-1">Source</span>
+                    <select value={crit.source} onChange={e => setCrit(x => ({ ...x, source: e.target.value }))}
+                      className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand">
+                      <option value="">Toutes les sources</option>
+                      {(sourcesCat || []).slice().sort((a, b) => a.label.localeCompare(b.label, 'fr')).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="block text-xs font-medium text-ink-secondary mb-1">Type d’intervention</span>
+                    <select value={crit.type} onChange={e => setCrit(x => ({ ...x, type: e.target.value }))}
+                      className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand">
+                      {TYPES_AV.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="block text-xs font-medium text-ink-secondary mb-1">État</span>
+                    <select value={crit.etat} onChange={e => setCrit(x => ({ ...x, etat: e.target.value }))}
+                      className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand">
+                      {ETATS_AV.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                  </label>
+                  <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="block text-xs font-medium text-ink-secondary mb-1">Période : du</span>
+                      <input type="date" value={crit.du} onChange={e => setCrit(x => ({ ...x, du: e.target.value }))}
+                        className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand" />
+                    </label>
+                    <label className="block">
+                      <span className="block text-xs font-medium text-ink-secondary mb-1">au</span>
+                      <input type="date" value={crit.au} onChange={e => setCrit(x => ({ ...x, au: e.target.value }))}
+                        className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand" />
+                    </label>
+                  </div>
+                </div>
+                {nbCrit > 0 && (
+                  <button type="button" onClick={() => setCrit({ ...CRIT_VIDES })} className="min-h-[44px] px-3 text-sm text-ink-muted hover:text-critical">✕ Tout effacer</button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Layout 2 col desktop, stack mobile */}
@@ -435,7 +561,9 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     🔍
                   </div>
                   <p className="text-ink font-semibold text-lg"><T k="search.no_results" /></p>
-                  <p className="text-ink-muted text-sm">{t('recherche.for')} <span className="font-mono bg-surface-2 px-2 py-0.5 rounded">{query}</span></p>
+                  {avancee
+                    ? <p className="text-ink-muted text-sm">Aucune fiche ne réunit tous ces critères : retirez-en un pour élargir.</p>
+                    : <p className="text-ink-muted text-sm">{t('recherche.for')} <span className="font-mono bg-surface-2 px-2 py-0.5 rounded">{query}</span></p>}
                   <p className="text-ink-faint text-xs">{t('recherche.check_spelling')}</p>
                 </div>
               )}
@@ -445,7 +573,9 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                 <div className="flex items-center justify-between text-sm">
                   <p className="text-ink-muted">
                     <span className="text-ink font-semibold">{total}</span> {t(total > 1 ? 'recherche.results_n' : 'recherche.results_1')}
-                    <span className="font-mono bg-surface-2 px-1.5 py-0.5 rounded ml-1">{query}</span>
+                    {avancee
+                      ? <span className="ml-1">pour {nbCrit} critère{nbCrit > 1 ? 's' : ''}{plafond ? ' · les 200 plus récents seulement : ajoutez un critère pour affiner' : ''}</span>
+                      : <span className="font-mono bg-surface-2 px-1.5 py-0.5 rounded ml-1">{query}</span>}
                   </p>
                 </div>
               )}

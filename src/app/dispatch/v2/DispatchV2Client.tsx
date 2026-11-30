@@ -781,7 +781,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                     {liste.map(m => {
                       const e = etat(m)
                       return (
-                        <tr key={m.id} className={`border-t border-stone-200 hover:bg-stone-50 cursor-pointer align-top ${alertesPar.has(m.id) ? 'vd-clignote' : ''}`} onClick={() => choisir(m)} style={selId === m.id ? { background: '#f5f5f4', boxShadow: 'inset 3px 0 0 #1c1917' } : alertesPar.has(m.id) ? { boxShadow: 'inset 4px 0 0 #f59e0b' } : undefined}>
+                        <tr key={m.id} className={`border-t border-stone-200 hover:bg-stone-50 cursor-pointer align-top ${alertesPar.has(m.id) ? 'vd-clignote' : ''}`} onClick={() => choisir(m)} style={selId === m.id ? { background: 'var(--vd-sel, #f5f5f4)', boxShadow: 'inset 3px 0 0 var(--vd-sel-trait, #1c1917)' } : alertesPar.has(m.id) ? { boxShadow: 'inset 4px 0 0 #f59e0b' } : undefined}>
                           <td className="px-2 py-2"><span className={`inline-block px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap ${e.cls}`}>{e.txt}</span>
                             {(alertesPar.get(m.id) || []).map(a => <div key={a.type} className="mt-1 text-[12.5px] font-extrabold text-amber-900">⚠ {motifAlerte(a)}</div>)}
                             {m.status === 'assigned' && m.assigned_at && <div className={`mt-1 text-[12.5px] font-bold tabular-nums ${minutesDepuis(m.assigned_at, now) >= 10 ? 'text-red-800' : 'text-amber-800'}`}>{duree(minutesDepuis(m.assigned_at, now))}</div>}

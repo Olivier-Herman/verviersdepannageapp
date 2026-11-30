@@ -58,3 +58,11 @@
 
 /* Planning des chauffeurs : bandes horaires aux couleurs du thème (Olivier 29/11 : « l'affichage du planning est mauvais »). */
 .theme-dark.vice .dispatch-vice { --plan-a: var(--bg-surface-2); --plan-b: var(--border); }
+
+/* Ligne en alerte qui clignote, et ligne sélectionnée (Olivier 30/11 : « encore une partie pas très visible ») :
+   le jaune pâle et le blanc écrits en dur rendaient le texte clair illisible. En sombre : ambre foncé ↔ fond du thème. */
+@keyframes vd-clignote-sombre { 0%, 100% { background-color: rgba(245, 158, 11, .30); } 50% { background-color: var(--bg-surface); } }
+.theme-dark.vice .dispatch-vice .vd-clignote { animation-name: vd-clignote-sombre; }
+@media (prefers-reduced-motion: reduce) { .theme-dark.vice .dispatch-vice .vd-clignote { background-color: rgba(245, 158, 11, .30); } }
+.theme-dark.vice .dispatch-vice { --vd-sel: var(--bg-surface-hover); --vd-sel-trait: rgb(var(--brand-rgb)); }
+.theme-dark.vice .dispatch-vice .hover\:bg-stone-50:hover { background-color: var(--bg-surface-hover); }
