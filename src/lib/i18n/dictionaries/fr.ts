@@ -1599,6 +1599,8 @@ export const fr = {
     sumup_found_saved: '✅ Paiement SumUp {a} € (réf. {r}) retrouvé et enregistré.',
     sumup_found_fail: '⚠ Paiement retrouvé mais enregistrement impossible : {e}',
     pending_title: 'Paiement SumUp en attente d’enregistrement',
+    draft_restored: 'Saisie reprise là où tu l’avais laissée (rien n’est encore enregistré).',
+    draft_clear: 'Tout effacer',
     ref: 'réf.',
     checking: 'Vérification chez SumUp…',
     not_visible_yet: 'Pas encore visible chez SumUp.',

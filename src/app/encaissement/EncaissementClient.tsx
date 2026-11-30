@@ -243,11 +243,26 @@ export default function EncaissementClient({
       if (s === 'PAID') {
         const r = await submitPending(p, 'Retour dans le module : transaction SumUp retrouvée')
         setPendingMsg(r.ok ? t('encaissement_v2.sumup_found_saved', { a: p.amount.toFixed(2), r: p.ref }) : t('encaissement_v2.sumup_found_fail', { e: r.error || '' }))
-        if (r.ok) { setSumupPending(null); if (p.return_to) setTimeout(() => { window.location.href = p.return_to! }, 2000) }
+        if (r.ok) { try { localStorage.removeItem(`vd_enc_brouillon:${p.payload?.mission_id || 'libre'}`) } catch {} ; setSumupPending(null); if (p.return_to) setTimeout(() => { window.location.href = p.return_to! }, 2000) }
       } else if (s === 'FAILED') { clearPending(); setSumupPending(null) }
       setPendingBusy(false)
     })()
   }, [])
+  // Brouillon de saisie (Olivier 30/11/2026 : « s'il ferme et rouvre, il va devoir tout réencoder ? ») : la saisie est
+  // gardée sur le téléphone, une par mission, et reprise à la réouverture. Effacée à la validation ou après 24 h.
+  const cleBrouillon = `vd_enc_brouillon:${prefill?.mission_id || 'libre'}`
+  const [brouillonRepris, setBrouillonRepris] = useState(false)
+  const brouillonBanner = useMemo(() => {
+    if (!brouillonRepris) return null
+    return (
+      <div className="rounded-xl border border-info/50 bg-info/10 px-3 py-2 text-sm flex flex-wrap items-center gap-2">
+        <span className="flex-1 min-w-0">{t('encaissement_v2.draft_restored')}</span>
+        <button type="button" onClick={() => { try { localStorage.removeItem(cleBrouillon) } catch {} ; window.location.reload() }}
+          className="min-h-[40px] px-3 rounded-lg border text-xs font-semibold">{t('encaissement_v2.draft_clear')}</button>
+      </div>
+    )
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brouillonRepris])
   const sumupPendingBanner = useMemo(() => {
     if (!sumupPending && !pendingMsg) return null
     return (
@@ -256,8 +271,8 @@ export default function EncaissementClient({
         {sumupPending && (<>
           <p><b>{t('encaissement_v2.pending_title')}</b> : {sumupPending.amount.toFixed(2)} € · {t('encaissement_v2.ref')} {sumupPending.ref}{sumupPending.payload?.plate ? ` · ${sumupPending.payload.plate}` : ''}. {pendingBusy ? t('encaissement_v2.checking') : t('encaissement_v2.not_visible_yet')}</p>
           <div className="flex flex-wrap gap-2">
-            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const r = await submitPending(sumupPending, 'Validé manuellement au retour dans le module'); setPendingBusy(false); if (r.ok) { setPendingMsg(t('encaissement_v2.payment_saved')); setSumupPending(null); if (sumupPending.return_to) setTimeout(() => { window.location.href = sumupPending.return_to! }, 1500) } else setPendingMsg(`⚠ ${r.error}`) }} className="px-3 py-1.5 rounded-lg bg-success text-white text-xs font-semibold disabled:opacity-50">{t('encaissement_v2.payment_done_save')}</button>
-            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const s = await checkPaid(sumupPending.ref); if (s === 'PAID') { const r = await submitPending(sumupPending, 'Transaction SumUp retrouvée'); if (r.ok) { setPendingMsg(t('encaissement_v2.payment_found_saved')); setSumupPending(null) } else setPendingMsg(`⚠ ${r.error}`) } else setPendingMsg(s === 'FAILED' ? t('encaissement_v2.sumup_refused') : t('encaissement_v2.still_not_visible')); setPendingBusy(false) }} className="px-3 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-50">{t('encaissement_v2.recheck')}</button>
+            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const r = await submitPending(sumupPending, 'Validé manuellement au retour dans le module'); setPendingBusy(false); if (r.ok) { try { localStorage.removeItem(`vd_enc_brouillon:${sumupPending?.payload?.mission_id || 'libre'}`) } catch {} ; setPendingMsg(t('encaissement_v2.payment_saved')); setSumupPending(null); if (sumupPending.return_to) setTimeout(() => { window.location.href = sumupPending.return_to! }, 1500) } else setPendingMsg(`⚠ ${r.error}`) }} className="px-3 py-1.5 rounded-lg bg-success text-white text-xs font-semibold disabled:opacity-50">{t('encaissement_v2.payment_done_save')}</button>
+            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const s = await checkPaid(sumupPending.ref); if (s === 'PAID') { const r = await submitPending(sumupPending, 'Transaction SumUp retrouvée'); if (r.ok) { try { localStorage.removeItem(`vd_enc_brouillon:${sumupPending?.payload?.mission_id || 'libre'}`) } catch {} ; setPendingMsg(t('encaissement_v2.payment_found_saved')); setSumupPending(null) } else setPendingMsg(`⚠ ${r.error}`) } else setPendingMsg(s === 'FAILED' ? t('encaissement_v2.sumup_refused') : t('encaissement_v2.still_not_visible')); setPendingBusy(false) }} className="px-3 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-50">{t('encaissement_v2.recheck')}</button>
             <button disabled={pendingBusy} onClick={() => { if (window.confirm(t('encaissement_v2.abandon_confirm'))) { clearPending(); setSumupPending(null) } }} className="px-3 py-1.5 rounded-lg border text-xs text-ink-muted disabled:opacity-50">{t('encaissement_v2.abandon')}</button>
           </div>
         </>)}
@@ -272,9 +287,9 @@ export default function EncaissementClient({
     return function Shell(props: {
       children: React.ReactNode; title: string; page: number; totalPages: number; onBack?: () => void
     }) {
-      return <BaseShell {...props} topNotice={(fourriereBanner || sumupPendingBanner) ? <>{sumupPendingBanner}{fourriereBanner}</> : undefined} userRole={userRole} userName={userName} userModules={userModules} />
+      return <BaseShell {...props} topNotice={(fourriereBanner || sumupPendingBanner || brouillonBanner) ? <>{brouillonBanner}{sumupPendingBanner}{fourriereBanner}</> : undefined} userRole={userRole} userName={userName} userModules={userModules} />
     }
-  }, [userRole, userName, userModules, fourriereBanner, sumupPendingBanner])
+  }, [userRole, userName, userModules, fourriereBanner, sumupPendingBanner, brouillonBanner])
 
   // Auto-redirect après sauvegarde
   //  - return_to explicite (passe en query) prime
@@ -454,6 +469,51 @@ export default function EncaissementClient({
   const [clientPhone, setClientPhone] = useState('')
   const [clientEmail, setClientEmail] = useState('')
   const [notes, setNotes] = useState('')
+
+  // Brouillon : reprise à l'ouverture (avant les données de la mission, qui ne remplissent que les champs vides),
+  // puis sauvegarde à chaque changement. Rien ne part au serveur avant la validation.
+  const brouillonPret = useRef(false)
+  useEffect(() => {
+    try {
+      const b = JSON.parse(localStorage.getItem(cleBrouillon) || 'null')
+      if (b && Date.now() - Number(b.at || 0) < 24 * 3_600_000) {
+        const v = b.v || {}
+        if (v.plate) setPlate(v.plate)
+        if (v.selectedBrand) { setSelectedBrand(v.selectedBrand); setSelectedBrandId(v.selectedBrandId ?? null) }
+        if (v.selectedModel) { setSelectedModel(v.selectedModel); setSelectedModelId(v.selectedModelId ?? null) }
+        if (v.modelOther) setModelOther(v.modelOther)
+        if (v.motif) { setMotif(v.motif); setMotifLabel(v.motifLabel || '') }
+        if (v.motifPrecision) setMotifPrecision(v.motifPrecision)
+        if (v.location) setLocation(v.location)
+        if (v.amount) setAmount(v.amount)
+        if (v.selectedClient) setSelectedClient(v.selectedClient)
+        if (v.isNewClient) setIsNewClient(true)
+        if (v.createdClientId) setCreatedClientId(v.createdClientId)
+        if (v.clientVat) setClientVat(v.clientVat)
+        if (v.clientName) setClientName(v.clientName)
+        if (v.clientAddress) setClientAddress(v.clientAddress)
+        if (v.clientStreet) setClientStreet(v.clientStreet)
+        if (v.clientZip) setClientZip(v.clientZip)
+        if (v.clientCity) setClientCity(v.clientCity)
+        if (v.clientCountryCode) setClientCountryCode(v.clientCountryCode)
+        if (v.clientPhone) setClientPhone(v.clientPhone)
+        if (v.clientEmail) setClientEmail(v.clientEmail)
+        if (v.notes) setNotes(v.notes)
+        if (typeof v.page === 'number' && v.page > 0) setPage(v.page)
+        setBrouillonRepris(true)
+      } else if (b) localStorage.removeItem(cleBrouillon)
+    } catch { /* stockage indisponible : on continue sans brouillon */ }
+    brouillonPret.current = true
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!brouillonPret.current || saved) return
+    const v = { page, plate, selectedBrand, selectedBrandId, selectedModel, selectedModelId, modelOther, motif, motifLabel, motifPrecision, location, amount, selectedClient, isNewClient, createdClientId, clientVat, clientName, clientAddress, clientStreet, clientZip, clientCity, clientCountryCode, clientPhone, clientEmail, notes }
+    const saisi = [plate && !prefill?.plate ? plate : '', clientName, clientPhone, clientEmail, clientAddress, clientVat, notes, motifPrecision, selectedClient ? 'x' : ''].some(Boolean)
+    const minuteur = setTimeout(() => { try { if (saisi) localStorage.setItem(cleBrouillon, JSON.stringify({ at: Date.now(), v })) } catch {} }, 400)
+    return () => clearTimeout(minuteur)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, plate, selectedBrand, selectedModel, modelOther, motif, motifPrecision, location, amount, selectedClient, isNewClient, createdClientId, clientVat, clientName, clientAddress, clientStreet, clientZip, clientCity, clientCountryCode, clientPhone, clientEmail, notes, saved])
   // QR client (Olivier 19/09/2026) : le client remplit ses coordonnées sur son
   // téléphone ; le formulaire les reçoit même si la modale est fermée.
   const [clientQrOpen, setClientQrOpen] = useState(false)
@@ -858,11 +918,14 @@ export default function EncaissementClient({
       })
       if (!res.ok) { const d = await res.json(); setError(d.error || t('encaissement_v2.err_generic')); return }
       clearPending()
+      try { localStorage.removeItem(cleBrouillon) } catch {}
       setSaved(true)
     } finally { setSaving(false) }
   }
 
   const resetForm = () => {
+    try { localStorage.removeItem(cleBrouillon) } catch {}
+    setBrouillonRepris(false)
     setPage(0); setSaved(false); setError('')
     setPlate(''); setOdooVehicle(null); setVehicleConfirmed(null)
     setPreviousClients([]); setSelectedClient(null); setIsNewClient(false); setCreatedClientId(null)

@@ -1583,6 +1583,8 @@ export const sq: Dictionary = {
     sumup_found_saved: '✅ Pagesa SumUp {a} € (ref. {r}) u gjet dhe u regjistrua.',
     sumup_found_fail: '⚠ Pagesa u gjet, por regjistrimi nuk është i mundur: {e}',
     pending_title: 'Pagesa SumUp në pritje të regjistrimit',
+    draft_restored: 'Plotësimi u rimor aty ku e kishe lënë (asgjë nuk është regjistruar ende).',
+    draft_clear: 'Fshi gjithçka',
     ref: 'ref.',
     checking: 'Duke kontrolluar te SumUp…',
     not_visible_yet: 'Ende nuk duket te SumUp.',
