@@ -346,7 +346,12 @@ export const authOptions: NextAuthOptions = {
           token.pending = (user as any).pending || false
           token.hasOdooAccess = !!(user as any).hasOdooAccess
         }
-        if (token.id) token.modules = await loadModules(token.id as string)
+        if (token.id) { token.modules = await loadModules(token.id as string); (token as any).modulesAt = Date.now() }
+      } else if (token.id && Date.now() - Number((token as any).modulesAt || 0) > 60_000) {
+        // Droits relus au plus toutes les minutes (Olivier 30/11/2026 : « Jona n'a plus accès à la liste des mouvements ») :
+        // le contrôle des pages lit les modules de la connexion, figés au login ; un module accordé ensuite n'ouvrait
+        // pas la page alors que le menu (relu à chaque fois) la montrait. Le cookie est réécrit au prochain passage.
+        try { token.modules = await loadModules(token.id as string); (token as any).modulesAt = Date.now() } catch { /* garde les anciens */ }
       }
       return token
     },

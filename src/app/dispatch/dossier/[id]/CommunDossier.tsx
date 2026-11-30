@@ -206,9 +206,12 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
         </Bloc>
       )}
 
-      <Bloc ico="🧑‍💼" titre="Visiteurs" teinte="#2de2e6">
-        <VisitorsPanel missionId={m.id} plate={m.vehicle_plate} screenKey="facturation" canManage={m.status === 'parked'} />
-      </Bloc>
+      {/* Visiteurs : seulement pour un véhicule au parc (Olivier 30/11 : « n'a pas lieu d'être si le véhicule n'est pas en parc »). */}
+      {auParc && (
+        <Bloc ico="🧑‍💼" titre="Visiteurs" teinte="#2de2e6">
+          <VisitorsPanel missionId={m.id} plate={m.vehicle_plate} screenKey="facturation" canManage={m.status === 'parked'} />
+        </Bloc>
+      )}
 
       {/* Contacts, interactions et appels réunis (Olivier 30/11). */}
       <Bloc ico="📇" titre="Contacts, appels et interactions" teinte="#3dff8a">
