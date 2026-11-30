@@ -104,10 +104,10 @@ export async function mergeKazeRelIntoParked(opts: {
   // 4. Étiquette REL du parent (best-effort).
   let labelPrinted = false
   if (res.changed && auParc) { try { const r = await reprintLabelForMission({ kind: 'uuid', value: parentId }); labelPrinted = !!r.ok } catch { /* non bloquant */ } }
-  if (res.conflit) {
-    await sb.from('mission_logs').insert({ mission_id: parentId, actor_id: null, action: 'redelivery_conflict',
-      notes: `⚠️ Kaze indique une autre adresse de relivraison (${res.conflit}) — la fiche garde ${redelivery}. À vérifier.`,
-      metadata: { kept: redelivery, incoming: res.conflit } }).then(() => {}, () => {})
+  if (res.remplace) {
+    await sb.from('mission_logs').insert({ mission_id: parentId, actor_id: null, action: 'redelivery_updated',
+      notes: `Adresse de relivraison remplacée par la dernière commande Kaze : ${redelivery} (avant : ${res.remplace}).`,
+      metadata: { avant: res.remplace, apres: redelivery } }).then(() => {}, () => {})
   }
 
   return { zone: relZone, labelPrinted, redelivery }

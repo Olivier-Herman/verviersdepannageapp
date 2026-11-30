@@ -157,15 +157,10 @@ export async function appliquerRelivraisonAuParent(sb: Sb, parked: { id: string;
 
     // Étiquette seulement si le lieu de relivraison change vraiment (sinon doublon dans le bac).
     if (res.changed) { try { await reprintLabelForMission({ kind: 'uuid', value: parked.id }) } catch { /* non bloquant */ } }
-    if (res.conflit) {
-      await sb.from('mission_logs').insert({ mission_id: parked.id, actor_id: null, action: 'redelivery_conflict',
-        notes: `⚠️ ${srcLabel} indique une autre adresse de relivraison (${res.conflit}) — la fiche garde ${redelivery}. À vérifier.`,
-        metadata: { kept: redelivery, incoming: res.conflit, source: m.source } }).then(() => {}, () => {})
-      await sendPushToRole(['admin', 'superadmin', 'dispatcher'], {
-        title: `⚠️ ${plate} : adresse de relivraison différente`,
-        body:  `${srcLabel} indique « ${res.conflit} » ; la fiche #${parked.mission_number ?? ''} garde « ${redelivery} ». À vérifier.`,
-        url:   '/relivraison',
-      }).catch(() => {})
+    if (res.remplace) {
+      await sb.from('mission_logs').insert({ mission_id: parked.id, actor_id: null, action: 'redelivery_updated',
+        notes: `Adresse de relivraison remplacée par la dernière commande ${srcLabel} : ${redelivery} (avant : ${res.remplace}).`,
+        metadata: { avant: res.remplace, apres: redelivery, source: m.source } }).then(() => {}, () => {})
     }
     return { zone, redelivery, res }
 }
