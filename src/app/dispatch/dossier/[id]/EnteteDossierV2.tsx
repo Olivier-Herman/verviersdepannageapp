@@ -43,7 +43,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
       : { titre: 'PEUT SORTIR', fond: 'linear-gradient(100deg,#0b5a2e,#11793f)', ico: '🔓', texte: d.raison }
   const tampon: Record<string, string> = {
     assistance: 'border-sky-500 text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300', frais_justice: 'border-violet-500 text-violet-700 bg-violet-50 dark:bg-violet-500/10 dark:text-violet-300',
-    paye: 'border-emerald-500 text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-300', du: 'border-red-500 text-red-700 bg-red-50 dark:bg-red-500/10 dark:text-red-300', rien: 'border-gray-300 text-gray-700 bg-gray-50 dark:bg-surface-2 dark:text-ink-secondary',
+    paye: 'border-emerald-500 text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-300', du: 'border-red-500 text-red-700 bg-red-50 dark:bg-red-500/10 dark:text-red-300', a_facturer: 'border-amber-500 text-amber-800 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-200', rien: 'border-gray-300 text-gray-700 bg-gray-50 dark:bg-surface-2 dark:text-ink-secondary',
   }
   return (
     <div className="px-3 lg:px-6 pt-4 space-y-3 min-w-0 max-w-full break-words">
