@@ -128,7 +128,7 @@ function BlocPoliceChamps({ missionId, zone, policier, pv, onSaved }: { missionI
   )
 }
 
-export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque }: {
+export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque, dansLeParc }: {
   fiche: any                     // { mission, parcZoneType } de la fiche racine (load-fiche-props)
   logs: any[]                    // historique de TOUTES les fiches du dossier
   userModules: string[]
@@ -137,12 +137,16 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
   entree?: string | null
   /** Aucune fiche du dossier ne dit où est la clé. */
   cleManque?: boolean
+  /** Verdict de l'en-tête : le véhicule est au parc et pas encore sorti. */
+  dansLeParc?: boolean
 }) {
   const router = useRouter()
   const m = fiche?.mission
   const [transfert, setTransfert] = useState(false)
   if (!m) return null
-  const auParc = m.status === 'parked' || !!m.parc_zone_key
+  // Au parc = verdict de l'en-tête (au parc et pas sorti). La zone seule ne suffit pas : elle reste notée sur la fiche
+  // après la sortie (Olivier 30/11, 1SVC136 « hors du parc » avec transfert et étiquette actifs).
+  const auParc = dansLeParc ?? m.status === 'parked'
   const fourriere = userModules.includes('fourriere') || ['admin', 'superadmin'].includes(userRole)
   const saisie = SAISIE.includes(String(m.source || '')) || fiche.parcZoneType === 'saisie'
   // Police : source police, mais aussi toute saisie (fiche reprise d'Odoo rangée en zone de saisie…) ou dès qu'une zone,
