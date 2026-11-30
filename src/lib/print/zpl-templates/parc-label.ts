@@ -67,7 +67,14 @@ export function buildParcLabelZPL(data: ParcLabelData): string {
   const model = escapeZPL(data.model || '')
   const vin   = escapeZPL(data.vin || '')
   // Combine marque + modele sur une seule ligne ("Mazda 5", "BMW Serie 3").
-  const brandModel = [brand, model].filter(Boolean).join(' ')
+  const brandModel = [brand, model].filter(Boolean).join(' ').slice(0, 48)
+  // Une seule ligne de 240 points tient ~17 caractères en taille 26 : au-delà, la Zebra imprimait le surplus PAR-DESSUS
+  // la même ligne (« Land Rover Freelander » illisible, 2KKR811, Olivier 30/11/2026 ; une étiquette sur cinq). On serre
+  // les lettres jusqu'à 24 caractères, puis deux lignes plus petites (la place s'arrête à la plaque, y = 250).
+  const bmLen = brandModel.length
+  const [bmH, bmW, bmLines, bmY] = bmLen <= 16 ? [26, 26, 1, 210]
+    : bmLen <= 24 ? [24, Math.max(15, Math.floor(26 * 16 / bmLen)), 1, 212]
+    : [19, 16, 2, 208]
 
   // Olivier 2026-06-07 : plate longue ("SANS PLAQUE", "PAS DE PLAQUE", VIN
   // tronque...) deborde du Field Block 240 dots a 50pt. Adaptation :
@@ -156,9 +163,9 @@ export function buildParcLabelZPL(data: ParcLabelData): string {
 ^FB240,3,0,L,0
 ^FD${motif}^FS
 
-^FO560,210
-^A0N,26,26
-^FB240,1,0,L,0
+^FO560,${bmY}
+^A0N,${bmH},${bmW}
+^FB240,${bmLines},0,L,0
 ^FD${brandModel}^FS
 
 ^FO560,250
