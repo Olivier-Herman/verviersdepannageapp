@@ -380,7 +380,9 @@ export async function PATCH(
   // #10069724) restait faux.
   {
     const VEHICLE_FIELDS = ['vehicle_plate', 'vehicle_brand', 'vehicle_model', 'vehicle_vin', 'vehicle_color', 'vehicle_class', 'vehicle_fuel', 'vehicle_gearbox', 'vehicle_mileage']
-    const changed = Object.fromEntries(VEHICLE_FIELDS.filter(k => k in updates).map(k => [k, updates[k]]))
+    // Un champ VIDE du volet n'efface jamais la fiche racine (le volet n'a pas de châssis : la mise en épave de la Doblo
+    // 1WGX587 depuis le volet a effacé son châssis, 30/11/2026).
+    const changed = Object.fromEntries(VEHICLE_FIELDS.filter(k => k in updates && updates[k] != null && String(updates[k]).trim() !== '').map(k => [k, updates[k]]))
     if ((data as any)?.dossier_leg && (data as any)?.parent_mission_id && Object.keys(changed).length) {
       const rootId = (data as any).parent_mission_id as string
       const { error: pErr } = await supabase.from('incoming_missions').update({ ...changed, updated_at: new Date().toISOString() }).eq('id', rootId)
