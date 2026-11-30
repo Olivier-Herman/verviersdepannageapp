@@ -23,7 +23,7 @@ export interface EnteteDossierV2 {
   paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
   photos: string[]
   /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
-  reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
+  reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; sortie: string | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
   fiche: { libelle: string; valeur: string }[]
 }
 
@@ -101,14 +101,23 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   // Entrée au parc : la fiche de départ, sinon le début du gardiennage (fiche de parc du dossier).
   const { data: gard } = auParc && !m.parked_at ? await sb.from('incoming_missions').select('parked_at, received_at').in('id', ids).not('parked_at', 'is', null).order('parked_at').limit(1) : { data: [] }
   const entreeIso = m.parked_at || (gard as any[])?.[0]?.parked_at || null
+  // Sortie du parc : affichée seulement quand le véhicule est sorti (Olivier 30/11 : « toujours au parc » n'apporte rien).
+  let sortieIso: string | null = null
+  if (sorti) {
+    const { data: sorties } = await sb.from('incoming_missions').select('parc_exit_at').in('id', ids).not('parc_exit_at', 'is', null).order('parc_exit_at', { ascending: false }).limit(1)
+    sortieIso = (sorties as any[])?.[0]?.parc_exit_at || null
+  }
+  const { data: entreeSortie } = sorti && !entreeIso ? await sb.from('incoming_missions').select('parked_at').in('id', ids).not('parked_at', 'is', null).order('parked_at').limit(1) : { data: [] }
+  const entreeIso2 = entreeIso || (entreeSortie as any[])?.[0]?.parked_at || null
   const reperes = {
     cleCode: (keyLoc || keyHook) ? { loc: keyLoc, hook: keyHook } : null,
     zone: auParc ? (m.parc_zone_key || null) : null,
     place: auParc ? ([m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ') || null) : null,
-    entree: auParc ? jour(entreeIso) : null,
-    nuits: auParc && entreeIso ? nightsBetween(entreeIso) : null,
+    entree: auParc || sorti ? jour(entreeIso2) : null,
+    nuits: auParc && !sorti && entreeIso ? nightsBetween(entreeIso) : null,
+    sortie: sorti ? jour(sortieIso) : null,
     cle: [cleLibelle, keyHook ? `crochet ${keyHook}` : null].filter(Boolean).join(' · ') || null,
-    cleManque: auParc && !keyLoc && !keyHook,
+    cleManque: auParc && !sorti && !keyLoc && !keyHook,
     policeZone: m.police_zone || null,
     policier: m.officer_name || null,
   }

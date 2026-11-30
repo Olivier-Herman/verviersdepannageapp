@@ -73,7 +73,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
                   {plaque && <span className="inline-block mt-2 font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{plaque}</span>}
                 </div>
                 {/* Étiquette du parc en haut à droite, repères alignés à droite dessous (Olivier 29/11). */}
-                {(d.reperes.zone || d.reperes.policeZone || d.reperes.policier || d.reperes.cle || d.reperes.cleManque) && (
+                {(d.reperes.zone || d.reperes.policeZone || d.reperes.policier || d.reperes.cle || d.reperes.cleManque || d.reperes.entree) && (
                   <div className="shrink-0 flex flex-col items-end gap-1 text-right">
                     {(d.reperes.zone || d.reperes.cleCode) && <div className="flex items-start gap-2">
                     {d.reperes.cleCode && <KeyTag keyLocation={d.reperes.cleCode.loc} hook={d.reperes.cleCode.hook} />}
@@ -87,7 +87,8 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
                     </div>}
                     {d.reperes.policeZone && <span className="text-sm font-semibold text-ink">{d.reperes.policeZone}</span>}
                     {d.reperes.policier && <span className="text-sm text-ink-secondary">👮 {d.reperes.policier}</span>}
-                    {d.reperes.entree && <span className="text-xs text-ink-muted">au parc depuis le {d.reperes.entree}{d.reperes.nuits != null ? ` · ${d.reperes.nuits} nuit${d.reperes.nuits > 1 ? 's' : ''}` : ''}</span>}
+                    {d.reperes.entree && <span className="text-xs text-ink-muted">{d.reperes.sortie || d.sorti ? 'entré au parc le' : 'au parc depuis le'} {d.reperes.entree}{d.reperes.nuits != null ? ` · ${d.reperes.nuits} nuit${d.reperes.nuits > 1 ? 's' : ''}` : ''}</span>}
+                    {d.reperes.sortie && <span className="text-xs font-semibold text-ink">sorti du parc le {d.reperes.sortie}</span>}
                     {d.reperes.cle && <span className="text-sm font-semibold text-ink">{d.reperes.cle}</span>}
                     {d.reperes.cleManque && <span className="text-sm font-bold rounded-lg px-2 py-0.5 bg-orange-100 text-orange-900 border border-orange-300 dark:bg-orange-500/15 dark:text-orange-100 dark:border-orange-500/40">🔑 Clé non renseignée</span>}
                   </div>

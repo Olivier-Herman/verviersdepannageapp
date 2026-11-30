@@ -21,7 +21,6 @@ import { KEY_LOCATIONS } from '@/lib/key-location'
 import { PrintLabelButton, TransferParcModal } from '@/app/dispatch/[id]/MissionDetailClient'
 
 const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
-const jour = (d?: string | null) => d ? new Date(d).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric' }) : null
 const quand = (d: string) => new Date(d).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const SAISIE = ['police_saisie', 'police_mg', 'police_rodeo', 'police_avp']
 
@@ -84,7 +83,10 @@ function ChoixCle({ missionId, onSaved }: { missionId: string; onSaved: () => vo
 // Police : MÊMES champs que la fiche (liste des zones, recherche du policier dans les contacts de la zone, policier relié
 // à la fiche) ; chaque changement s'enregistre sur la fiche racine puis la page se relit (Olivier 29/11 : « les champs
 // doivent réagir comme ceux de la fiche, agir sur la fiche, se synchroniser »).
-function BlocPoliceChamps({ missionId, zone, policier, onSaved }: { missionId: string; zone: string; policier: string; onSaved: () => void }) {
+function BlocPoliceChamps({ missionId, zone, policier, pv, onSaved }: { missionId: string; zone: string; policier: string; pv: string; onSaved: () => void }) {
+  const [numPv, setNumPv] = useState(pv)
+  const minuteurPv = useRef<any>(null)
+  useEffect(() => { setNumPv(pv) }, [pv])
   const [zones, setZones] = useState<{ name: string; odoo_company_id: number | null }[]>([])
   const [z, setZ] = useState(zone)
   const [nom, setNom] = useState(policier)
@@ -115,6 +117,12 @@ function BlocPoliceChamps({ missionId, zone, policier, onSaved }: { missionId: s
       <OfficerAutocomplete label="Nom du policier" value={nom} companyId={companyId}
         onChange={v => { setNom(v); nomRef.current = v; clearTimeout(minuteur.current); minuteur.current = setTimeout(() => patch({ officer_name: v.trim() || null }), 900) }}
         onPickPartner={id => { clearTimeout(minuteur.current); patch({ officer_partner_id: id, officer_name: nomRef.current.trim() || null }) }} />
+      <div className="sm:col-span-2">
+        <label className="block text-ink-secondary text-xs font-medium mb-1" htmlFor={`pv-${missionId}`}>N° de PV</label>
+        <input id={`pv-${missionId}`} value={numPv} placeholder="ex. LI.12.L3.012345/2026"
+          onChange={e => { const v = e.target.value; setNumPv(v); clearTimeout(minuteurPv.current); minuteurPv.current = setTimeout(() => patch({ police_pv_number: v.trim() || null }), 900) }}
+          className="w-full h-11 bg-surface border border-strong rounded-xl px-3 text-ink text-sm outline-none focus:border-brand font-mono" />
+      </div>
       {etat && <p className="sm:col-span-2 text-xs text-ink-muted">{etat}</p>}
     </div>
   )
@@ -145,18 +153,16 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
       {auParc && (
         <Bloc ico="🅿️" titre="Au parc" teinte="#ffb347">
-          {/* Zone, entrée et clé sont dans la carte du véhicule, en haut (Olivier 29/11 : ne pas doubler l'info). */}
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-ink-muted">Sortie du parc : <b className="text-ink">{jour(m.parc_exit_at) || 'toujours au parc'}</b></span>
-            {fourriere && (
-              <span className="ml-auto flex flex-wrap gap-2">
-                <button type="button" onClick={() => setTransfert(true)} className="h-11 px-4 rounded-xl border bg-surface-2 text-ink font-semibold">🔄 Transférer de zone</button>
-                <PrintLabelButton missionId={m.id} />
-              </span>
-            )}
-          </div>
+          {/* Zone, entrée, sortie et clé sont dans la carte du véhicule, en haut (Olivier 29-30/11 : ne pas doubler l'info).
+              Ligne 1 : les deux boutons, même hauteur ; ligne 2 : les deux cases, enregistrées sur la fiche. */}
+          {fourriere && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onClick={() => setTransfert(true)} className="h-12 px-4 rounded-xl border bg-surface-2 text-ink text-sm font-semibold">🔄 Transférer de zone</button>
+              <PrintLabelButton missionId={m.id} compact />
+            </div>
+          )}
           {cleManque && <ChoixCle missionId={m.id} onSaved={refresh} />}
-          <div className="grid grid-cols-1 gap-2 mt-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
             <Interrupteur missionId={m.id} champ="storage_waived" valeur={!!m.storage_waived} libelle="Pas de gardiennage" aide="Aucune nuit ne sera facturée pour ce véhicule." />
             <Interrupteur missionId={m.id} champ="redelivery_wait" valeur={!!m.redelivery_wait} libelle="Relivraison en attente" aide="Adresse connue, mais on nous demande d’attendre : le gardiennage continue." />
           </div>
@@ -167,13 +173,20 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
         </Bloc>
       )}
 
+      {/* Police : zone, policier, n° de PV, puis la saisie (réquisitoire, levée, Domaine) dans le même bloc (Olivier 30/11). */}
       {police && (
-        <Bloc ico="🚓" titre="Police" teinte="#ff4d5e">
-          <BlocPoliceChamps missionId={m.id} zone={m.police_zone || ''} policier={m.officer_name || ''} onSaved={refresh} />
+        <Bloc ico="🚓" titre={saisie ? 'Police et saisie' : 'Police'} teinte="#ff4d5e">
+          <BlocPoliceChamps missionId={m.id} zone={m.police_zone || ''} policier={m.officer_name || ''} pv={m.police_pv_number || ''} onSaved={refresh} />
+          {saisie && (
+            <div className="mt-4 pt-3 border-t">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">⚖️ Réquisitoire, levée, Domaine</p>
+              <SaisiePanel mission={m} forceSaisie={fiche.parcZoneType === 'saisie' && !SAISIE.includes(String(m.source || ''))} onChanged={refresh} />
+            </div>
+          )}
         </Bloc>
       )}
 
-      {saisie && (
+      {saisie && !police && (
         <Bloc ico="⚖️" titre="Saisie : réquisitoire, levée, Domaine" teinte="#c39bff">
           <SaisiePanel mission={m} forceSaisie={fiche.parcZoneType === 'saisie' && !SAISIE.includes(String(m.source || ''))} onChanged={refresh} />
         </Bloc>
@@ -189,13 +202,13 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
         <VisitorsPanel missionId={m.id} plate={m.vehicle_plate} screenKey="facturation" canManage={m.status === 'parked'} />
       </Bloc>
 
-      <Bloc ico="📇" titre="Contacts et interactions" teinte="#3dff8a">
+      {/* Contacts, interactions et appels réunis (Olivier 30/11). */}
+      <Bloc ico="📇" titre="Contacts, appels et interactions" teinte="#3dff8a">
         <FicheContactsPanel missionId={m.id} />
-      </Bloc>
-
-      <Bloc ico="📞" titre="Appels" teinte="#3dff8a">
-        <AppelsFiche missionId={m.id} />
-        <p className="text-xs text-ink-muted mt-1">Les appels Teams rattachés au dossier apparaissent ici.</p>
+        <div className="mt-4 pt-3 border-t">
+          <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">📞 Appels</p>
+          <AppelsFiche missionId={m.id} />
+        </div>
       </Bloc>
 
       <Bloc ico="🗂️" titre="Documents" teinte="#6fb0ff">
