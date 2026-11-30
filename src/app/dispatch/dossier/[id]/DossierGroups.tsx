@@ -341,7 +341,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
 
       {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} rootId={d.root_id} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
       {bureauV2 && fiches[d.root_id] && (
-        <CommunDossier fiche={fiches[d.root_id]} cleManque={!!enteteV2?.d?.reperes?.cleManque} dansLeParc={enteteV2?.d ? (!!enteteV2.d.auParc && !enteteV2.d.sorti) : undefined} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
+        <CommunDossier fiche={fiches[d.root_id]} cleManque={!!enteteV2?.d?.reperes?.cleManque} dansLeParc={enteteV2?.d ? (!!enteteV2.d.auParc && !enteteV2.d.sorti) : undefined} idsDossier={d.legs.map(l => l.mission_id)} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
           logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
             .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))} />
       )}
@@ -403,6 +403,9 @@ function ChampsCommuns({ d, leg, shared, onChanged }: { d: Dossier; leg: Dossier
         <EditableText value={e.vehicle_fuel} placeholder="carburant" missionId={leg.mission_id} field="vehicle_fuel" onSaved={onChanged} />
         <EditableText value={e.vehicle_gearbox} placeholder="boîte" missionId={leg.mission_id} field="vehicle_gearbox" onSaved={onChanged} />
         <EditableText value={e.vehicle_mileage} placeholder="km" missionId={leg.mission_id} field="vehicle_mileage" onSaved={onChanged} mono numeric /></dd></div>
+      {/* Date et heure d'intervention (Olivier 30/11 : « il manque date et heure d'intervention »), modifiables sur place. */}
+      <div className={L}><dt className="text-ink-muted">Intervention</dt><dd>
+        <EditableDateTime value={e.intervention_date} missionId={leg.mission_id} field="intervention_date" onSaved={onChanged} /></dd></div>
       {plateEdited && <OdooVehicleSuggest missionId={leg.mission_id} plate={plateEdited} current={{ brand: e.vehicle_brand, model: e.vehicle_model, vin: e.vehicle_vin }} onDone={async () => { setPlateEdited(null); await onChanged() }} />}
       <div className={L}><dt className="text-ink-muted">Lieu</dt><dd>
         <EditableAddress value={e.incident_address} field="incident" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.incident_has_coords} onSaved={onChanged} /></dd></div>

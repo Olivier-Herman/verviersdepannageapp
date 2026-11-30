@@ -128,7 +128,7 @@ function BlocPoliceChamps({ missionId, zone, policier, pv, onSaved }: { missionI
   )
 }
 
-export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque, dansLeParc }: {
+export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque, dansLeParc, idsDossier }: {
   fiche: any                     // { mission, parcZoneType } de la fiche racine (load-fiche-props)
   logs: any[]                    // historique de TOUTES les fiches du dossier
   userModules: string[]
@@ -139,6 +139,8 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
   cleManque?: boolean
   /** Verdict de l'en-tête : le véhicule est au parc et pas encore sorti. */
   dansLeParc?: boolean
+  /** Toutes les fiches du dossier (contacts et mails rattachés à n'importe laquelle). */
+  idsDossier?: string[]
 }) {
   const router = useRouter()
   const m = fiche?.mission
@@ -210,7 +212,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
 
       {/* Contacts, interactions et appels réunis (Olivier 30/11). */}
       <Bloc ico="📇" titre="Contacts, appels et interactions" teinte="#3dff8a">
-        <FicheContactsPanel missionId={m.id} />
+        <FicheContactsPanel missionId={m.id} autresIds={idsDossier} />
         <div className="mt-4 pt-3 border-t">
           <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">📞 Appels</p>
           <AppelsFiche missionId={m.id} />
