@@ -1072,8 +1072,8 @@ function BillingRow({ d, leg, onChanged, gmKey, allLegs = false, onApplied }: { 
         </>
       ) : (
         <div className="relative flex-1 min-w-[240px]">
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un client (3 lettres min.)" className="w-full border rounded-lg px-2.5 py-1 bg-surface text-ink text-xs" />
-          <button onClick={() => { setEditing(false); setQ('') }} className="absolute right-1.5 top-1 text-ink-faint text-xs">✕</button>
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un client (3 lettres min.)" className="w-full border-2 border-brand/60 rounded-lg px-3 h-10 bg-surface text-ink text-sm" />
+          <button onClick={() => { setEditing(false); setQ('') }} aria-label="Fermer" className="absolute right-1 top-0 h-10 w-9 text-ink-muted text-sm">✕</button>
           <div className="flex items-center gap-3 flex-wrap mt-1.5 text-[11px]">
             <span className="text-ink-faint">ou compléter depuis</span>
             <EidImportButton onImport={fromEid} missionId={d.root_id} />
@@ -1081,11 +1081,13 @@ function BillingRow({ d, leg, onChanged, gmKey, allLegs = false, onApplied }: { 
             <ManualInfoButton onImport={fromManual} />
           </div>
           {q.trim().length >= 3 && (
-            <div className="absolute z-10 left-0 right-0 mt-1 bg-surface border rounded-lg shadow-lg max-h-64 overflow-auto">
-              {results.map(c => <button key={c.id} disabled={busy} onClick={() => save(c)} className="block w-full text-left px-2.5 py-1.5 text-xs text-ink hover:bg-surface-2">{c.name} <span className="text-ink-faint">#{c.id}</span></button>)}
-              {searching && <div className="px-2.5 py-1.5 text-[11px] text-ink-faint">Recherche…</div>}
-              {!searching && results.length === 0 && <div className="px-2.5 py-1.5 text-[11px] text-ink-faint">Aucun client ne correspond.</div>}
-              {!searching && <button onClick={() => setCreating(true)} className="block w-full text-left px-2.5 py-1.5 text-xs font-semibold text-brand border-t hover:bg-brand/10">＋ Créer « {q.trim()} » comme nouveau client</button>}
+            // Dans le flux de la page (plus en surimpression) : le bloc coupait la liste, on ne voyait que la 1re ligne
+            // (Olivier 30/11/2026 : « pas très visible »).
+            <div className="mt-2 bg-surface-2 border-2 border-brand/60 rounded-xl shadow-lg max-h-72 overflow-auto divide-y divide-[color:var(--border)]">
+              {results.map(c => <button key={c.id} disabled={busy} onClick={() => save(c)} className="block w-full text-left px-3 min-h-[40px] py-2 text-sm font-medium text-ink hover:bg-brand/15">{c.name} <span className="text-ink-muted text-xs">#{c.id}</span></button>)}
+              {searching && <div className="px-3 py-2 text-sm text-ink-muted">Recherche…</div>}
+              {!searching && results.length === 0 && <div className="px-3 py-2 text-sm text-ink-muted">Aucun client ne correspond.</div>}
+              {!searching && <button onClick={() => setCreating(true)} className="block w-full text-left px-3 min-h-[40px] py-2 text-sm font-semibold text-brand hover:bg-brand/10">＋ Créer « {q.trim()} » comme nouveau client</button>}
             </div>
           )}
         </div>

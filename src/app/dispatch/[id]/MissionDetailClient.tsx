@@ -4412,7 +4412,9 @@ export default function MissionDetailClient({
 
               {/* Panneau Saisie (réquisitoire / levée de saisie / Domaine) —
                   Olivier 2026-06-14 : remonté en haut du bloc droit. */}
-              {(['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source) || parcZoneType === 'saisie') && (
+              {/* Dans le dossier revu, la saisie est commune (bloc « Police et saisie ») : pas de 2e panneau par bloc, qui
+                  lirait la fiche de parc (sans motif ni réquisitoire) — Olivier 30/11/2026. */}
+              {!sansCommun && (['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source) || parcZoneType === 'saisie') && (
                 <SaisiePanel
                   mission={initialMission as any}
                   forceSaisie={parcZoneType === 'saisie' && !['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source)}
