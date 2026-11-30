@@ -17,13 +17,12 @@ import AppelsFiche from '@/components/appels/AppelsFiche'
 import ScanDocumentsCard from '@/components/missions/ScanDocumentsCard'
 import AbandonVehiculeButton from '@/components/missions/AbandonVehiculeButton'
 import MettreEnVenteButton from '@/components/missions/MettreEnVenteButton'
-import { KeyTag } from '@/components/missions/KeyInfoCard'
+import { KEY_LOCATIONS } from '@/lib/key-location'
 import { PrintLabelButton, TransferParcModal } from '@/app/dispatch/[id]/MissionDetailClient'
 
 const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
 const jour = (d?: string | null) => d ? new Date(d).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', year: 'numeric' }) : null
 const quand = (d: string) => new Date(d).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-const KEY_LOC: Record<string, string> = { in_vehicle: 'dans le véhicule', reception: 'à la réception', digibox: 'dans la digibox', office: 'au bureau', hook: 'au crochet', none: 'pas de clé' }
 const SAISIE = ['police_saisie', 'police_mg', 'police_rodeo', 'police_avp']
 
 function Bloc({ ico, titre, teinte, children, large }: { ico: string; titre: string; teinte: string; children: React.ReactNode; large?: boolean }) {
@@ -51,6 +50,34 @@ function Interrupteur({ missionId, champ, valeur, libelle, aide }: { missionId: 
       <input type="checkbox" checked={v} disabled={busy} onChange={basculer} className="mt-1 w-5 h-5 accent-[rgb(var(--brand-rgb))]" />
       <span className="min-w-0"><b className="block text-sm text-ink">{libelle}</b><small className="text-ink-muted">{aide}</small></span>
     </label>
+  )
+}
+
+// Clé non renseignée (véhicule entré sans clôture chauffeur, ex. saisie police créée automatiquement) : le bureau choisit
+// l'emplacement ici, enregistré sur la fiche comme depuis la fiche (Olivier 30/11/2026). Une fois choisi, l'info passe
+// dans la carte du véhicule, en haut, et ce choix disparaît.
+function ChoixCle({ missionId, onSaved }: { missionId: string; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const choisir = async (v: string) => {
+    setBusy(true); setErr('')
+    const r = await fetch(`/api/missions/${missionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key_location: v }) }).catch(() => null)
+    setBusy(false)
+    if (r?.ok) onSaved(); else setErr("Pas enregistré, réessaie.")
+  }
+  return (
+    <div className="mt-3 rounded-xl border border-orange-300 bg-orange-50 dark:bg-orange-500/10 dark:border-orange-500/40 p-3">
+      <b className="block text-sm text-orange-900 dark:text-orange-100 mb-2">🔑 Où est la clé ?</b>
+      <div className="grid grid-cols-2 gap-2">
+        {KEY_LOCATIONS.map(k => (
+          <button key={k.value} type="button" disabled={busy} onClick={() => choisir(k.value)}
+            className="min-h-[44px] flex items-center gap-2 px-3 rounded-xl border bg-surface text-ink text-sm text-left disabled:opacity-50 hover:border-amber-500/60">
+            <span aria-hidden>{k.icon}</span>{k.label}
+          </button>
+        ))}
+      </div>
+      {err && <p className="text-sm text-red-700 dark:text-red-300 mt-2">{err}</p>}
+    </div>
   )
 }
 
@@ -93,13 +120,15 @@ function BlocPoliceChamps({ missionId, zone, policier, onSaved }: { missionId: s
   )
 }
 
-export default function CommunDossier({ fiche, logs, userModules, userRole, entree }: {
+export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque }: {
   fiche: any                     // { mission, parcZoneType } de la fiche racine (load-fiche-props)
   logs: any[]                    // historique de TOUTES les fiches du dossier
   userModules: string[]
   userRole: string
   /** Entrée au parc si la fiche racine ne la porte pas (début du gardiennage). */
   entree?: string | null
+  /** Aucune fiche du dossier ne dit où est la clé. */
+  cleManque?: boolean
 }) {
   const router = useRouter()
   const m = fiche?.mission
@@ -126,6 +155,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
               </span>
             )}
           </div>
+          {cleManque && <ChoixCle missionId={m.id} onSaved={refresh} />}
           <div className="grid grid-cols-1 gap-2 mt-3">
             <Interrupteur missionId={m.id} champ="storage_waived" valeur={!!m.storage_waived} libelle="Pas de gardiennage" aide="Aucune nuit ne sera facturée pour ce véhicule." />
             <Interrupteur missionId={m.id} champ="redelivery_wait" valeur={!!m.redelivery_wait} libelle="Relivraison en attente" aide="Adresse connue, mais on nous demande d’attendre : le gardiennage continue." />

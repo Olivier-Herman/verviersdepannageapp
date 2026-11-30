@@ -1177,8 +1177,9 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   // un modal une touche. On mémorise le dépôt visé le temps du choix.
   const [judicialPrompt,    setJudicialPrompt]    = useState<VrLoc | null>(null)
   // Emplacement de la clé à la mise en parc (Olivier 2026-06-18).
-  // Défaut « Dans le véhicule » (cas le plus fréquent).
-  const [keyLocation,       setKeyLocation]       = useState<string>('in_vehicle')
+  // Rien de coché d'office : le chauffeur DOIT choisir (Olivier 30/11/2026 : « il faut obliger le chauffeur à renseigner
+  // la clé ») — avant, « Dans le véhicule » était présélectionné et la règle ne bloquait jamais.
+  const [keyLocation,       setKeyLocation]       = useState<string>('')
 
   // Motif DPR (Deplacement Pour Rien)
   const [dprMotif,        setDprMotif]        = useState<DprMotifId | ''>('')

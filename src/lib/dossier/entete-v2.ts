@@ -9,6 +9,7 @@
 import { etatSortie, estSaisie, levee, type ConditionSortie, type EtatSortie } from '@/lib/parc/etat-sortie'
 import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-control'
 import { nightsBetween } from '@/lib/parc/nights'
+import { KEY_LOCATION_LABELS } from '@/lib/key-location'
 
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
@@ -22,7 +23,7 @@ export interface EnteteDossierV2 {
   paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'du' | 'rien'; titre: string; montant: number | null; detail: string }
   photos: string[]
   /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
-  reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; cle: string | null; policeZone: string | null; policier: string | null }
+  reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
   fiche: { libelle: string; valeur: string }[]
 }
 
@@ -88,17 +89,26 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     conditions.push({ id: 'paiement' as any, titre: 'Paiement', ok: false, detail: `${fmt(paiement.montant)} TVAC à encaisser avant la sortie.` })
     if (e.etat === 'libre') raisonFinale = `Peut sortir dès que ${fmt(paiement.montant)} TVAC sont encaissés.`
   }
-  const CLE: Record<string, string> = { in_vehicle: 'dans le véhicule', reception: 'réception', digibox: 'digibox', office: 'bureau', hook: 'crochet', none: 'pas de clé' }
+  // Clé : la fiche de départ d'abord, sinon une autre fiche du dossier (fiche de parc, relivraison…). Libellés de la liste
+  // unique (src/lib/key-location.ts) : Dans le véhicule, Bureau / Digibox Rent A Car, Digibox Dépannage, Pas de clé.
+  let keyLoc: string | null = m.key_location || null, keyHook: string | null = m.saisie_key_hook || null
+  if (!keyLoc && !keyHook && ids.length > 1) {
+    const { data: autres } = await sb.from('incoming_missions').select('key_location, saisie_key_hook').in('id', ids).neq('id', rootId)
+    const k = (autres || []).find((x: any) => x.key_location || x.saisie_key_hook)
+    if (k) { keyLoc = k.key_location || null; keyHook = k.saisie_key_hook || null }
+  }
+  const cleLibelle = keyLoc ? (KEY_LOCATION_LABELS[keyLoc] || `🔑 ${keyLoc}`) : null
   // Entrée au parc : la fiche de départ, sinon le début du gardiennage (fiche de parc du dossier).
   const { data: gard } = auParc && !m.parked_at ? await sb.from('incoming_missions').select('parked_at, received_at').in('id', ids).not('parked_at', 'is', null).order('parked_at').limit(1) : { data: [] }
   const entreeIso = m.parked_at || (gard as any[])?.[0]?.parked_at || null
   const reperes = {
-    cleCode: (m.key_location || m.saisie_key_hook) ? { loc: m.key_location || null, hook: m.saisie_key_hook || null } : null,
+    cleCode: (keyLoc || keyHook) ? { loc: keyLoc, hook: keyHook } : null,
     zone: auParc ? (m.parc_zone_key || null) : null,
     place: auParc ? ([m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ') || null) : null,
     entree: auParc ? jour(entreeIso) : null,
     nuits: auParc && entreeIso ? nightsBetween(entreeIso) : null,
-    cle: m.saisie_key_hook ? `crochet ${m.saisie_key_hook}` : (CLE[String(m.key_location || '')] || null),
+    cle: [cleLibelle, keyHook ? `crochet ${keyHook}` : null].filter(Boolean).join(' · ') || null,
+    cleManque: auParc && !keyLoc && !keyHook,
     policeZone: m.police_zone || null,
     policier: m.officer_name || null,
   }
