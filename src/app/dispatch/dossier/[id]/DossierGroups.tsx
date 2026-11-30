@@ -339,14 +339,14 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
         </div>
       </div>
 
-      {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
+      {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} rootId={d.root_id} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
       {bureauV2 && fiches[d.root_id] && (
         <CommunDossier fiche={fiches[d.root_id]} cleManque={!!enteteV2?.d?.reperes?.cleManque} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
           logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
             .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))} />
       )}
       {bureauV2 && canBill && !mobile && <EstimationTable d={d} me="" />}
-      {bureauV2 && <h2 className="text-2xl tracking-wide text-ink pt-3 px-1" style={{ fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }}>LES ACTIONS DU DOSSIER <small className="text-sm text-ink-muted font-sans tracking-normal">ce qui est propre à chaque intervention</small></h2>}
+      {bureauV2 && <h2 id="actions-dossier" className="scroll-mt-24 text-2xl tracking-wide text-ink pt-3 px-1" style={{ fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }}>LES ACTIONS DU DOSSIER <small className="text-sm text-ink-muted font-sans tracking-normal">ce qui est propre à chaque intervention</small></h2>}
       {!mobile && <div className="flex flex-wrap gap-3 text-[11px] text-ink-muted px-1">
         {(Object.keys(KIND) as Array<keyof typeof KIND>).map(k => <span key={k}><i className={`inline-block w-2.5 h-2.5 rounded-sm mr-1 align-[-1px] ${KIND[k].dot}`} />{KIND[k].label}</span>)}
         <span><i className="inline-block w-2.5 h-2.5 rounded-full border border-dashed border-ink-faint mr-1 align-[-1px]" />Mail reçu, sans action</span>

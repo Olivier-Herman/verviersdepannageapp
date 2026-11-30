@@ -12,7 +12,25 @@ import type { EnteteDossierV2 as Donnees } from '@/lib/dossier/entete-v2'
 const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
 const fmtQuand = (iso: string) => new Date(iso).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null
+// Une condition bloquante (rouge) ouvre l'outil qui la règle (Olivier 30/11/2026 : « un onglet bloquant ouvre le module
+// pour résorber le problème ») : paiement et déblocage police → la restitution (encaissement, demande de déblocage à un
+// responsable) ; levée de saisie → le formulaire de levée du bloc Police et saisie ; contrôle de sortie → son bloc ;
+// scénario Siabis → l'intervention concernée, dessous.
+const RESOUDRE: Record<string, string> = {
+  paiement: 'Encaisser', blocage: 'Demander le déblocage', levee: 'Enregistrer la levée', controle_sortie: 'Voir le contrôle', snc: 'Choisir le scénario',
+}
+function resoudre(id: string, rootId?: string) {
+  if ((id === 'paiement' || id === 'blocage') && rootId) { window.location.href = `/restitution/${rootId}`; return }
+  const cible = id === 'levee' ? 'bloc-saisie' : id === 'controle_sortie' ? 'bloc-controle' : 'actions-dossier'
+  const el = document.getElementById(cible)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  el.animate?.([{ boxShadow: '0 0 0 0 rgba(255,77,94,0)' }, { boxShadow: '0 0 0 4px rgba(255,77,94,.8)' }, { boxShadow: '0 0 0 0 rgba(255,77,94,0)' }], { duration: 1400 })
+  if (id === 'levee') setTimeout(() => (el.querySelector('[data-action="levee"]') as HTMLButtonElement | null)?.click(), 450)
+}
+
+export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun, rootId }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null
+  rootId?: string
   /** Champs communs modifiables (véhicule, lieu, destination, assisté, relivraison) dans la carte du véhicule (Olivier 29/11). */
   commun?: React.ReactNode }) {
   const retenu = d.etat === 'retenu'
@@ -114,12 +132,20 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
             <section className="rounded-2xl border bg-surface p-4">
               <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
               <div className="space-y-2">
-                {d.conditions.map(c => (
-                  <div key={c.id} className={`grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 ${c.ok ? 'bg-surface-2' : 'bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50'}`}>
+                {d.conditions.map(c => {
+                  const contenu = <>
                     <span className={`w-[34px] h-[34px] rounded-full grid place-items-center text-white font-extrabold ${c.ok ? 'bg-[#11793f]' : 'bg-[#c0182b]'}`}>{c.ok ? '✓' : '✕'}</span>
                     <span className="min-w-0"><b className={`block ${c.ok ? 'text-ink' : 'text-red-900 dark:text-red-200'}`}>{c.titre}</b>{c.detail && <small className={`${c.ok ? 'text-ink-secondary' : 'text-red-800 dark:text-red-300'} text-[13.5px]`}>{c.detail}</small>}</span>
-                  </div>
-                ))}
+                  </>
+                  if (c.ok) return <div key={c.id} className="grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 bg-surface-2">{contenu}</div>
+                  return (
+                    <button key={c.id} type="button" onClick={() => resoudre(c.id, rootId)}
+                      className="w-full text-left grid grid-cols-[34px_minmax(0,1fr)_auto] gap-3 items-center rounded-xl border px-3 py-2.5 min-h-[44px] bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50 hover:border-red-500 dark:hover:border-red-400 transition-colors">
+                      {contenu}
+                      <span className="text-sm font-bold rounded-lg px-3 py-1.5 bg-[#c0182b] text-white whitespace-nowrap">{RESOUDRE[c.id] || 'Régler'} ›</span>
+                    </button>
+                  )
+                })}
               </div>
             </section>
           )}

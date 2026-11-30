@@ -24,9 +24,9 @@ const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-se
 const quand = (d: string) => new Date(d).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const SAISIE = ['police_saisie', 'police_mg', 'police_rodeo', 'police_avp']
 
-function Bloc({ ico, titre, teinte, children, large }: { ico: string; titre: string; teinte: string; children: React.ReactNode; large?: boolean }) {
+function Bloc({ ico, titre, teinte, children, large, id }: { ico: string; titre: string; teinte: string; children: React.ReactNode; large?: boolean; id?: string }) {
   return (
-    <section className={`bg-surface border rounded-2xl overflow-hidden min-w-0 ${large ? 'lg:col-span-2' : ''}`} style={{ borderTop: `4px solid ${teinte}` }}>
+    <section id={id} className={`bg-surface border rounded-2xl overflow-hidden min-w-0 scroll-mt-24 ${large ? 'lg:col-span-2' : ''}`} style={{ borderTop: `4px solid ${teinte}` }}>
       <h3 className="flex items-center gap-2 px-4 pt-3 pb-2 text-lg tracking-wide text-ink" style={VICE}><span aria-hidden>{ico}</span>{titre.toUpperCase()}</h3>
       <div className="px-4 pb-4 min-w-0">{children}</div>
     </section>
@@ -175,7 +175,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
 
       {/* Police : zone, policier, n° de PV, puis la saisie (réquisitoire, levée, Domaine) dans le même bloc (Olivier 30/11). */}
       {police && (
-        <Bloc ico="🚓" titre={saisie ? 'Police et saisie' : 'Police'} teinte="#ff4d5e">
+        <Bloc id="bloc-saisie" ico="🚓" titre={saisie ? 'Police et saisie' : 'Police'} teinte="#ff4d5e">
           <BlocPoliceChamps missionId={m.id} zone={m.police_zone || ''} policier={m.officer_name || ''} pv={m.police_pv_number || ''} onSaved={refresh} />
           {saisie && (
             <div className="mt-4 pt-3 border-t">
@@ -187,13 +187,13 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
       )}
 
       {saisie && !police && (
-        <Bloc ico="⚖️" titre="Saisie : réquisitoire, levée, Domaine" teinte="#c39bff">
+        <Bloc id="bloc-saisie" ico="⚖️" titre="Saisie : réquisitoire, levée, Domaine" teinte="#c39bff">
           <SaisiePanel mission={m} forceSaisie={fiche.parcZoneType === 'saisie' && !SAISIE.includes(String(m.source || ''))} onChanged={refresh} />
         </Bloc>
       )}
 
       {m.source === 'police_accident' && (
-        <Bloc ico="🧾" titre="Contrôle de sortie" teinte="#2de2e6">
+        <Bloc id="bloc-controle" ico="🧾" titre="Contrôle de sortie" teinte="#2de2e6">
           <ExitControlPanel missionId={m.id} status={m.status} refreshKey={0} onChanged={() => {}} />
         </Bloc>
       )}
