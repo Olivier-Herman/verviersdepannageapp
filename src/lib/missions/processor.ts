@@ -1655,6 +1655,33 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
     if (!existingMissionId && targetId) {
       const { reserveTowForParkedVehicle } = await import('@/lib/missions/reserve-rel')
       const reserve = await reserveTowForParkedVehicle({ sb: supabase, missionId: targetId, actorName: `rattaché automatiquement à la réception du mail ${source}` })
+      // Véhicule au parc dont la relivraison est DÉJÀ rattachée (Olivier 30/11/2026) :
+      //  - même destination → la même commande arrivée deux fois (portail Kaze + mail, 1GIM685) : doublon écarté ;
+      //  - autre destination → nouvelle commande de l'assistance (2DCN251, Touring vers Belcar au lieu d'Embourg) :
+      //    « c'est toujours le dernier mail qui a la bonne adresse » → elle remplace l'ancienne relivraison en réserve.
+      if (!reserve.reserved && reserve.reason === 'relivraison déjà rattachée' && reserve.parentId) {
+        const { samePlace } = await import('@/lib/parc/relivraison-zone')
+        const { data: par } = await supabase.from('incoming_missions').select('mission_number, redelivery_address').eq('id', reserve.parentId).maybeSingle()
+        const dest = String(parsed.destination_address || '').trim()
+        if (!dest || samePlace((par as any)?.redelivery_address || '', dest)) {
+          await supabase.from('incoming_missions').update({ status: 'ignored', parent_mission_id: reserve.parentId, updated_at: new Date().toISOString() }).eq('id', targetId)
+          await supabase.from('mission_logs').insert({ mission_id: targetId, action: 'doublon_ignore',
+            notes: `Doublon : cette commande est déjà rattachée comme relivraison de la fiche en parc #${(par as any)?.mission_number ?? ''} (même destination).` }).then(() => {}, () => {})
+          commandeAuParc = null
+        } else {
+          const { data: anciennes } = await supabase.from('incoming_missions').select('id, rel_police')
+            .eq('parent_mission_id', reserve.parentId).eq('dossier_leg', false).eq('mission_type', 'REL').neq('status', 'cancelled').neq('id', targetId)
+          for (const k of anciennes || []) {
+            await supabase.from('incoming_missions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', (k as any).id)
+            await supabase.from('mission_logs').insert({ mission_id: (k as any).id, action: 'rel_replaced',
+              notes: `Remplacée par la nouvelle commande ${source.toUpperCase()} ${parsed.external_id || ''} (destination : ${dest}).` }).then(() => {}, () => {})
+          }
+          const r2 = await reserveTowForParkedVehicle({ sb: supabase, missionId: targetId, actorName: `nouvelle commande ${source} (remplace la précédente)`, parentId: reserve.parentId })
+          const décision = (anciennes || []).map((k: any) => k.rel_police).find(Boolean)
+          if (r2.reserved && décision) await supabase.from('incoming_missions').update({ rel_police: décision }).eq('id', targetId)
+          if (r2.reserved) Object.assign(reserve, r2)
+        }
+      }
       // Commande reçue par mail pour un véhicule au parc (1NPU771, 28/11/2026) : personne ne la valide
       // chez l'assistance à notre place. On le rappelle au dispatch et on le note sur la fiche en parc.
       if (commandeAuParc) {

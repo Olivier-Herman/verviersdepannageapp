@@ -75,16 +75,18 @@ export async function resolveRedelivery(
   existing: string | null | undefined,
   incoming: string | null | undefined,
   incomingName?: string | null,
-): Promise<{ address: string | null; fromIncoming: boolean; changed: boolean; conflit: string | null }> {
+): Promise<{ address: string | null; fromIncoming: boolean; changed: boolean; conflit: string | null; remplace: string | null }> {
   const cur = (existing || '').trim() || null
   const inc = (incoming || '').trim() || null
   const incReal = !!inc && (await isRealRedelivery(sb, inc)) && !(await isOwnDepotAddress(sb, incomingName))
   const curReal = !!cur && (await isRealRedelivery(sb, cur))
-  if (curReal) {
-    return { address: cur, fromIncoming: false, changed: false, conflit: incReal && !samePlace(cur, inc) ? inc : null }
-  }
-  if (incReal) return { address: inc, fromIncoming: true, changed: !samePlace(cur, inc), conflit: null }
-  return { address: cur, fromIncoming: false, changed: false, conflit: null }
+  // « C'est toujours le dernier mail qui a la bonne adresse » (Olivier 30/11/2026, 2DCN251 : Touring a renvoyé la
+  // commande vers Belcar Aartselaar, la fiche gardait Embourg). Une VRAIE adresse reçue remplace l'ancienne ; notre
+  // dépôt ou une adresse vide n'écrasent jamais rien (2EXG520, 08/10/2026).
+  if (curReal && incReal && !samePlace(cur, inc)) return { address: inc, fromIncoming: true, changed: true, conflit: null, remplace: cur }
+  if (curReal) return { address: cur, fromIncoming: false, changed: false, conflit: null, remplace: null }
+  if (incReal) return { address: inc, fromIncoming: true, changed: !samePlace(cur, inc), conflit: null, remplace: null }
+  return { address: cur, fromIncoming: false, changed: false, conflit: null, remplace: null }
 }
 
 /** Zone de relivraison cible (K ou K1) selon l'adresse. */
