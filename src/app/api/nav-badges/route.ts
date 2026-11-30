@@ -83,8 +83,12 @@ export async function GET() {
   if ((u.modules || []).includes('missions') || roles.some((r: string) => ['dispatcher', 'admin', 'superadmin'].includes(r))) {
     const { VHU_SOURCE } = await import('@/lib/missions/vhu')
     const estSuperadmin = roles.includes('superadmin')
+    // Nouveau Dispatch (préversion dispatch_v2) : la pastille compte EXACTEMENT la colonne « À traiter » de l'écran
+    // (en commande + en attente, mêmes filtres que /api/dispatch/v2/board), sinon on lit 3 dans le menu et 9 dans la
+    // page (vérification du bureau revu, 30/11/2026). Ancien Dispatch : les missions en commande, comme avant.
+    const dispatchV2 = await isPreviewOn('dispatch_v2', u.role, u.id)
     let q = sb.from('incoming_missions').select('id', { count: 'exact', head: true })
-      .eq('status', 'new')
+      .in('status', dispatchV2 ? ['new', 'dispatching'] : ['new'])
       .neq('source', VHU_SOURCE)              // VHU → onglet dédié
       .is('archived_at', null)
       // Mêmes filtres anti-parasites que /api/missions/list, sinon le badge
@@ -96,6 +100,11 @@ export async function GET() {
       .or('parse_confidence.is.null,parse_confidence.gte.0.3,assigned_to.not.is.null')
     // Les fiches de test ne sont visibles qu'au superadmin, badge compris.
     if (!estSuperadmin) q = q.or('vehicle_plate.is.null,vehicle_plate.not.ilike.TEST')
+    if (dispatchV2) {
+      const seuilRdv = new Date(Date.now() + 12 * 3600_000).toISOString()
+      q = q.eq('dossier_leg', false).is('touring_missing_since', null)
+        .or(`intervention_date.is.null,intervention_date.lte.${seuilRdv},status.eq.new`)
+    }
     const { count } = await q
     if (count) badges['/dispatch'] = count
   }

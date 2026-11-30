@@ -25,7 +25,7 @@ export async function settleRootIfDone(sb: any, anyMissionId: string, actorId?: 
   if (pending.length) return { settled: false, reason: `groupes ouverts : ${pending.map(l => l.letter).join(', ')}` }
   // Un brouillon Odoo non confirmé n'est pas une facture : on attend « Facturation OK ».
   const refs = d.legs.flatMap(l => l.billed_refs || [])
-  if (refs.some(r => /brouillon/i.test(String(r)))) return { settled: false, reason: 'brouillon Odoo à confirmer' }
+  if (refs.some(r => /brouillon/i.test(String(r)))) return { settled: false, reason: 'brouillon à confirmer dans l’ERP' }
   const number = refs.find(r => /^\d{4}\/\d{2}\/\d+/.test(String(r))) || root.invoice_number || null
   const now = new Date().toISOString()
   // Levée de saisie TEMPORAIRE : le garagiste a emmené le véhicule, qui reste saisi et reviendra.

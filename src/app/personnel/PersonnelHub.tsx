@@ -26,7 +26,7 @@ export default function PersonnelHub({ userRole, userName, userEmail, userModule
 
   const CARDS = [
     { href: '/personnel/repertoire', icon: Users, tint: 'brand',
-      title: 'Répertoire', desc: 'Travailleurs, fiches de paie, congés, contacts Odoo',
+      title: 'Répertoire', desc: 'Travailleurs, fiches de paie, congés, contacts de l’ERP',
       metric: stats ? `${stats.people} personne${stats.people > 1 ? 's' : ''}` : '…',
       badge: stats?.alerts ? { n: stats.alerts, label: 'à vérifier' } : null },
     { href: '/prestations', icon: Clock, tint: 'violet',

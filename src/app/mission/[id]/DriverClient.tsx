@@ -5407,7 +5407,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
           : 'Paiement complet. Tu peux maintenant finaliser la mission.'
 
         return (
-          <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
+          <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
             <div className="text-center px-2">
               <p className="text-amber-400 text-xs font-semibold uppercase tracking-wide">
                 ⏸ Mission en attente de paiement
@@ -5452,7 +5452,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
 
       {/* Boutons de pointage normaux (uniquement si pas en attente paiement) */}
       {!isReadOnly && !M.awaiting_payment && (
-        <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
+        <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
 
           {/* Siabis non couvert direct : rappel encaissement obligatoire avant
               clôture directe (la mise en parc reste possible sans payer). */}

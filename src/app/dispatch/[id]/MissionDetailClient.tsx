@@ -1883,6 +1883,8 @@ export default function MissionDetailClient({
   // Convertit la virgule en point au moment de la saisie pour que Number()
   // fonctionne (en BE on tape '490,50' alors que JS attend '490.50').
   // A utiliser pour special_tarif_htva, amount_to_collect, amount_guaranteed.
+  // Tarif spécial saisi en TVAC : le texte tapé est gardé tel quel pendant la saisie (Olivier 30/11/2026).
+  const [tarifTvacSaisi, setTarifTvacSaisi] = useState<string | null>(null)
   const fNum = (k: keyof typeof form) => (v: string) => {
     const normalized = v.replace(',', '.')
     setForm(prev => ({ ...prev, [k]: normalized }))
@@ -3207,7 +3209,7 @@ export default function MissionDetailClient({
 
               {/* Bloc Police (zone + agent) — au-dessus de Véhicule/Intervention.
                   Olivier 2026-06-14 : agent en autocomplete des contacts de la
-                  société Odoo de la zone. */}
+                  société dans l’ERP de la zone. */}
               {(form.source || initialMission.source || '').startsWith('police_') && (
                 <div className="relative z-30 bg-surface border rounded-2xl p-5 hover:border-brand/30 transition md-card-enter space-y-3">
                   <h2 className="text-ink font-semibold text-sm flex items-center gap-2"><span>🚓</span> Police</h2>
@@ -3762,27 +3764,42 @@ export default function MissionDetailClient({
                     Pas visible cote chauffeur (pas un encaissement client). */}
                 <div className={`mt-4 border-2 rounded-xl p-3 ${
                   form.special_tarif_htva && Number(form.special_tarif_htva) > 0
-                    ? 'border-amber-500 bg-amber-50'
-                    : 'border-dashed border-amber-300 bg-amber-50/30'
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/10'
+                    : 'border-dashed border-amber-300 bg-amber-50/30 dark:border-amber-500/50 dark:bg-amber-500/5'
                 }`}>
-                  <Field label={
-                    <span className="flex items-center gap-2">
-                      <span className="text-amber-700 text-base">⚡</span>
-                      <span className="text-amber-900 font-semibold">Tarif spécial HTVA (écrase le calcul)</span>
-                    </span>
-                  }>
-                    <Input
-                      value={form.special_tarif_htva}
-                      onChange={fNum('special_tarif_htva')}
-                      placeholder="Ex: 250.00"
-                    />
-                  </Field>
-                  <p className="text-amber-900 text-xs mt-2">
-                    À utiliser uniquement si tu as convenu d&apos;un prix spécifique avec le client / l&apos;assistance.
+                  <p className="flex items-center gap-2 text-sm mb-2">
+                    <span className="text-amber-700 dark:text-amber-300 text-base">⚡</span>
+                    <span className="text-amber-900 dark:text-amber-100 font-semibold">Tarif spécial (écrase le calcul)</span>
+                  </p>
+                  {/* Saisie en HTVA ou en TVAC (Olivier 30/11/2026) : le TVAC donne le HTVA = TVAC / 1,21 sur 4 décimales, pour
+                      que la facture retombe exactement sur le prix convenu. */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Prix HTVA">
+                      <Input
+                        value={form.special_tarif_htva}
+                        onChange={v => { setTarifTvacSaisi(null); fNum('special_tarif_htva')(v) }}
+                        placeholder="Ex: 250.00"
+                      />
+                    </Field>
+                    <Field label="ou prix TVAC">
+                      <Input
+                        value={tarifTvacSaisi ?? (form.special_tarif_htva && Number(form.special_tarif_htva) > 0 ? (Math.round(Number(form.special_tarif_htva) * 1.21 * 100) / 100).toFixed(2) : '')}
+                        onChange={v => {
+                          const t = v.replace(',', '.')
+                          setTarifTvacSaisi(t)
+                          const n = Number(t)
+                          fNum('special_tarif_htva')(t.trim() === '' ? '' : Number.isFinite(n) && n > 0 ? String(Math.round((n / 1.21) * 10000) / 10000) : form.special_tarif_htva)
+                        }}
+                        placeholder="Ex: 302.50"
+                      />
+                    </Field>
+                  </div>
+                  <p className="text-amber-900 dark:text-amber-200/90 text-xs mt-2">
+                    À utiliser uniquement si tu as convenu d&apos;un prix spécifique avec le client / l&apos;assistance. Remplis l&apos;un des deux champs, l&apos;autre se calcule.
                   </p>
                   {form.special_tarif_htva && Number(form.special_tarif_htva) > 0 && (
-                    <p className="text-amber-900 text-xs mt-1 font-semibold">
-                      🔔 Le tarif spécial est ACTIF — {Number(form.special_tarif_htva).toFixed(2)} € HTVA sera facturé.
+                    <p className="text-amber-900 dark:text-amber-100 text-xs mt-1 font-semibold">
+                      🔔 Le tarif spécial est ACTIF — {Number(form.special_tarif_htva).toFixed(2)} € HTVA ({(Math.round(Number(form.special_tarif_htva) * 1.21 * 100) / 100).toFixed(2)} € TVAC) sera facturé.
                     </p>
                   )}
                 </div>
@@ -4357,7 +4374,7 @@ export default function MissionDetailClient({
                     </div>
                   )}
                   {/* Restituer et facturer — réservé à l'équipe facturation.
-                      Recherche/création client Odoo, passe la mission à facturer
+                      Recherche/création client, passe la mission à facturer
                       puis bascule sur le module Facturation. Olivier 2026-06-14. */}
                   {(userModules.includes('facturation') || ['admin', 'superadmin'].includes(userRole)) && (
                     <button
@@ -4441,7 +4458,7 @@ export default function MissionDetailClient({
 
               {/* Avance de fonds — Olivier 2026-06-01 : permet a un dispatcher
                   (ou admin) d enregistrer une avance liee a cette mission. La
-                  facture sera ajoutee au devis Odoo lors de la facturation. */}
+                  facture sera ajoutee au devis lors de la facturation. */}
               <a
                 href={`/avance-fonds?mission_id=${initialMission.id}&plate=${encodeURIComponent(initialMission.vehicle_plate || '')}&brand=${encodeURIComponent(initialMission.vehicle_brand || '')}&model=${encodeURIComponent(initialMission.vehicle_model || '')}&mission_ref=${encodeURIComponent(initialMission.dossier_number || initialMission.external_id || '')}`}
                 className="block w-full py-3 bg-indigo-50 border-2 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100 text-indigo-900 rounded-2xl text-sm font-bold text-center transition md-card-enter"
@@ -4773,7 +4790,7 @@ export default function MissionDetailClient({
                 {odooTicketUrl ? (
                   <a href={odooTicketUrl} target="_blank" rel="noopener noreferrer"
                     className="block w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium text-center transition">
-                    🔗 Ouvrir le dossier Odoo ↗
+                    🔗 Ouvrir le dossier ERP ↗
                   </a>
                 ) : loadingOdoo ? (
                   <div className="text-ink-muted text-sm text-center py-2">⏳ Création du dossier ERP…</div>

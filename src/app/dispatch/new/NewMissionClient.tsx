@@ -1630,7 +1630,7 @@ export default function NewMissionClient({
       `}</style>
 
       {/* Sticky compact bar : retour + CTA principal (toujours accessible scroll) */}
-      <div className="bg-surface/90 backdrop-blur-md border-b px-4 lg:px-8 py-3 sticky top-0 z-20">
+      <div className="bg-surface backdrop-blur-md border-b px-4 lg:px-8 py-3 sticky top-0 z-20">
         <div className="flex items-center gap-3 max-w-6xl">
           <Link href="/dispatch" className="text-ink-secondary hover:text-ink text-lg flex items-center gap-1.5 transition" title="Retour à la liste dispatch">
             ← <span className="hidden sm:inline text-sm">Dispatch</span>

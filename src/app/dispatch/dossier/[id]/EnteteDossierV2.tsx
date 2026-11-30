@@ -128,6 +128,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
             <p className="text-sm text-gray-700 dark:text-ink-secondary mt-1">{d.paiement.detail}</p>
           </div>
         </section>
+          {(d.factures || []).map(f => <TuileFacture key={f.id} f={f} />)}
           {d.auParc && !d.sorti && (
             <section className="rounded-2xl border bg-surface p-4">
               <p className="text-lg tracking-wide text-ink mb-2" style={VICE}>CE QU’IL FAUT POUR SORTIR</p>
@@ -152,5 +153,40 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
         </div>
       </div>
     </div>
+  )
+}
+
+// Tuile « Facture » sous le paiement (Olivier 30/11/2026 : « une tuile avec le numéro et les lignes de facture »).
+const eur2 = (n: number) => n.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
+function TuileFacture({ f }: { f: Donnees['factures'][number] }) {
+  const jour = f.date ? new Date(f.date + 'T12:00:00').toLocaleDateString('fr-BE') : null
+  return (
+    <section className="rounded-2xl border bg-surface p-4 min-w-0">
+      <div className="flex items-start gap-3 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <p className="text-lg tracking-wide text-ink leading-tight" style={VICE}>FACTURE <span className="font-mono">{f.numero}</span></p>
+          <p className="text-xs text-ink-muted mt-0.5 truncate">{[jour && `du ${jour}`, f.client].filter(Boolean).join(' · ')}</p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${f.payee ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'}`}>
+          {f.payee ? 'Payée' : `Reste ${eur2(f.reste)}`}
+        </span>
+      </div>
+      {f.lignes.length > 0 ? (
+        <table className="w-full text-sm mt-3">
+          <tbody>
+            {f.lignes.map((l, i) => (
+              <tr key={i} className="border-t">
+                <td className="py-1.5 pr-2 text-ink min-w-0">{l.libelle}{Math.abs(l.qte - 1) > 0.001 && <span className="text-ink-muted"> × {l.qte.toLocaleString('fr-BE')}</span>}</td>
+                <td className="py-1.5 text-right tabular-nums text-ink-secondary whitespace-nowrap">{eur2(l.htva)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p className="text-sm text-ink-muted mt-3">Lignes de la facture illisibles pour l’instant.</p>}
+      <div className="border-t mt-1 pt-2 flex items-end justify-between gap-3 flex-wrap">
+        <p className="text-sm text-ink-secondary tabular-nums">Total <b className="text-ink">{eur2(f.htva)}</b> HTVA · <b className="text-ink">{eur2(f.total)}</b> TVAC</p>
+        {f.url && <a href={f.url} target="_blank" rel="noreferrer" className="min-h-[44px] px-3 rounded-xl border text-sm font-semibold text-ink inline-flex items-center hover:bg-surface-2">Ouvrir dans Odoo</a>}
+      </div>
+    </section>
   )
 }

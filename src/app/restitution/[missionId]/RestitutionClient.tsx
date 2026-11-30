@@ -436,7 +436,7 @@ function OpenInvoices({ c, R, act, busy }: any) {
   const left = own.filter((i: any) => !dec[i.id])
   return <div className={`mt-2 rounded-xl border-2 p-3 flex flex-col gap-2 ${left.length ? 'border-warning bg-warning-soft' : 'border-border bg-surface-2'}`}>
     <div className="font-semibold text-ink">Déjà facturé et encore ouvert sur ce dossier : {eur(list.reduce((t: number, i: any) => t + i.residual, 0))}</div>
-    {left.length > 0 && <div className="text-xs text-ink-secondary">Pour chaque facture : encaissez-la dans Odoo puis « Revérifier », ou laissez-la ouverte si le client la paiera plus tard. Le véhicule ne sort pas tant que chaque montant n’a pas sa décision.</div>}
+    {left.length > 0 && <div className="text-xs text-ink-secondary">Pour chaque facture : encaissez-la dans l’ERP puis « Revérifier », ou laissez-la ouverte si le client la paiera plus tard. Le véhicule ne sort pas tant que chaque montant n’a pas sa décision.</div>}
     {list.map((i: any) => {
       const d = dec[i.id]
       return <div key={i.id} className="rounded-lg bg-surface border border-border p-2.5 flex flex-col gap-1.5">
@@ -447,7 +447,7 @@ function OpenInvoices({ c, R, act, busy }: any) {
         {d ? <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-ink-secondary">Laissée ouverte par {d.by_name || '—'}{d.at ? ` le ${new Date(d.at).toLocaleString('fr-BE', { dateStyle: 'short', timeStyle: 'short' })}` : ''} : le client la paiera plus tard.</span>
             <button type="button" className="min-h-[36px] rounded-btn border border-strong px-3 font-semibold text-ink" disabled={busy} onClick={() => act('open_decide', { invoice_id: i.id, decision: 'clear' })}>Annuler ce choix</button></div>
           : !i.third && <div className="flex flex-wrap gap-2">
-            <a href={i.url} target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center rounded-btn border border-strong px-3 text-sm font-semibold text-ink">Encaisser dans Odoo</a>
+            <a href={i.url} target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center rounded-btn border border-strong px-3 text-sm font-semibold text-ink">Encaisser dans l’ERP</a>
             <button type="button" className="min-h-[44px] rounded-btn border border-strong px-3 text-sm font-semibold text-ink" disabled={busy} onClick={() => act('refresh')}>Revérifier</button>
             <button type="button" className="min-h-[44px] rounded-btn bg-warning text-white px-3 text-sm font-semibold" disabled={busy} onClick={() => act('open_decide', { invoice_id: i.id, decision: 'later' })}>Laisser ouverte : payée plus tard</button>
           </div>}
@@ -550,17 +550,17 @@ function AmountStep({ c, R, act, busy, gmKey, setErr, say, onDerog }: any) {
   }
   if (!inv) return <>{table}
     {modePick}
-    <p className="text-sm text-ink-secondary">En confirmant, la facture de <b>{eur(due.tvac)}</b> est créée en brouillon dans Odoo au nom du client et s’ouvre dans un nouvel onglet : adaptez-la si besoin, validez-la{payMode === 'invoice' ? ' ; le client la paiera à réception et le véhicule peut partir' : ' et encaissez-la'}.{thirdPending.length ? ' Les groupes des autres clients sont facturés en même temps, chacun à son nom, en brouillon.' : ''}</p>
+    <p className="text-sm text-ink-secondary">En confirmant, la facture de <b>{eur(due.tvac)}</b> est créée en brouillon dans l’ERP au nom du client et s’ouvre dans un nouvel onglet : adaptez-la si besoin, validez-la{payMode === 'invoice' ? ' ; le client la paiera à réception et le véhicule peut partir' : ' et encaissez-la'}.{thirdPending.length ? ' Les groupes des autres clients sont facturés en même temps, chacun à son nom, en brouillon.' : ''}</p>
     <div className="flex flex-wrap gap-2">
-      <Btn kind="brand" disabled={busy || !R?.odoo_partner_id} onClick={async () => { await invoiceClick(); if (payMode === 'invoice') await act('later', { pay_on_invoice: true }) }}>{busy ? 'Création de la facture…' : payMode === 'invoice' ? 'Confirmer, créer la facture (paiement différé) et continuer' : 'Confirmer, créer la facture et l’ouvrir dans Odoo'}</Btn>
+      <Btn kind="brand" disabled={busy || !R?.odoo_partner_id} onClick={async () => { await invoiceClick(); if (payMode === 'invoice') await act('later', { pay_on_invoice: true }) }}>{busy ? 'Création de la facture…' : payMode === 'invoice' ? 'Confirmer, créer la facture (paiement différé) et continuer' : 'Confirmer, créer la facture et l’ouvrir dans l’ERP'}</Btn>
     </div>
     <div className="flex flex-wrap gap-2">{noPay}</div>
   </>
   const paid = inv.state === 'posted' && (['paid', 'in_payment'].includes(inv.payment_state) || Number(inv.residual) <= 0.01)
   return <>{table}
-    <Chk state={paid ? 'ok' : 'warn'} title={paid ? `Facture ${inv.name || ''} payée` : inv.state === 'draft' ? 'Facture en brouillon dans Odoo' : `Facture ${inv.name || ''} validée`}>{paid ? 'Reste à payer : 0 €.' : inv.state === 'draft' ? 'Adaptez-la si besoin, validez-la et encaissez-la dans Odoo, puis revenez ici et vérifiez.' : `Encaissez-la dans Odoo (reste ${eur(inv.residual ?? due.tvac)}), revenez ici et vérifiez.`}</Chk>
+    <Chk state={paid ? 'ok' : 'warn'} title={paid ? `Facture ${inv.name || ''} payée` : inv.state === 'draft' ? 'Facture en brouillon dans l’ERP' : `Facture ${inv.name || ''} validée`}>{paid ? 'Reste à payer : 0 €.' : inv.state === 'draft' ? 'Adaptez-la si besoin, validez-la et encaissez-la dans l’ERP, puis revenez ici et vérifiez.' : `Encaissez-la dans l’ERP (reste ${eur(inv.residual ?? due.tvac)}), revenez ici et vérifiez.`}</Chk>
     <div className="flex flex-wrap gap-2">
-      {!paid && <a href={inv.url} target="_blank" rel="noreferrer" className="min-h-[44px] rounded-btn border border-strong bg-surface px-3.5 text-sm font-semibold text-ink inline-flex items-center">Rouvrir la facture dans Odoo</a>}
+      {!paid && <a href={inv.url} target="_blank" rel="noreferrer" className="min-h-[44px] rounded-btn border border-strong bg-surface px-3.5 text-sm font-semibold text-ink inline-flex items-center">Rouvrir la facture dans l’ERP</a>}
       {!paid && <Btn kind="brand" disabled={busy} onClick={async () => { const j = await act('check_payment'); if (j && j.paymentChecked !== 'paid') setErr(j.paymentChecked) ; else if (j) say('Facture payée') }}>Vérifier le paiement</Btn>}
       {paid && <Btn kind="brand" disabled={busy} onClick={() => act('check_payment')}>Payée, continuer</Btn>}
     </div>

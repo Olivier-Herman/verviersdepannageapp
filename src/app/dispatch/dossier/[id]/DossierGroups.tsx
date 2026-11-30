@@ -135,7 +135,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
   // Bandeau après création de facture / « Facturation OK » (Olivier 08/09/2026).
   const [banner, setBanner] = useState<{ tone: 'ok' | 'warn'; text: string; links?: { url: string; label: string }[] } | null>(null)
   const [verifying, setVerifying] = useState(false)
-  const hasDrafts = d.legs.some(l => l.billed_refs.some(r => /^brouillon Odoo/i.test(r)))
+  const hasDrafts = d.legs.some(l => l.billed_refs.some(r => /^brouillon ERP/i.test(r)))
   const verifyInvoices = async () => {
     setVerifying(true)
     try {
@@ -301,7 +301,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
             <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1 mt-2 text-[11px] text-ink-muted md:justify-items-end">
               <div>Estimé<b className="block text-ink text-sm tabular-nums">{eur(d.totals.estimated)} <span className="text-[10px] font-normal text-ink-muted">HTVA</span></b><span className="block text-ink-secondary text-xs tabular-nums">{tvac(d.totals.estimated)} <span className="text-[10px]">TVAC</span></span></div>
               <div>Facturé<b className="block text-ink text-sm tabular-nums">{eur(d.totals.billed)} <span className="text-[10px] font-normal text-ink-muted">HTVA</span></b><span className="block text-ink-secondary text-xs tabular-nums">{tvac(d.totals.billed)} <span className="text-[10px]">TVAC</span></span></div>
-              <div>Encaissé sur place<b className="block text-ink text-sm tabular-nums">{eur(d.totals.collected)} <span className="text-[10px] font-normal text-ink-muted">TVAC</span></b><span className="block text-ink-secondary text-xs tabular-nums" title="Estimé TVAC − encaissé sur place">{d.paid ? 'facture réglée' : <>reste dû {eur(d.totals.due_tvac)} <span className="text-[10px]">TVAC</span></>}</span></div>
+              <div>Encaissé sur place<b className="block text-ink text-sm tabular-nums">{eur(d.totals.collected)} <span className="text-[10px] font-normal text-ink-muted">TVAC</span></b><span className="block text-ink-secondary text-xs tabular-nums" title="Estimé TVAC − encaissé sur place">{d.paid ? 'facture réglée' : ['assistance', 'frais_justice', 'a_facturer'].includes(String(enteteV2?.d?.paiement?.genre || '')) ? 'rien à encaisser sur place' : <>reste dû {eur(d.totals.due_tvac)} <span className="text-[10px]">TVAC</span></>}</span></div>
               <div>Reste<b className="block text-ink text-sm tabular-nums">{eur(d.totals.remaining)} <span className="text-[10px] font-normal text-ink-muted">HTVA</span></b><span className="block text-ink-secondary text-xs tabular-nums">{tvac(d.totals.remaining)} <span className="text-[10px]">TVAC</span></span></div>
             </div>
             {refining && <p className="text-[11px] text-brand mt-1 animate-pulse">⏳ Calcul des tarifs en cours…</p>}
@@ -410,8 +410,9 @@ function ChampsCommuns({ d, leg, shared, onChanged }: { d: Dossier; leg: Dossier
       <div className={L}><dt className="text-ink-muted">Lieu</dt><dd>
         <EditableAddress value={e.incident_address} field="incident" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.incident_has_coords} onSaved={onChanged} /></dd></div>
       <div className={L}><dt className="text-ink-muted">Destination</dt><dd className="space-y-0.5">
-        <EditableText value={e.destination_name} placeholder="nom du lieu (garage, hôtel…)" missionId={leg.mission_id} field="destination_name" onSaved={onChanged} />
-        <EditableAddress value={e.destination_address} field="destination" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.destination_has_coords} onSaved={onChanged} placeholder="à définir" /></dd></div>
+        {/* Nom du lieu et adresse sur deux lignes : en ligne, ils se collaient (« Garage incar Motor SeraingRue Lefin 12 », 30/11/2026). */}
+        <div><EditableText value={e.destination_name} placeholder="nom du lieu (garage, hôtel…)" missionId={leg.mission_id} field="destination_name" onSaved={onChanged} /></div>
+        <div><EditableAddress value={e.destination_address} field="destination" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!e.destination_has_coords} onSaved={onChanged} placeholder="à définir" /></div></dd></div>
       <div className={L}><dt className="text-ink-muted">Assisté</dt><dd className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
         <EditableText value={e.assisted_name} placeholder="nom de l’assisté (si ≠ client)" missionId={leg.mission_id} field="assisted_name" onSaved={onChanged} />
         <EditableText value={e.assisted_phone} placeholder="téléphone" missionId={leg.mission_id} field="assisted_phone" onSaved={onChanged} mono /></dd></div>
@@ -503,7 +504,7 @@ function Group({ d, leg, canBill, isOpen, onToggle, embedOpen, onToggleEmbed, fi
               <div className="grid grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[110px_1fr] gap-2 items-center"><dt className="text-ink-muted">{leg.kind === 'rel' ? 'Départ' : 'Intervention'}</dt><dd>
                 <EditableAddress value={leg.editable.incident_address} field="incident" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!leg.editable.incident_has_coords} onSaved={onChanged} /></dd></div>
               <div className="grid grid-cols-[92px_minmax(0,1fr)] md:grid-cols-[110px_1fr] gap-2 items-center"><dt className="text-ink-muted">{leg.kind === 'rel' ? 'Livrer à' : 'Destination'}</dt><dd className="space-y-0.5">
-                <EditableText value={leg.editable.destination_name} placeholder="nom du lieu (garage, hôtel…)" missionId={leg.mission_id} field="destination_name" onSaved={onChanged} />
+                <div><EditableText value={leg.editable.destination_name} placeholder="nom du lieu (garage, hôtel…)" missionId={leg.mission_id} field="destination_name" onSaved={onChanged} /></div>
                 <EditableAddress value={leg.editable.destination_address} field="destination" missionId={leg.mission_id} gmKey={shared.googleMapsKey} hasCoords={!!leg.editable.destination_has_coords} onSaved={onChanged} placeholder={/d[ée]pannage|sur place/i.test(leg.title) ? 'sur place' : 'à définir'} /></dd></div>
               {/* Audit B2 (08/09/2026) : les remarques de la SOURCE (mail assistance, checklist
                   Touring) ne se modifient pas ici — elles sont affichées au chauffeur. Une

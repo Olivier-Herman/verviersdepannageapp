@@ -262,7 +262,7 @@ export default function AppShell({
         <VehicleCheckBanner />
         <TruckCheckPopup />
         <FinesMonthlyRecap />
-        <main className="flex-1 min-w-0 pb-24 lg:pb-6">
+        <main className="flex-1 min-w-0 pb-24 lg:pb-28">
           {/* Pas de titre de charpente : l'onglet allumé dit où l'on est et chaque page a déjà son grand titre (sinon deux fois « À facturer »). */}
           {(headerExtra || ancienAff) && (
             <div className="max-w-[1500px] mx-auto px-3 lg:px-6 pt-5 flex flex-wrap items-end gap-x-4 gap-y-2">
@@ -486,7 +486,9 @@ export default function AppShell({
         <FinesMonthlyRecap />
 
         {/* Contenu */}
-        <main className={`flex-1 overflow-y-auto ${navV2 && navNow.length > 0 ? 'pb-20 lg:pb-0' : ''}`}>
+        {/* Barre du bas chauffeur : la page lui réserve sa hauteur, sinon le dernier bouton (« Valider » de l'encaissement)
+            passait dessous (Olivier 30/11/2026). */}
+        <main className={`flex-1 overflow-y-auto ${menuChauffeur ? 'pb-[calc(env(safe-area-inset-bottom,0px)+104px)] lg:pb-28' : navV2 && navNow.length > 0 ? 'pb-20 lg:pb-28' : 'lg:pb-28'}`}>
           {pageAvecNav}
         </main>
       </div>

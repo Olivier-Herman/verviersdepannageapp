@@ -28,7 +28,7 @@ export default function MenuBasChauffeur({ encaisser, momo, onPlus }: { encaisse
   ]
   return (
     <nav ref={ref} aria-label="Menu chauffeur"
-      className="vd-tabbar-el lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t safe-bottom shadow-[0_-6px_24px_rgb(0_0_0/0.18)]">
+      className="vd-tabbar-el lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface backdrop-blur-md border-t safe-bottom shadow-[0_-6px_24px_rgb(0_0_0/0.18)]">
       <div className="grid gap-1 px-2 pt-1.5 pb-2" style={{ gridTemplateColumns: `repeat(${onglets.length + 1}, minmax(0, 1fr))` }}>
         {onglets.map(o => (
           <Link key={o.href} href={o.href} aria-current={o.actif ? 'page' : undefined}

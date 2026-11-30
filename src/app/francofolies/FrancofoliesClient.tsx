@@ -571,7 +571,7 @@ export default function FrancofoliesClient({
         {lookupStatus === 'found'     && <p className="text-emerald-600 text-xs mt-1">✅ Véhicule trouvé — marque/modèle pré-remplis</p>}
         {lookupStatus === 'notfound'  && <p className="text-amber-600 text-xs mt-1">ℹ️ Pas dans la liste — sélectionne marque/modèle (le véhicule sera créé)</p>}
         <button type="button" onClick={() => { lastLookup.current = ''; openLookup(plate) }}
-          className="text-brand text-xs mt-1 underline">🔍 Rechercher dans Odoo</button>
+          className="text-brand text-xs mt-1 underline">🔍 Rechercher dans l’ERP</button>
       </div>
 
       <div>
@@ -1147,7 +1147,7 @@ export default function FrancofoliesClient({
           </div>
         )}
         <p className="text-ink-faint text-[11px] text-center">
-          « Clôturer » passe la fiche en <b>terminé</b> et recopie le paiement — <b>aucune facture Odoo</b> n'est créée.
+          « Clôturer » passe la fiche en <b>terminé</b> et recopie le paiement — <b>aucune facture</b> n'est créée.
           « Isoler » la sort de l'attente mais la garde flaggée « à vérifier » dans le registre.
         </p>
       </main>, 'Rapprochement',

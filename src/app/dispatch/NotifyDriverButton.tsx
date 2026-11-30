@@ -26,7 +26,7 @@ export default function NotifyDriverButton({ missionId, status, compact, classNa
   }
   const label = state === 'busy' ? '…' : state === 'sent' ? '✓ Chauffeur prévenu' : state === 'none' ? 'Aucun chauffeur actif' : state === 'err' ? 'Échec' : '🔔 Notifier le chauffeur'
   return (
-    <button type="button" onClick={go} disabled={state === 'busy'} title="Envoie « Mission modifiée » au chauffeur et pousse les modifications vers le dossier Odoo"
+    <button type="button" onClick={go} disabled={state === 'busy'} title="Envoie « Mission modifiée » au chauffeur et pousse les modifications vers le dossier ERP"
       className={`${compact ? 'px-2.5 py-1 rounded-lg text-xs' : 'px-3 py-2.5 rounded-xl text-sm'} font-semibold border ${state === 'sent' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : state === 'none' || state === 'err' ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-surface text-ink-secondary hover:text-ink'} disabled:opacity-50 ${className}`}>
       {label}
     </button>

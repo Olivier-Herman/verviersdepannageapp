@@ -182,17 +182,17 @@ export default function DossiersClient({ initial, autoById, comexById = {}, isSu
     catch { setBilling(d) } finally { setLoadingBill(null) }
   }
   const verify = async () => {
-    setBusy('verify'); setReport('🔎 Vérification dans Odoo…'); setReportLinks([])
+    setBusy('verify'); setReport('🔎 Vérification dans l’ERP…'); setReportLinks([])
     try {
       const r = await fetch('/api/facturation/verify-invoices', { method: 'POST' }); const j = await r.json()
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`)
       const s = j.summary || {}
-      setReport(`✓ Vérification Odoo : ${s.completed ?? 0} fiche(s) complétée(s) avec leur numéro, ${s.draft ?? 0} brouillon(s) en attente, ${s.none ?? 0} sans facture.`)
+      setReport(`✓ Vérification : ${s.completed ?? 0} fiche(s) complétée(s) avec leur numéro, ${s.draft ?? 0} brouillon(s) en attente, ${s.none ?? 0} sans facture.`)
       router.refresh()
     } catch (e: any) { setReport(`⚠ ${e.message}`) } finally { setBusy(null) }
   }
   const siabis = async () => {
-    setBusy('siabis'); setReport('🔎 Analyse Siabis non couvert (factures Odoo + prises en charge ANWB par mail)…'); setReportLinks([])
+    setBusy('siabis'); setReport('🔎 Analyse Siabis non couvert (factures de l’ERP + prises en charge ANWB par mail)…'); setReportLinks([])
     try {
       const r = await fetch('/api/facturation/check-siabis-anwb', { method: 'POST' }); const j = await r.json()
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`)
@@ -228,8 +228,8 @@ export default function DossiersClient({ initial, autoById, comexById = {}, isSu
           <Link href="/facturation/allianz" className="px-3 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm font-semibold transition">🟦 Clôture Allianz</Link>
           <Link href="/touring-comex" title="Rapprochement auto-facturation Touring COMEX BKO" className="px-3 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm font-semibold transition">🅣 Touring COMEX</Link>
           {isSuperadmin && <Link href="/touring-check" title="Dossiers Touring hors comex à faire trancher par Touring" className="px-3 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm font-semibold transition">🅣 Check Touring</Link>}
-          <button onClick={siabis} disabled={busy !== null} title="Siabis non couvert : facture Siabis (Odoo) ou prise en charge ANWB (mail info/administration)" className="px-3 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm font-semibold transition disabled:opacity-50">{busy === 'siabis' ? '⏳ Check…' : '🔎 Check Siabis / ANWB'}</button>
-          <button onClick={verify} disabled={busy !== null} title="Vérifie dans Odoo quelles factures sont postées et ramène les numéros sur les groupes" className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50">{busy === 'verify' ? '🔎 Vérification…' : '🔎 Vérification facturation Odoo'}</button>
+          <button onClick={siabis} disabled={busy !== null} title="Siabis non couvert : facture Siabis (ERP) ou prise en charge ANWB (mail info/administration)" className="px-3 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm font-semibold transition disabled:opacity-50">{busy === 'siabis' ? '⏳ Check…' : '🔎 Check Siabis / ANWB'}</button>
+          <button onClick={verify} disabled={busy !== null} title="Vérifie dans l’ERP quelles factures sont postées et ramène les numéros sur les groupes" className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50">{busy === 'verify' ? '🔎 Vérification…' : '🔎 Vérification facturation'}</button>
         </div>
       </div>
       {report && (
@@ -239,7 +239,7 @@ export default function DossiersClient({ initial, autoById, comexById = {}, isSu
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="font-semibold text-ink">Factures créées :</span>
               {reportLinks.map(l => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="px-2 py-1 rounded-lg border bg-surface-2 text-brand hover:underline">🧾 {l.label}</a>)}
-              {reportLinks.length > 1 && <button onClick={openAllLinks} className="px-2 py-1 rounded-lg bg-brand text-white font-semibold">Tout ouvrir dans Odoo</button>}
+              {reportLinks.length > 1 && <button onClick={openAllLinks} className="px-2 py-1 rounded-lg bg-brand text-white font-semibold">Tout ouvrir dans l’ERP</button>}
             </div>
           )}
         </div>
@@ -356,7 +356,7 @@ export default function DossiersClient({ initial, autoById, comexById = {}, isSu
                 {isCircuit(d)
                   ? <Link href={inComex(d) ? '/touring-comex' : d.parquet ? '/fourriere/saisies' : '/fourriere/domaine'} onClick={e => e.stopPropagation()} className="px-3 py-1.5 rounded-lg text-xs font-semibold border text-ink-secondary hover:text-ink">{inComex(d) ? 'Touring COMEX ↗' : d.parquet ? 'Module Saisie ↗' : 'Module Domaine ↗'}</Link>
                   : <button disabled={!rd.length && !d.legs.some(l => canPickLeg(l))} aria-busy={loadingBill === d.root_id} onClick={e => { e.stopPropagation(); if (loadingBill) return; openBilling(d) }} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${rd.length ? 'bg-brand text-white' : 'border text-ink-secondary'} disabled:opacity-40`}>{loadingBill === d.root_id ? '⏳ Ouverture…' : `Facturer${d.state.open && rd.length ? ' (partiel)' : ''}`}</button>}
-                {d.legs.some(l => l.billed_refs.some(r => /^brouillon Odoo/i.test(r))) && (
+                {d.legs.some(l => l.billed_refs.some(r => /^brouillon ERP/i.test(r))) && (
                   <button disabled={verifying === d.root_id} onClick={async e => { e.stopPropagation(); setVerifying(d.root_id); try { const r = await fetch(`/api/dossier/${d.root_id}/verify-invoices`, { method: 'POST' }); const j = await r.json().catch(() => ({})); setReport(j.message || j.error || `Erreur ${r.status}`); await refreshOne(d.root_id) } finally { setVerifying(null) } }} title="Relit Odoo : si le brouillon est confirmé, le numéro remplace le tampon" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">{verifying === d.root_id ? '⏳' : '✓ Facturation OK'}</button>
                 )}
                 <Link href={`/dispatch/dossier/${d.root_id}`} onClick={e => e.stopPropagation()} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border text-ink-secondary hover:text-ink">Dossier ↗</Link>
@@ -413,7 +413,7 @@ export default function DossiersClient({ initial, autoById, comexById = {}, isSu
       })}
 
       {capped && <p className="text-[11px] text-ink-faint px-1">Liste limitée aux 80 dossiers les plus récents. Pour une autre fiche, la recherche VD Soft + TowSoft reste sur la page Facturation actuelle.</p>}
-      {billing && <BillingModal d={billing} onClose={() => setBilling(null)} onDone={async (res) => { const id = billing.root_id; if (res?.invoices?.length) { setBilling(null); setReport(`✓ ${res.invoices.length} facture(s) brouillon créée(s) dans Odoo pour le dossier — confirme-la(les) dans Odoo, le numéro remontera (bouton « Facturation OK » du dossier ou cron).`) } await refreshOne(id) }} />}
+      {billing && <BillingModal d={billing} onClose={() => setBilling(null)} onDone={async (res) => { const id = billing.root_id; if (res?.invoices?.length) { setBilling(null); setReport(`✓ ${res.invoices.length} facture(s) brouillon créée(s) dans l’ERP pour le dossier — confirme-la(les) dans l’ERP, le numéro remontera (bouton « Facturation OK » du dossier ou cron).`) } await refreshOne(id) }} />}
     </div>
   )
 }

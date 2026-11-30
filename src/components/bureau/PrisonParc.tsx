@@ -69,6 +69,7 @@ export default function PrisonParc({ cellules }: { cellules: CelluleParc[] }) {
                   {c.plaque && <span className="font-mono text-sm font-bold border-2 border-gray-900 rounded-md px-1.5 bg-white text-black">{c.plaque}</span>}
                   <span className="text-sm text-gray-700 dark:text-ink-secondary">{c.nuits} nuit{c.nuits > 1 ? 's' : ''}</span>
                   {c.du && c.montant != null && <span className="ml-auto text-xs font-bold rounded-full px-2 py-1 bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200">À encaisser {c.montant.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span>}
+                  {c.du && c.montant == null && <span className="ml-auto text-xs font-bold rounded-full px-2 py-1 bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200" title="Le propriétaire paie : le montant exact est dans le dossier">À encaisser · voir le dossier</span>}
                 </div>
               </Link>
             )

@@ -239,7 +239,7 @@ export default function FacturationClient({
   // mail (→ tampon + client ANWB). Olivier 2026-08-08.
   async function runSiabisAnwb() {
     if (siabisBusy) return
-    setSiabisBusy(true); setBatchReport('🔎 Analyse Siabis non couvert (factures Odoo + prises en charge ANWB par mail)…'); setBatchLinks([])
+    setSiabisBusy(true); setBatchReport('🔎 Analyse Siabis non couvert (factures de l’ERP + prises en charge ANWB par mail)…'); setBatchLinks([])
     try {
       const r = await fetch('/api/facturation/check-siabis-anwb', { method: 'POST' })
       const j = await r.json()
@@ -281,12 +281,12 @@ export default function FacturationClient({
     }
     setBatchBusy(null)
     setBatchLinks(links)
-    setBatchReport(`🧾 ${ok} brouillon(s) créé(s)${fail ? ` · ⚠ ${fail} échec(s)` : ''}. ${links.length > 1 ? 'Si un seul onglet s\'est ouvert, utilise les liens ci-dessous (le navigateur bloque l\'ouverture multiple). ' : ''}Poste-les dans Odoo, puis « Vérification facturation Odoo ».`)
+    setBatchReport(`🧾 ${ok} brouillon(s) créé(s)${fail ? ` · ⚠ ${fail} échec(s)` : ''}. ${links.length > 1 ? 'Si un seul onglet s\'est ouvert, utilise les liens ci-dessous (le navigateur bloque l\'ouverture multiple). ' : ''}Poste-les dans l’ERP, puis « Vérification facturation ».`)
   }
 
   // Vérification Odoo : complète les fiches dont la facture liée est postée.
   async function verifyInvoices() {
-    setBatchBusy('verify'); setBatchReport('🔎 Vérification dans Odoo…')
+    setBatchBusy('verify'); setBatchReport('🔎 Vérification dans l’ERP…')
     try {
       const ids = selectedIds.size ? [...selectedIds] : undefined
       const r = await fetch('/api/facturation/verify-invoices', {
@@ -302,7 +302,7 @@ export default function FacturationClient({
       }
       const plaques = (arr: any[]) => arr.map(x => x.plate || x.ref || '?').join(', ')
       let rep = `✅ ${j.summary.completed} facturée(s)`
-      if (j.summary.draft) rep += ` · ⏳ ${j.summary.draft} en brouillon à confirmer dans Odoo (${plaques(j.draft)})`
+      if (j.summary.draft) rep += ` · ⏳ ${j.summary.draft} en brouillon à confirmer dans l’ERP (${plaques(j.draft)})`
       if (j.summary.none)  rep += ` · 📄 ${j.summary.none} sans facture émise — devis non facturé ou annulé (${plaques(j.none)})`
       setBatchReport(rep)
     } catch { setBatchReport('⚠ Erreur réseau') } finally { setBatchBusy(null) }
@@ -658,7 +658,7 @@ export default function FacturationClient({
               )}
               <button onClick={runSiabisAnwb} disabled={siabisBusy}
                 className="flex items-center gap-2 px-4 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm font-semibold transition disabled:opacity-50"
-                title="Siabis non couvert : facture Siabis (Odoo) ou prise en charge ANWB (mail info/administration)">
+                title="Siabis non couvert : facture Siabis (ERP) ou prise en charge ANWB (mail info/administration)">
                 {siabisBusy ? '⏳ Check…' : '🔎 Check Siabis / ANWB'}
               </button>
             </div>
@@ -825,10 +825,10 @@ export default function FacturationClient({
             type="button"
             onClick={verifyInvoices}
             disabled={batchBusy !== null}
-            title="Vérifie dans Odoo quelles fiches ont une facture postée et les complète automatiquement"
+            title="Vérifie dans l’ERP quelles fiches ont une facture postée et les complète automatiquement"
             className="py-2 px-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg text-sm font-semibold transition"
           >
-            {batchBusy === 'verify' ? '🔎 Vérification…' : '🔎 Vérification facturation Odoo'}
+            {batchBusy === 'verify' ? '🔎 Vérification…' : '🔎 Vérification facturation'}
           </button>
 
           {selectedIds.size > 0 ? (
@@ -852,7 +852,7 @@ export default function FacturationClient({
               </button>
             </>
           ) : (
-            <span className="text-ink-faint text-xs">Coche des fiches pour les facturer en lot, puis « Vérification » une fois postées dans Odoo.</span>
+            <span className="text-ink-faint text-xs">Coche des fiches pour les facturer en lot, puis « Vérification » une fois postées dans l’ERP.</span>
           )}
 
           {batchReport && (
@@ -873,7 +873,7 @@ export default function FacturationClient({
           {/* Légende code couleur état Odoo */}
           <div className="w-full flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted border-t pt-2">
             <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-blue-500 inline-block" /> Devis créé (pas encore facturé)</span>
-            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-emerald-500 inline-block" /> Facture créée (à confirmer dans Odoo)</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-emerald-500 inline-block" /> Facture créée (à confirmer dans l’ERP)</span>
           </div>
         </div>
 

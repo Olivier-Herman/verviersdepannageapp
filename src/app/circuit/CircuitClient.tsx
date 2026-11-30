@@ -78,7 +78,7 @@ export default function CircuitClient() {
   useEffect(() => { load() }, [load])
 
   const removeOne = async (id: string) => {
-    if (!confirm('Supprimer cette prestation ? (Le devis Odoo sera annulé si plus aucune autre date n\'y est rattachée.)')) return
+    if (!confirm('Supprimer cette prestation ? (Le devis sera annulé si plus aucune autre date n\'y est rattachée.)')) return
     setBusy(id)
     try {
       const r = await fetch(`/api/circuit-prestations/${id}`, { method: 'DELETE' })
@@ -210,7 +210,7 @@ export default function CircuitClient() {
                     </div>
                   </div>
                   {w.odoo_sale_order_id && (
-                    <span onClick={(e) => { e.preventDefault(); window.open(odooUrl(w.odoo_sale_order_id), '_blank') }} className="p-2 rounded-lg text-ink-muted hover:text-brand" title="Ouvrir le devis Odoo"><ExternalLink size={15} /></span>
+                    <span onClick={(e) => { e.preventDefault(); window.open(odooUrl(w.odoo_sale_order_id), '_blank') }} className="p-2 rounded-lg text-ink-muted hover:text-brand" title="Ouvrir le devis"><ExternalLink size={15} /></span>
                   )}
                 </div>
               </a>
@@ -456,7 +456,7 @@ function AddPrestationModal({ editingId, onClose, onCreated }: { editingId: stri
         </div>
         {editingId && (
           <div className="bg-warning-soft border border-warning/30 rounded-lg p-2 mb-4 text-xs text-warning">
-            ⚠️ La modification annule l'ancien devis Odoo et en crée un nouveau.
+            ⚠️ La modification annule l'ancien devis et en crée un nouveau.
           </div>
         )}
 
@@ -467,7 +467,7 @@ function AddPrestationModal({ editingId, onClose, onCreated }: { editingId: stri
             <div className="flex items-center justify-between bg-success-soft border border-success/30 rounded-lg p-3">
               <div>
                 <p className="font-medium text-ink">{selected.name}</p>
-                <p className="text-xs text-ink-muted">Odoo ID : {selected.id}</p>
+                <p className="text-xs text-ink-muted">ID ERP : {selected.id}</p>
               </div>
               <button onClick={() => { setSelected(null); setClientQuery('') }} className="text-xs text-ink-secondary hover:text-ink">
                 Changer
@@ -479,7 +479,7 @@ function AddPrestationModal({ editingId, onClose, onCreated }: { editingId: stri
                 type="text"
                 value={clientQuery}
                 onChange={e => setClientQuery(e.target.value)}
-                placeholder="Tape au moins 3 caractères du nom du client Odoo..."
+                placeholder="Tape au moins 3 caractères du nom du client..."
                 className="w-full px-3 py-2 border rounded-lg bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-brand"
               />
               {searching && <p className="text-xs text-ink-muted mt-1"><Loader2 size={11} className="inline animate-spin mr-1" /> Recherche...</p>}
@@ -592,7 +592,7 @@ function AddPrestationModal({ editingId, onClose, onCreated }: { editingId: stri
             value={notes}
             onChange={e => setNotes(e.target.value)}
             rows={2}
-            placeholder="Info complémentaire ajoutée au devis Odoo..."
+            placeholder="Info complémentaire ajoutée au devis..."
             className="w-full px-3 py-2 border rounded-lg bg-surface text-ink resize-none"
           />
         </div>
@@ -615,7 +615,7 @@ function AddPrestationModal({ editingId, onClose, onCreated }: { editingId: stri
           >
             {busy
               ? (editingId ? '⏳ Mise à jour…' : '⏳ Création…')
-              : (editingId ? '✓ Modifier le dossier' : '✓ Créer + devis Odoo')}
+              : (editingId ? '✓ Modifier le dossier' : '✓ Créer + devis')}
           </button>
         </div>
       </div>

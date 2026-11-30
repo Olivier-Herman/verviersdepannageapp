@@ -69,7 +69,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
 
   const makeQuote = async (mode: 'draft' | 'confirm' | 'send' = 'draft') => {
     if (!editing.label?.trim()) { setMsg('❌ Intitulé requis'); return }
-    if (!editing.client_odoo_id) { setMsg('❌ Sélectionne un client Odoo'); return }
+    if (!editing.client_odoo_id) { setMsg('❌ Sélectionne un client'); return }
     setBusy('quote:' + mode); setMsg('')
     try {
       // Enregistre l'état courant d'abord (crée l'id si besoin), puis génère le devis.
@@ -96,7 +96,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
           <a href="/circuit" className="p-2 rounded-lg border text-ink-muted hover:text-brand"><ArrowLeft size={16} /></a>
           <div className="w-10 h-10 rounded-2xl bg-brand/10 text-brand flex items-center justify-center"><Flag size={20} /></div>
           <div className="flex-1"><h1 className="text-xl font-bold text-ink leading-tight">Week-ends de course</h1>
-            <p className="text-ink-muted text-xs">Encode par jour → devis Odoo (brouillon) avec une section par jour.</p></div>
+            <p className="text-ink-muted text-xs">Encode par jour → devis (brouillon) avec une section par jour.</p></div>
           {!editing && <button onClick={newWeekend} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-lg bg-brand text-white hover:opacity-90"><Plus size={16} /> Nouveau</button>}
         </div>
 
@@ -108,7 +108,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
             <div>
               <div className="flex items-center gap-2 bg-surface-2 border rounded-lg px-3 py-2">
                 <Search size={15} className="text-ink-muted" />
-                <input value={q} onChange={e => { setQ(e.target.value); setEditing({ ...editing, client_odoo_id: null }) }} placeholder="Rechercher le client Odoo…" className="flex-1 bg-transparent text-sm text-ink outline-none" />
+                <input value={q} onChange={e => { setQ(e.target.value); setEditing({ ...editing, client_odoo_id: null }) }} placeholder="Rechercher le client…" className="flex-1 bg-transparent text-sm text-ink outline-none" />
                 {editing.client_odoo_id && <span className="text-xs text-emerald-600">✓ {editing.client_name}</span>}
               </div>
               {results.length > 0 && !editing.client_odoo_id && (
@@ -176,7 +176,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
 
             {msg && <p className="text-sm">{msg}</p>}
             {editing.odoo_sale_order_name && (
-              <a href={`${odooBase}/${editing.odoo_sale_order_id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline"><ExternalLink size={14} /> {editing.odoo_sale_order_name} (devis Odoo)</a>
+              <a href={`${odooBase}/${editing.odoo_sale_order_id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline"><ExternalLink size={14} /> {editing.odoo_sale_order_name} (devis)</a>
             )}
 
             <div className="flex flex-wrap gap-2">
@@ -186,7 +186,7 @@ export default function RaceWeekendManager({ userRole, userName, userEmail, user
             {(() => {
               const noClient = !editing.client_odoo_id
               const upd = !!editing.odoo_sale_order_id
-              const tip = noClient ? 'Sélectionne un client Odoo d\'abord' : ''
+              const tip = noClient ? 'Sélectionne un client d\'abord' : ''
               const busyIcon = <Loader2 size={15} className="animate-spin" />
               return (
                 <div className="flex flex-wrap gap-2 pt-2 border-t">

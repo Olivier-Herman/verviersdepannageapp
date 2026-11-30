@@ -603,7 +603,7 @@ export default function QrMissionClient({
         {actionMenu === 'scratch' && (
           <div className="bg-red-50 border-2 border-red-300 rounded-2xl p-4 space-y-3">
             <p className="font-semibold text-red-900 text-sm">⚠️ Scratch / Mettre en épave ?</p>
-            <p className="text-red-800 text-xs">Le véhicule sera marqué comme épave. Action irréversible côté Odoo.</p>
+            <p className="text-red-800 text-xs">Le véhicule sera marqué comme épave. Action irréversible.</p>
             <div className="flex gap-2">
               <button onClick={() => setActionMenu(null)} disabled={working}
                 className="flex-1 py-2 bg-surface border text-ink-secondary rounded-xl text-sm font-medium">

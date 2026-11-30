@@ -28,11 +28,13 @@ export default function DashboardClient({
   session,
   hasTowsoft = false,
   accesPaiements = false,
+  masquees = [],
   enChauffeur = false,
 }: {
   session: Session
   hasTowsoft?: boolean
   accesPaiements?: boolean
+  masquees?: string[]
   enChauffeur?: boolean
 }) {
   // Mode Chauffeur (Olivier 05/11/2026) : l'accueil d'un chauffeur.
@@ -54,7 +56,7 @@ export default function DashboardClient({
     }
   }, [searchParams, router])
 
-  const isVisible = (id: string) => actionVisible(id, { userRole, userModules, sessionUser, hasTowsoft, accesPaiements, enChauffeur })
+  const isVisible = (id: string) => !masquees.includes(id) && actionVisible(id, { userRole, userModules, sessionUser, hasTowsoft, accesPaiements, enChauffeur })
 
   const visibleActions = MAIN_ACTIONS.filter(a => isVisible(a.id))
   const visibleModules = MODULES.filter(m => isVisible(m.id))

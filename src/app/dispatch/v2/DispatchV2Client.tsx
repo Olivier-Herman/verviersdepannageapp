@@ -430,9 +430,11 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   const [ongletTel, setOngletTel] = useState<'traiter' | 'cours' | 'chauffeurs'>('traiter')
   const [etatsChauffeurs, setEtatsChauffeurs] = useState<any[] | null>(null)
   useEffect(() => {
-    if (ongletTel !== 'chauffeurs' && vueCentre === 'liste') return
+    // Grand écran sans mission ouverte : le volet de droite montre les chauffeurs (30/11/2026), donc on les charge aussi.
+    const voletChauffeurs = typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches && !selId
+    if (ongletTel !== 'chauffeurs' && vueCentre === 'liste' && !voletChauffeurs) return
     fetch('/api/users/driver-status', { cache: 'no-store' }).then(r => r.json()).then(d => setEtatsChauffeurs(Array.isArray(d) ? d : (d?.drivers || []))).catch(() => setEtatsChauffeurs([]))
-  }, [ongletTel, vueCentre, board])
+  }, [ongletTel, vueCentre, board, selId])
   const [complete, setComplete] = useState<{ id: string; titre: string } | null>(null)   // fiche complète embarquée (indépendante de la sélection)
   const choisir = (m: M) => setSelId(m.id)   // fermeture par le ✕ du volet
   // Arrivée depuis la création rapide : /dispatch?ouvrir=<id> ouvre la mission dans le volet.
@@ -575,6 +577,19 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   // Appels police du dispatch (Olivier 18/11) : des lignes de « En cours » tant que le chauffeur n'a pas créé la fiche.
   const { appels: appelsPolice, annuler: annulerAppel } = useAppelsPolice()
   const appelsVus = filtre === 'cours' ? appelsPolice.filter(a => !q || `${a.address} ${a.driver_name || ''}`.toLowerCase().includes(q.toLowerCase())) : []
+  const listeChauffeurs = () => (<>
+    {!etatsChauffeurs ? <p className="text-stone-500">Chargement…</p> : etatsChauffeurs.length === 0 ? <p className="text-stone-500">Aucun chauffeur.</p> : etatsChauffeurs.map((d: any) => {
+                const ms = (board?.lances || []).filter(m => m.assigned_to === d.id)
+                const st = d.on_conge ? ['En congé', 'bg-stone-200 text-stone-700'] : d.manual_offline ? ['Hors ligne', 'bg-red-100 text-red-800'] : d.status === 'en_mission' ? ['En mission', 'bg-amber-100 text-amber-900'] : d.status === 'en_service' ? ['Libre', 'bg-emerald-100 text-emerald-800'] : ['Hors service', 'bg-stone-200 text-stone-700']
+                return (
+                  <div key={d.id} className="rounded-xl border border-stone-200 bg-white p-2.5 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2"><b className="text-stone-900">{d.name}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${st[1]}`}>{st[0]}</span></div>
+                    {(d.schedule_day || d.schedule_night) && <span className="text-stone-500 text-[12.5px]">De garde {d.schedule_day && d.schedule_night ? 'jour et nuit' : d.schedule_day ? 'de jour' : 'de nuit'}</span>}
+                    {ms.map(m => <button key={m.id} type="button" onClick={() => choisir(m)} className="min-h-[44px] rounded-lg border border-stone-200 px-2.5 text-left text-[13px] text-stone-800"><b>{m.vehicle_plate || '—'}</b> · {etat(m).txt} · {trajetCourt(m)}</button>)}
+                  </div>
+                )
+              })}
+  </>)
   const nCours = (board?.lances.length ?? 0) + appelsPolice.length
   const liste = useMemo(() => {
     if (!listeBrute) return null
@@ -808,25 +823,25 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
           {/* Chauffeurs (téléphone) : mêmes états que l'écran actuel, missions en cours de chacun */}
           {ongletTel === 'chauffeurs' && (
             <section className="lg:hidden rounded-2xl border bg-surface p-3 flex flex-col gap-2">
-              {!etatsChauffeurs ? <p className="text-stone-500">Chargement…</p> : etatsChauffeurs.length === 0 ? <p className="text-stone-500">Aucun chauffeur.</p> : etatsChauffeurs.map((d: any) => {
-                const ms = (board?.lances || []).filter(m => m.assigned_to === d.id)
-                const st = d.on_conge ? ['En congé', 'bg-stone-200 text-stone-700'] : d.manual_offline ? ['Hors ligne', 'bg-red-100 text-red-800'] : d.status === 'en_mission' ? ['En mission', 'bg-amber-100 text-amber-900'] : d.status === 'en_service' ? ['Libre', 'bg-emerald-100 text-emerald-800'] : ['Hors service', 'bg-stone-200 text-stone-700']
-                return (
-                  <div key={d.id} className="rounded-xl border border-stone-200 bg-white p-2.5 flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2"><b className="text-stone-900">{d.name}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${st[1]}`}>{st[0]}</span></div>
-                    {(d.schedule_day || d.schedule_night) && <span className="text-stone-500 text-[12.5px]">De garde {d.schedule_day && d.schedule_night ? 'jour et nuit' : d.schedule_day ? 'de jour' : 'de nuit'}</span>}
-                    {ms.map(m => <button key={m.id} type="button" onClick={() => choisir(m)} className="min-h-[44px] rounded-lg border border-stone-200 px-2.5 text-left text-[13px] text-stone-800"><b>{m.vehicle_plate || '—'}</b> · {etat(m).txt} · {trajetCourt(m)}</button>)}
-                  </div>
-                )
-              })}
+              {listeChauffeurs()}
             </section>
           )}
 
           {/* Volet de droite : toujours présent sur grand écran, même vide (Olivier 12/11). */}
           {!sel && (
-            <aside className="vd-volet vd-volet-vide hidden xl:flex rounded-2xl border border-dashed border-stone-300 bg-surface flex-col items-center justify-center text-center gap-2 p-6 min-h-0">
-              <b className="text-stone-700">Aucune mission ouverte</b>
-              <span className="text-stone-500 text-sm max-w-[260px]">Touchez une carte à gauche ou une ligne de la liste pour voir son détail, le chauffeur proposé et les actions.</span>
+            // Sans mission ouverte : les chauffeurs et leur position (maquette du Dispatch revu ; vérification du 30/11/2026).
+            <aside className="vd-volet hidden xl:flex rounded-2xl border bg-surface flex-col min-h-0">
+              <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2"><b className="text-[16px] text-ink">Chauffeurs</b><span className="text-stone-500 text-[12.5px]">Touchez une mission pour l’ouvrir</span></header>
+              <div className="overflow-y-auto px-3 pb-3 flex flex-col gap-2 min-h-0">
+                {board && (() => {
+                  const chauffeursCarte = (etatsChauffeurs || []).filter((d: any) => d.lat != null && d.lng != null && !d.on_conge)
+                    .map((d: any) => ({ id: d.id, lat: Number(d.lat), lng: Number(d.lng), initiales: String(d.name || '?').split(' ').map((x: string) => x[0]).join('').slice(0, 2).toUpperCase(), titre: String(d.name || ''), occupe: d.status === 'en_mission' }))
+                  const missionsCarte = board.lances.filter(m => m.incident_lat != null && m.incident_lng != null)
+                    .map(m => ({ id: m.id, lat: Number(m.incident_lat), lng: Number(m.incident_lng), couleur: getSourceColorHex(m.source, sources), texte: typeCourt(m), titre: `${m.vehicle_plate || ''} · ${etat(m).txt}`, urgent: false }))
+                  return (chauffeursCarte.length || missionsCarte.length) ? <div className="shrink-0"><CarteDispatch missions={missionsCarte} chauffeurs={chauffeursCarte} onMission={id => setSelId(id)} /></div> : null
+                })()}
+                {listeChauffeurs()}
+              </div>
             </aside>
           )}
           {/* Volet de droite : le détail de la mission choisie. */}

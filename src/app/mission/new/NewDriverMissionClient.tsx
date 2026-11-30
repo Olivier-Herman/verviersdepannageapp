@@ -600,7 +600,7 @@ export default function NewDriverMissionClient() {
         </div>
 
         {/* ── Boutons fixes ────────────────────────────────────────────────── */}
-        <div className="fixed bottom-0 left-0 right-0 bg-surface/95 border-t border px-4 py-4 space-y-2">
+        <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border px-4 py-4 space-y-2">
 
           {step === 2 && (
             <button onClick={() => { if (address) setStep(3) }} disabled={!address}

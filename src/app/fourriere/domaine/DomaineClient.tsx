@@ -179,7 +179,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
   async function completeQuarter() {
     if (!from || !to) { setMsg('⚠ Choisis la période'); return }
     const num = invoiceNumber.trim()
-    if (!num) { setMsg('⚠ Saisis le n° de facture Odoo'); return }
+    if (!num) { setMsg('⚠ Saisis le n° de facture'); return }
     if (!window.confirm(`Passer les fiches « à facturer » du trimestre ${fmt(from)} → ${fmt(to)} en TERMINÉ avec le n° ${num} ?`)) return
     setCompleting(true); setMsg(null)
     try {
@@ -264,7 +264,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
             {userRole === 'superadmin' && vue !== 'ventes' && vue !== 'facture' && (
               <button type="button" onClick={invoiceQuarter} disabled={invoicing || !groups || groups.length === 0}
                 className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold disabled:opacity-50"
-                title="Créer + comptabiliser la facture trimestrielle Odoo">{invoicing ? '⏳…' : '🧾 Facturer ce trimestre'}</button>
+                title="Créer + comptabiliser la facture trimestrielle">{invoicing ? '⏳…' : '🧾 Facturer ce trimestre'}</button>
             )}
           </div>
           {userRole === 'superadmin' && vue === 'facture' && (
@@ -283,7 +283,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
           {userRole === 'superadmin' && vue !== 'ventes' && (
             <div className="flex items-end gap-2 flex-wrap border-t pt-3">
               <div>
-                <label className="block text-ink-muted text-xs mb-1">N° facture Odoo du trimestre</label>
+                <label className="block text-ink-muted text-xs mb-1">N° facture du trimestre</label>
                 <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} placeholder="ex. 2026/07/248"
                   className="w-44 bg-surface-2 border rounded-xl px-3 py-2 text-ink text-sm font-mono focus:outline-none focus:border-brand" />
               </div>

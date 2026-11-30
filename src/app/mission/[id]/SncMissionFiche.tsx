@@ -978,7 +978,7 @@ export default function SncMissionFiche({
 
       {/* 10. Bottom bar : actions principales */}
       {!isReadOnly && (
-        <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
+        <div className="fixed bottom-0 left-0 right-0 bg-surface backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
           {!M.snc_scenario && (
             <p className="text-ink-muted text-xs text-center">
               {t('snc_fiche.pick_scenario')}

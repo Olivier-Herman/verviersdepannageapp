@@ -653,9 +653,9 @@ function MissionBlock({
       })()}
 
       {/* Warning encaissement deja realise — guide l employe facturation pour
-          encoder manuellement les paiements dans Odoo apres creation du devis.
+          encoder manuellement les paiements dans l’ERP apres creation du devis.
           Olivier 2026-06-03 : nouveau process, le chauffeur n encode plus de
-          devis Odoo automatiquement. Multi-paiements (cash + Sumup) bien
+          devis automatiquement. Multi-paiements (cash + Sumup) bien
           mis en evidence pour eviter les oublis. */}
       {payments.length > 0 && (
         <div className={`${payments.length > 1 ? 'bg-amber-50 border-2 border-amber-500' : 'bg-warning-soft border border-warning'} rounded-xl p-3 space-y-1.5`}>
@@ -677,8 +677,8 @@ function MissionBlock({
           )}
           <p className={`${payments.length > 1 ? 'text-amber-900' : 'text-warning'} text-xs italic pt-1 border-t ${payments.length > 1 ? 'border-amber-400' : 'border-warning/30'}`}>
             {payments.length > 1
-              ? '→ Crée le devis, puis encode MANUELLEMENT les ' + payments.length + ' paiements dans Odoo (un par mode).'
-              : '→ Crée le devis, puis encode le paiement dans Odoo.'}
+              ? '→ Crée le devis, puis encode MANUELLEMENT les ' + payments.length + ' paiements dans l’ERP (un par mode).'
+              : '→ Crée le devis, puis encode le paiement dans l’ERP.'}
           </p>
         </div>
       )}
@@ -719,7 +719,7 @@ function MissionBlock({
         <div className="bg-info/5 border border-info/30 rounded-xl p-3 space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-info text-xs font-semibold uppercase tracking-wide">
-              Devis Odoo {customLines ? '— Édition' : ''}
+              Devis {customLines ? '— Édition' : ''}
             </p>
             {estimateLoading ? (
               <span className="text-ink-faint text-xs">⏳ calcul…</span>
@@ -798,7 +798,7 @@ function MissionBlock({
               <p>Tu peux soit :</p>
               <ul className="list-disc list-inside space-y-0.5">
                 <li>Cliquer <strong>« Créer les lignes manuellement »</strong> pour saisir les lignes dans l'app avant push</li>
-                <li>Cliquer directement <strong>« Créer le devis »</strong> ci-dessous : devis Odoo créé avec client + véhicule + référence pré-remplis, sans lignes (à compléter dans Odoo)</li>
+                <li>Cliquer directement <strong>« Créer le devis »</strong> ci-dessous : devis créé avec client + véhicule + référence pré-remplis, sans lignes (à compléter dans l’ERP)</li>
               </ul>
               <button
                 type="button"
@@ -968,7 +968,7 @@ function MissionBlock({
                   rel="noreferrer"
                   className="flex-1 py-2 bg-info hover:bg-info/90 text-white rounded-lg text-xs font-semibold text-center transition"
                 >
-                  📄 Ouvrir le devis Odoo ↗ {quoteStatus.name ? `(${quoteStatus.name})` : ''}
+                  📄 Ouvrir le devis ↗ {quoteStatus.name ? `(${quoteStatus.name})` : ''}
                 </a>
                 {quoteStatus.fully_invoiced && (
                   <span className="text-[10px] text-success font-semibold">✓ Entièrement facturé</span>
@@ -996,7 +996,7 @@ function MissionBlock({
                     type="button"
                     disabled={quoteBusy || invoiceBusy || !m.billed_to_id}
                     onClick={() => pushQuoteOdoo('invoice')}
-                    title="Crée directement la facture en brouillon dans Odoo (sans devis)"
+                    title="Crée directement la facture en brouillon dans l’ERP (sans devis)"
                     className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition"
                   >
                     {invoiceBusy ? '⏳…' : '🧾 Facturer'}
@@ -1267,7 +1267,7 @@ export default function FacturerModal({
       await submit('manual', ids, found)   // submit gère busy + fermeture
     } else {
       setBusy(false)
-      askNumber(ids, label)                 // pas encore facturé dans Odoo → saisie
+      askNumber(ids, label)                 // pas encore facturé dans l’ERP → saisie
     }
   }
 
@@ -1450,7 +1450,7 @@ export default function FacturerModal({
                   <input
                     value={clientQ}
                     onChange={e => setClientQ(e.target.value)}
-                    placeholder="Rechercher un client Odoo (nom, tél, réf)…"
+                    placeholder="Rechercher un client (nom, tél, réf)…"
                     className="w-full bg-surface-2 border rounded-xl px-3 py-2 text-ink text-sm focus:outline-none focus:border-brand placeholder:text-ink-faint"
                   />
                   {clientBusy && <p className="text-ink-muted text-xs mt-1">Recherche…</p>}
@@ -1587,7 +1587,7 @@ export default function FacturerModal({
                 }}
                 className="w-full py-2.5 bg-info hover:bg-info/90 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition"
               >
-                {busy ? '⏳…' : `✨ Créer un devis groupé Odoo (${readyIds.length} sections)`}
+                {busy ? '⏳…' : `✨ Créer un devis groupé (${readyIds.length} sections)`}
               </button>
 
               <div className="flex flex-col sm:flex-row gap-2 pt-1">
@@ -1678,7 +1678,7 @@ export default function FacturerModal({
           <div onClick={e => e.stopPropagation()}
                className="bg-surface w-full max-w-md rounded-2xl border p-5 space-y-4">
             <div>
-              <h3 className="text-ink font-semibold text-base">Numéro de facture Odoo</h3>
+              <h3 className="text-ink font-semibold text-base">Numéro de facture</h3>
               <p className="text-ink-muted text-xs mt-1">Pour {numberPrompt.label}</p>
             </div>
             <input
