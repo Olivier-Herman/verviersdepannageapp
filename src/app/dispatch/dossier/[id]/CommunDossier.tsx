@@ -145,7 +145,9 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
   const auParc = m.status === 'parked' || !!m.parc_zone_key
   const fourriere = userModules.includes('fourriere') || ['admin', 'superadmin'].includes(userRole)
   const saisie = SAISIE.includes(String(m.source || '')) || fiche.parcZoneType === 'saisie'
-  const police = String(m.source || '').startsWith('police_')
+  // Police : source police, mais aussi toute saisie (fiche reprise d'Odoo rangée en zone de saisie…) ou dès qu'une zone,
+  // un policier ou un PV est renseigné (Olivier 30/11/2026 : « mon policier et numéro de PV ne sont plus là »).
+  const police = String(m.source || '').startsWith('police_') || saisie || !!(m.police_zone || m.officer_name || m.police_pv_number)
   const place = [m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ')
   const refresh = () => router.refresh()
 
