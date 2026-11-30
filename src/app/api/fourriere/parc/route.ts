@@ -10,6 +10,18 @@
 
 import { NextResponse }      from 'next/server'
 import { getServerSession }  from 'next-auth'
+import { isPlaceholderAddress } from '@/lib/parc/relivraison-zone'
+
+// Zones de relivraison (règle de src/lib/parc/relivraison-zone.ts) : K = vraie adresse connue, K1 = en attente d'adresse.
+// Un véhicule dans la BONNE des deux est à sa place, même si la zone est réglée « zone d'attente » (Olivier 30/11/2026,
+// 1YVY335 : « il est en zone K avec une adresse de rel, tout est normal ») ; dans la mauvaise, il reste à ranger.
+function zoneAttente(m: any, zoneConf: any): boolean {
+  const z = String(m.parc_zone_key || '').toUpperCase()
+  const adresse = !!String(m.redelivery_address || '').trim() && !isPlaceholderAddress(m.redelivery_address)
+  if (z === 'K') return !adresse
+  if (z === 'K1') return adresse
+  return !!zoneConf?.zone_attente
+}
 import { authOptions }       from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
 import { sessionAccess }     from '@/lib/access'
@@ -103,7 +115,7 @@ export async function GET() {
       id: m.id, mission_number: m.mission_number, external_id: m.external_id, dossier_number: m.dossier_number,
       source: m.source, status: m.status, mission_type: m.mission_type,
       plate: m.vehicle_plate, vin: m.vehicle_vin, brand: m.vehicle_brand, model: m.vehicle_model,
-      zone: m.parc_zone_key, zone_label: zoneConf?.label || m.parc_zone_key, zone_waiting: !!zoneConf?.zone_attente, row: m.parc_row_number, slot: m.parc_slot_index,
+      zone: m.parc_zone_key, zone_label: zoneConf?.label || m.parc_zone_key, zone_waiting: zoneAttente(m, zoneConf), row: m.parc_row_number, slot: m.parc_slot_index,
       entered_at: entry, nights, regime, storage_htva: Math.round(storage * 100) / 100, storage_note: storageNote,
       client_name: m.client_name, officer_name: m.officer_name, officer_partner_id: m.officer_partner_id, police_zone: m.police_zone, pv: m.police_pv_number,
       motif: m.saisie_motif_label, motif_code: m.saisie_motif_code,

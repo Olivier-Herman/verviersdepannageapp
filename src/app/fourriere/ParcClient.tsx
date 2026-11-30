@@ -105,7 +105,13 @@ export function readVehicle(v: V, opts: { zonesSeules?: boolean } = {}): Reading
     if (fam === 'accident') return { ...base, who: 'nous', headline: `Accident en transit depuis ${v.nights} j — à traiter : relivraison ou zone A`, detail: `${v.client_name ? `${v.client_name} · ` : ''}${v.redelivery_address ? `adresse de relivraison : ${v.redelivery_address}` : 'pas encore d\'adresse de relivraison'}. Programme la relivraison, ou place-le en zone A s'il reste.`, primary: { label: 'Traiter', kind: 'link', href: `/dispatch/dossier/${v.id}`, tone: 'brand' } }
     if (!legacy) return { ...base, who: 'nous', headline: `${srcLabel(v.source)} en Transit — à placer dans sa zone`, detail: 'Transit est la zone de transit accident ; ce véhicule attend une vraie place.', primary: { label: 'Placer', kind: 'place', href: '/fourriere/plan', tone: 'brand' } }
   }
-  if (opts.zonesSeules && v.zone_waiting) return { ...base, who: 'nous', headline: `En ${v.zone_label || v.zone} (zone d'attente) depuis ${v.nights} j — à ranger`, detail: 'Déplace-le dans sa zone.', primary: { label: 'Changer de zone', kind: 'zone', tone: 'brand' } }
+  if (opts.zonesSeules && v.zone_waiting) {
+    const z = String(v.zone || '').toUpperCase()
+    const detail = z === 'K' ? 'Pas d\'adresse de relivraison : sa place est en K1 (en attente d\'adresse), ou renseigne l\'adresse.'
+      : z === 'K1' ? 'L\'adresse de relivraison est connue : sa place est en K (relivraison).'
+      : 'Déplace-le dans sa zone.'
+    return { ...base, who: 'nous', headline: `En ${v.zone_label || v.zone} (zone d'attente) depuis ${v.nights} j — à ranger`, detail, primary: { label: 'Changer de zone', kind: 'zone', tone: 'brand' } }
+  }
   if (legacy) return { ...base, who: 'nous', headline: 'Fiche d\'avant VD Soft — à qualifier', detail: `Entré le ${fmtY(v.entered_at)} (${v.nights} nuits). Saisie, AVP, épave, ou déjà sorti ? Le choix se fait sur la fiche (source), le véhicule entre alors dans son circuit.`, primary: { label: 'Qualifier', kind: 'qualify', href: `/dispatch/${v.id}`, tone: 'brand' } }
   if (v.destruction) return { ...base, who: 'nous', headline: `Dossier de destruction ${v.destruction.status ? `· ${v.destruction.status}` : 'ouvert'}`, detail: 'Présentation, frais à la date de présentation, épaviste.', primary: { label: 'Ouvrir le dossier', kind: 'destruction', href: '/fourriere/destruction/dossiers', tone: 'ghost' } }
   if (opts.zonesSeules && v.domaine_remise_date && v.domaine_hors_zone) return { ...base, who: 'nous', headline: `Remis au Domaine le ${fmtY(v.domaine_remise_date)} — à mettre en zone ${v.zone_domaine || 'Domaine'}`, detail: 'Tous les véhicules remis se regroupent dans la zone Domaine. Écran Domaine › Remises : tous d\'un coup.', primary: { label: 'Changer de zone', kind: 'zone', tone: 'brand' } }
