@@ -57,7 +57,7 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
   ]
 
   return (
-    <div className="max-w-[1500px] mx-auto px-3 lg:px-6 py-5 space-y-6">
+    <div className="max-w-[1500px] mx-auto px-3 lg:px-6 py-5 space-y-6 min-w-0 overflow-x-clip">
       <GardeBanner />
       <MesAppelsPolice />
       <NightSwitchCard />
@@ -70,9 +70,9 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
             <h1 className="text-5xl lg:text-7xl leading-[0.95] tracking-wide mt-2" style={VICE_TITRE}>{maintenant ? salut(maintenant) : 'Bonjour'} {prenom}.<br />Où vas-tu ?</h1>
             <p className="mt-3 opacity-85 max-w-xl">Tout le bureau en un écran : ce qui attend, puis les espaces et leurs {total} écrans.</p>
           </div>
-          <div className="grid grid-cols-3 gap-2 lg:gap-3">
+          <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 lg:gap-3 min-w-0">
             {[['Sur la route', d.enRoute.length, '/dispatch'], ['Retenus', d.retenus, '/fourriere'], ['À facturer', d.aFacturer, '/facturation/dossiers']].map(([l, n, h]) => (
-              <Link key={String(l)} href={String(h)} className="rounded-2xl bg-white/12 hover:bg-white/20 backdrop-blur px-3 lg:px-5 py-3 text-center min-w-[96px]">
+              <Link key={String(l)} href={String(h)} className="rounded-2xl bg-white/12 hover:bg-white/20 backdrop-blur px-2 sm:px-3 lg:px-5 py-3 text-center min-w-0 lg:min-w-[96px]">
                 <b className="block text-4xl lg:text-5xl leading-none" style={VICE_TITRE}>{n}</b>
                 <span className="text-xs lg:text-sm opacity-90">{l}</span>
               </Link>
@@ -86,14 +86,14 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
       {actions.length > 0 && (
         <section>
           <h2 className="text-2xl tracking-wide text-ink" style={VICE_TITRE}>MES FONCTIONS</h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mt-3">
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] md:grid-cols-[repeat(3,minmax(0,1fr))] xl:grid-cols-[repeat(6,minmax(0,1fr))] gap-2.5 sm:gap-3 mt-3">
             {actions.map((a, i) => {
               const k = TEINTES_ACTIONS[i % TEINTES_ACTIONS.length]
               return (
-                <Link key={a.id} href={a.href} className="min-h-[112px] rounded-2xl border bg-surface p-3.5 flex flex-col gap-1 hover:-translate-y-0.5 transition-transform active:scale-[0.98]"
+                <Link key={a.id} href={a.href} className="min-w-0 overflow-hidden min-h-[104px] rounded-2xl border bg-surface p-3 sm:p-3.5 flex flex-col gap-1 hover:-translate-y-0.5 transition-transform active:scale-[0.98]"
                   style={{ borderTop: `5px solid ${k}`, boxShadow: `inset 0 0 0 1px ${k}22` }}>
                   <span className="text-3xl leading-none" aria-hidden>{a.icon}</span>
-                  <b className="text-lg leading-tight tracking-wide text-ink mt-1" style={VICE_TITRE}>{a.label.toUpperCase()}</b>
+                  <b className="text-[15px] sm:text-lg leading-tight tracking-wide text-ink mt-1 break-words hyphens-auto" lang="fr" style={VICE_TITRE}>{a.label.toUpperCase()}</b>
                   {a.subtitle && <small className="text-xs text-ink-secondary leading-snug line-clamp-2">{a.subtitle}</small>}
                 </Link>
               )
@@ -141,14 +141,14 @@ export default function AccueilBureau({ d, prenom, actions = [] }: { d: Donnees;
 
       <section>
         <h2 className="text-2xl tracking-wide text-ink" style={VICE_TITRE}>LES ESPACES <small className="text-sm text-ink-muted font-sans tracking-normal">{total} écrans, rien ne disparaît</small></h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 mt-3">
+        <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] md:grid-cols-[repeat(3,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))] gap-3 mt-3">
           {espaces.map(m => {
             const n = m.visibleSections.reduce((s, x) => s + (badges[x.href] || 0), 0)
             return (
-              <Link key={m.key} href={m.visibleSections[0].href} className="relative rounded-2xl border bg-surface p-4 hover:-translate-y-0.5 transition-transform" style={{ borderTop: `5px solid ${TEINTE[m.key]}` }}>
+              <Link key={m.key} href={m.visibleSections[0].href} className="relative min-w-0 overflow-hidden rounded-2xl border bg-surface p-4 hover:-translate-y-0.5 transition-transform" style={{ borderTop: `5px solid ${TEINTE[m.key]}` }}>
                 {n > 0 && <span className="absolute top-3 right-3 min-w-[24px] h-6 px-2 rounded-full bg-brand text-white text-xs font-bold grid place-items-center">{n}</span>}
                 <span className="text-3xl" aria-hidden>{m.icon}</span>
-                <h3 className="text-2xl tracking-wide text-ink mt-1" style={VICE_TITRE}>{m.label.toUpperCase()}</h3>
+                <h3 className="text-xl sm:text-2xl tracking-wide text-ink mt-1 break-words" style={VICE_TITRE}>{m.label.toUpperCase()}</h3>
                 <ul className="mt-2 space-y-0.5 text-sm">
                   {(chiffres[m.key] || [['Écrans', m.visibleSections.length]]).map(([l, v]) => <li key={l} className="flex justify-between gap-2 text-ink-secondary"><span>{l}</span><b className="text-ink">{v}</b></li>)}
                 </ul>
