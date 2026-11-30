@@ -9,6 +9,8 @@ import { useT } from '@/lib/i18n/I18nProvider'
 import { useSheetStack } from '@/components/sheets/SheetStackProvider'
 import ScanButton from '@/components/ScanButton'
 import { useSourceCatalog } from '@/lib/missions/source-tags-client'
+import { useNavRecherche } from '@/components/layout/nav-recherche-context'
+import { buildNavTree } from '@/components/layout/nav-tree'
 import { Search, Loader2, Sparkles, Clock, X, ExternalLink, FileText, ArrowRight } from 'lucide-react'
 
 interface SearchResult {
@@ -131,7 +133,6 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     return new Set(['mission'])
   })
   const [recent,        setRecent]        = useState<string[]>([])
-  const [avancee,       setAvancee]       = useState(() => searchParams?.get('avancee') === '1')
   const [crit,          setCrit]          = useState<Criteres>(() => {
     const c = { ...CRIT_VIDES }
     for (const k of Object.keys(c) as (keyof Criteres)[]) c[k] = searchParams?.get(`av_${k}`) || ''
@@ -141,6 +142,27 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
   const sourcesCat = useSourceCatalog()
   const critParams = new URLSearchParams(Object.entries(crit).filter(([, v]) => v.trim()) as [string, string][]).toString()
   const nbCrit = Object.values(crit).filter(v => v.trim()).length
+  // Module unique (Olivier 30/11/2026) : dès qu'un champ approfondi est rempli, la barre et les champs se combinent.
+  const avancee = nbCrit > 0
+  const navR = useNavRecherche()
+  const ecrans = (() => {
+    const term = query.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    if (!navR || term.length < 2 || avancee) return [] as { href: string; titre: string; dans: string | null; icon: string }[]
+    const fold = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const out: { href: string; titre: string; dans: string | null; icon: string }[] = []
+    for (const mo of buildNavTree(navR.items, navR.userRole, navR.userModules, navR.espaces, navR.flags)) {
+      if (mo.href && fold(mo.label).includes(term)) out.push({ href: mo.href, titre: mo.label, dans: null, icon: String(mo.icon || '📂') })
+      for (const se of mo.visibleSections) if (se.href !== mo.href && (fold(se.label).includes(term) || fold(mo.label).includes(term) && fold(se.label).includes(term))) out.push({ href: se.href, titre: se.label, dans: mo.label, icon: String(mo.icon || '📂') })
+    }
+    return out.filter((x, i, a) => a.findIndex(y => y.href === x.href) === i).slice(0, 8)
+  })()
+
+  // Ctrl K pressé alors qu'on est déjà ici : le champ reprend la main.
+  useEffect(() => {
+    const f = () => { inputRef.current?.focus(); inputRef.current?.select() }
+    window.addEventListener('vd-recherche-focus', f)
+    return () => window.removeEventListener('vd-recherche-focus', f)
+  }, [])
   const debounceRef = useRef<any>(null)
   const abortRef    = useRef<AbortController | null>(null)
   const inputRef    = useRef<HTMLInputElement>(null)
@@ -198,14 +220,20 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     }, DEBOUNCE_MS)
   }, [query, activeCats, avancee])
 
-  // Recherche approfondie : relancée à chaque changement de critère (après une courte pause de frappe).
+  // Recherche approfondie : relancée à chaque changement de critère ou de la barre (après une courte pause de frappe).
+  const qAv = avancee ? query.trim() : ''
   useEffect(() => {
-    if (!avancee) return
+    if (!avancee) {
+      const url = new URL(window.location.href)
+      for (const k of Object.keys(CRIT_VIDES)) url.searchParams.delete(`av_${k}`)
+      url.searchParams.delete('avancee')
+      window.history.replaceState({}, '', url.toString())
+      return
+    }
     clearTimeout(debounceRef.current)
     abortRef.current?.abort()
     const url = new URL(window.location.href)
     for (const k of Object.keys(CRIT_VIDES)) url.searchParams.delete(`av_${k}`)
-    url.searchParams.set('avancee', '1')
     for (const [k, v] of Object.entries(crit)) if (v.trim()) url.searchParams.set(`av_${k}`, v.trim())
     window.history.replaceState({}, '', url.toString())
     if (!critParams) { setResults({}); setTotal(0); setError(null); setLoading(false); setPlafond(false); return }
@@ -214,7 +242,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
       const ctl = new AbortController()
       abortRef.current = ctl
       try {
-        const res = await fetch(`/api/search/avancee?${critParams}`, { signal: ctl.signal, cache: 'no-store' })
+        const res = await fetch(`/api/search/avancee?${critParams}${qAv.length >= 2 ? `&q=${encodeURIComponent(qAv)}` : ''}`, { signal: ctl.signal, cache: 'no-store' })
         const j = await res.json().catch(() => ({}))
         if (!res.ok) { setError(j.error || 'La recherche a échoué, réessayez.'); setResults({}); setTotal(0); return }
         setResults(j.categories || {}); setTotal(j.total || 0); setPlafond(!!j.plafond)
@@ -222,19 +250,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
         if (e.name !== 'AbortError') setError(e.message || 'Connexion perdue, réessayez.')
       } finally { setLoading(false) }
     }, DEBOUNCE_MS)
-  }, [avancee, critParams])
-
-  function basculerAvancee() {
-    const next = !avancee
-    setAvancee(next)
-    setResults({}); setTotal(0); setError(null); setPlafond(false)
-    if (!next) {
-      const url = new URL(window.location.href)
-      url.searchParams.delete('avancee')
-      for (const k of Object.keys(CRIT_VIDES)) url.searchParams.delete(`av_${k}`)
-      window.history.replaceState({}, '', url.toString())
-    }
-  }
+  }, [avancee, critParams, qAv])
 
   function toggleCat(cat: string) {
     setActiveCats(prev => {
@@ -300,7 +316,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
   }
 
   const hasQuery   = avancee ? nbCrit > 0 : query.trim().length >= MIN_LENGTH
-  const noResults  = hasQuery && !loading && total === 0 && !error
+  const noResults  = hasQuery && !loading && total === 0 && !error && ecrans.length === 0
   const showWelcome = !hasQuery && !avancee
 
   return (
@@ -385,14 +401,10 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
 
           {/* Recherche approfondie : plusieurs champs qui s'additionnent */}
           <div className="rs-card-enter -mt-2 space-y-3">
-            <button type="button" onClick={basculerAvancee} aria-expanded={avancee}
-              className={`min-h-[44px] px-4 rounded-xl border text-sm font-semibold inline-flex items-center gap-2 transition ${avancee ? 'bg-brand text-white border-brand' : 'bg-surface text-ink hover:bg-surface-hover'}`}>
-              🔎 Recherche approfondie {avancee ? '· fermer' : ''}
-            </button>
-            {avancee && (
-              <div className="bg-surface border-2 border-brand/40 rounded-2xl p-4 space-y-3">
-                <p className="text-sm text-ink-secondary">Remplissez un ou plusieurs champs : ils s’additionnent (par exemple marque + période, ou marque + rue). La barre de recherche du haut n’est pas utilisée dans ce mode.</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {(
+              <div className={`bg-surface border-2 rounded-2xl p-4 space-y-3 ${avancee ? 'border-brand/60' : 'border-brand/25'}`}>
+                <p className="text-sm text-ink-secondary"><b className="text-ink">Recherche approfondie</b> : remplissez un ou plusieurs champs, ils s’additionnent entre eux et avec la barre du haut (par exemple marque + période, ou marque + rue). Barre seule : on cherche partout (fiches, écrans, factures, mails…).</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {CHAMPS_TEXTE.map(c => (
                     <label key={c.k} className="block">
                       <span className="block text-xs font-medium text-ink-secondary mb-1">{c.label}</span>
@@ -422,7 +434,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                       {ETATS_AV.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </select>
                   </label>
-                  <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-2 gap-3">
+                  <div className="sm:col-span-2 lg:col-span-2 grid grid-cols-2 gap-3">
                     <label className="block">
                       <span className="block text-xs font-medium text-ink-secondary mb-1">Période : du</span>
                       <input type="date" value={crit.du} onChange={e => setCrit(x => ({ ...x, du: e.target.value }))}
@@ -591,6 +603,26 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     </div>
                   ))}
                 </div>
+              )}
+
+              {/* Écrans de l'app (remplace la palette « Aller à ») */}
+              {ecrans.length > 0 && (
+                <section className="rs-card-enter">
+                  <div className="flex items-center gap-2 px-1 mb-2">
+                    <span className="text-lg">🧭</span>
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-ink">Écrans</h3>
+                    <div className="flex-1 h-px bg-border ml-2" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {ecrans.map(e => (
+                      <button key={e.href} type="button" onClick={() => router.push(e.href)}
+                        className="min-h-[48px] bg-surface hover:bg-surface-hover border hover:border-brand/40 rounded-2xl px-3.5 py-2.5 text-left flex items-center gap-3">
+                        <span className="text-lg" aria-hidden>{e.icon}</span>
+                        <span className="min-w-0"><span className="block text-ink text-sm font-semibold truncate">{e.titre}</span>{e.dans && <span className="block text-ink-muted text-xs truncate">dans {e.dans}</span>}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
               )}
 
               {/* Résultats par catégorie */}

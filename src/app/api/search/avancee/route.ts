@@ -4,7 +4,8 @@
 // période, marque + rue »). Chaque champ rempli s'ajoute aux autres (ET) ; un champ vide ne filtre rien.
 //   marque, modele, plaque, vin, lieu (adresse d'intervention, commune, destination, relivraison, adresse du client),
 //   personne (client, assisté, client d'origine, téléphone), police (policier, zone, n° de PV), dossier (n° de dossier,
-//   n° de mission), texte (remarques), source, type, etat, du, au (date d'intervention, sinon de réception).
+//   n° de mission), texte (remarques), source, type, etat, du, au (date d'intervention, sinon de réception), q (texte
+//   de la barre du haut, cherché dans les champs principaux).
 // Réponse au format de /api/search (catégorie « mission ») pour réutiliser les cartes de l'écran Recherche.
 
 import { NextResponse } from 'next/server'
@@ -55,6 +56,16 @@ export async function GET(req: Request) {
     if (val.length < 2) return
     criteres++
     q = cols.length === 1 ? q.ilike(cols[0], like(val)) : q.or(cols.map(c => `${c}.ilike.${like(val)}`).join(','))
+  }
+  // Texte de la barre du haut, combiné aux champs (module unique, Olivier 30/11/2026) : cherché dans les champs principaux.
+  const libre = v('q')
+  if (libre.length >= 2) {
+    criteres++
+    const pl = libre.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    const ors = ['vehicle_brand', 'vehicle_model', 'client_name', 'assisted_name', 'incident_address', 'incident_city', 'destination_address', 'dossier_number', 'external_id', 'officer_name', 'police_pv_number', 'remarks_general'].map(c => `${c}.ilike.${like(libre)}`)
+    if (pl.length >= 2) ors.push(`vehicle_plate.ilike.%${pl.split('').join('%')}%`, `vehicle_vin.ilike.%${pl}%`)
+    if (/^\d{3,}$/.test(libre)) ors.push(`mission_number.eq.${Number(libre)}`)
+    q = q.or(ors.join(','))
   }
   champ(v('marque'), ['vehicle_brand'])
   champ(v('modele'), ['vehicle_model'])

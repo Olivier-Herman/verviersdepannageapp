@@ -3,7 +3,7 @@
 import { useEspaceChauffeur } from '@/components/theme/EspaceChauffeur'
 import { pollWhenVisible } from '@/lib/client/poll'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { signOutCascade } from '@/lib/auth-signout'
 import { useState, useEffect, useLayoutEffect, useRef, createContext, useContext } from 'react'
@@ -19,7 +19,7 @@ import AppNavV2 from './AppNavV2'
 import { useNavV2 } from './useNavV2'
 import { useNavEspaces } from './useNavEspaces'
 import MobileNavDrawer from './MobileNavDrawer'
-import NavPalette from './NavPalette'
+import { NavRechercheContext } from './nav-recherche-context'
 import AppNavMini from './AppNavMini'
 import MobileTabBar from './MobileTabBar'
 import ChromeVice from './ChromeVice'
@@ -27,7 +27,6 @@ import { buildNavTree } from './nav-tree'
 import MenuBasChauffeur from '@/components/chauffeur/MenuBasChauffeur'
 import WorkModeButton from './WorkModeButton'
 import { chauffeurModules, type WorkMode } from '@/lib/work-mode-view'
-import GlobalSearch from '@/components/GlobalSearch'
 import { TruckSwitcherIcon } from '@/components/trucks/TruckSwitcherIcon'
 import DispatchAlertBadge from '@/components/notifications/DispatchAlertBadge'
 import { useTheme } from '@/components/theme/ThemeProvider'
@@ -190,26 +189,24 @@ export default function AppShell({
   }, [])
   const navV2 = useNavV2(navV2Flag)
   const navEspaces = useNavEspaces(navEspacesFlag) && navV2   // les espaces sont une variante du menu navigable
-  // Palette « Aller à » (menu v3, lot 2) : ouverte par le champ du menu.
-  // ⌘K / Ctrl K (Olivier 10/09/2026) : ouvre la page Recherche complète dans un
-  // NOUVEL onglet — l'écran courant reste en place. window.open est appelé dans
-  // le geste clavier lui-même, jamais après un await (sinon bloqué en pop-up).
-  const [paletteOpen, setPaletteOpen] = useState(false)
+  // Un seul module de recherche (Olivier 30/11/2026 : « qu'un module de recherche et pas une recherche et une recherche
+  // rapide ; un seul module en Ctrl+K qui est en recherche approfondie »). Ctrl K, ⌘K, la loupe, le champ de l'en-tête et
+  // « Chercher » ouvrent la page Recherche (écrans, fiches, factures, mails, champs approfondis). Déjà dessus : le champ
+  // reprend la main. L'ancienne palette « Aller à » et la recherche rapide en fenêtre ne sont plus ouvertes.
+  const routerAS = useRouter()
+  const ouvrirRecherche = () => {
+    if ((pathname || '').startsWith('/recherche')) window.dispatchEvent(new Event('vd-recherche-focus'))
+    else routerAS.push('/recherche')
+  }
+  const setPaletteOpen = (v: boolean) => { if (v) ouvrirRecherche() }
   // Bureau sans menu latéral (préversion bureau_v2, 29/11/2026) : pas pour un chauffeur ni en mode Chauffeur.
   const bureauVice = espace.bureauVice && !menuChauffeur && !enChauffeur
   useEffect(() => {
-    if (bureauVice) {
-      const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(true) } }
-      window.addEventListener('keydown', onKey)
-      return () => window.removeEventListener('keydown', onKey)
-    }
-    if (!navV2) return
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); window.open('/recherche', '_blank', 'noopener') }
-    }
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); ouvrirRecherche() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navV2, bureauVice])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
   const { theme, toggleTheme, mounted } = useTheme()
   const { onDuty, setOnDuty, isLockedByDuty } = useOnDutyPing()
   // GPS piloté par les attributions (économie batterie) — monté UNE seule fois
@@ -225,11 +222,13 @@ export default function AppShell({
   const rail = collapsed && !peek
 
   // Mode embarqué (groupe de la vue dossier) : uniquement le contenu, sans chrome.
+  const navRecherche = { items: visibleNav, userRole: navRole, userModules: navModules, espaces: bureauVice ? true : navEspaces, flags: navFlags }
+  const pageAvecNav = <NavRechercheContext.Provider value={navRecherche}>{children}</NavRechercheContext.Provider>
   if (nested) return <>{children}</>
   if (embedded) {
     return (
       <NotificationsProvider userId={userId || null}>
-        <div>{children}</div>
+        <div>{pageAvecNav}</div>
       </NotificationsProvider>
     )
   }
@@ -260,8 +259,6 @@ export default function AppShell({
           navBadges={navBadges} navV2={true} espaces={true} flags={navFlags} navNow={navNow} navFavs={navFavs}
           onToggleFavorite={toggleFavorite} onOpenPalette={() => { setDrawerOpen(false); setPaletteOpen(true) }}
         />
-        <NavPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} espaces={true} flags={navFlags}
-          items={visibleNav} userRole={navRole} userModules={navModules} now={navNow} badges={navBadges} />
         <VehicleCheckBanner />
         <TruckCheckPopup />
         <FinesMonthlyRecap />
@@ -273,7 +270,7 @@ export default function AppShell({
               {headerExtra && <div className="flex-1 min-w-0">{headerExtra}</div>}
             </div>
           )}
-          {children}
+          {pageAvecNav}
         </main>
       </div>
      </NotificationsProvider>
@@ -431,7 +428,7 @@ export default function AppShell({
             {work.available && <WorkModeButton mode={work.mode} />}
             <DispatchAlertBadge userRole={navRole} />
             <TruckSwitcherIcon />
-            <GlobalSearch shortcut={!navV2} />
+            <BoutonRecherche onOpen={ouvrirRecherche} />
           </div>
           {/* Sans titre (tableau de bord chauffeur en menu de jeu, 29/11/2026) : pas de ligne vide sous l'en-tête. */}
           {title && <h1 className="font-display text-ink font-bold text-lg select-none">{title}</h1>}
@@ -458,10 +455,6 @@ export default function AppShell({
           onToggleFavorite={toggleFavorite}
           onOpenPalette={() => { setDrawerOpen(false); setPaletteOpen(true) }}
         />
-        {navV2 && (
-          <NavPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} espaces={navEspaces} flags={navFlags}
-            items={visibleNav} userRole={navRole} userModules={navModules} now={navNow} badges={navBadges} />
-        )}
         {menuChauffeur ? (
           // Espace chauffeur revu (Olivier 29/11/2026) : Missions · Encaisser · Momo Market · Plus.
           <MenuBasChauffeur onPlus={() => setDrawerOpen(true)}
@@ -481,7 +474,7 @@ export default function AppShell({
             {work.available && <WorkModeButton mode={work.mode} />}
             <DispatchAlertBadge userRole={navRole} />
             <TruckSwitcherIcon />
-            <GlobalSearch shortcut={!navV2} />
+            <BoutonRecherche onOpen={ouvrirRecherche} />
           </div>
         </div>
 
@@ -494,7 +487,7 @@ export default function AppShell({
 
         {/* Contenu */}
         <main className={`flex-1 overflow-y-auto ${navV2 && navNow.length > 0 ? 'pb-20 lg:pb-0' : ''}`}>
-          {children}
+          {pageAvecNav}
         </main>
       </div>
     </div>
@@ -639,5 +632,16 @@ export function FooterActions({
         {collapsed && <span className={TOOLTIP_CLS}>Déconnexion</span>}
       </button>
     </div>
+  )
+}
+
+// Loupe de l'en-tête (ancienne enveloppe) : ouvre le module unique de recherche (Olivier 30/11/2026).
+function BoutonRecherche({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} title="Rechercher (Ctrl K)"
+      className="flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-xl bg-brand/10 hover:bg-brand/20 border border-brand/30 text-ink-secondary hover:text-ink text-sm">
+      <span aria-hidden>🔎</span><span className="hidden sm:inline">Rechercher</span>
+      <kbd className="hidden lg:inline text-[10px] font-mono border rounded px-1 py-0.5 text-ink-muted">Ctrl K</kbd>
+    </button>
   )
 }

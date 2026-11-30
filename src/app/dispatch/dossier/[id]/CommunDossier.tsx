@@ -223,7 +223,9 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
         <ScanDocumentsCard missionId={m.id} />
       </Bloc>
 
-      {!['cancelled', 'ignored'].includes(String(m.status)) && (
+      {/* Abandon et vente : seulement pour un véhicule au parc (Olivier 30/11 : « si hors du parc, pas d'abandon et vente
+          possible ») ; un abandon déjà fait reste visible. */}
+      {!['cancelled', 'ignored'].includes(String(m.status)) && (auParc || !!m.abandon_at) && (
         <Bloc ico="📝" titre="Abandon et vente" teinte="#6fb0ff">
           <div className="flex flex-col gap-2">
             <AbandonVehiculeButton missionId={m.id} source={m.source} plate={m.vehicle_plate} brand={m.vehicle_brand} model={m.vehicle_model} vin={m.vehicle_vin}
