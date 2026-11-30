@@ -109,7 +109,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   // Fiche complète pour la fusion (plaque/VIN/PV ne s'écrasent jamais).
   const { data: full } = await sb
     .from('incoming_missions')
-    .select('id, dossier_number, vehicle_plate, vehicle_vin, incident_at')
+    .select('id, dossier_number, vehicle_plate, vehicle_vin, incident_at, police_pv_number')
     .eq('id', params.id).maybeSingle()
 
   let update: Record<string, any> = {

@@ -41,7 +41,7 @@ export interface AttachOptions {
  * calcul — sinon ils divergent au premier correctif.
  */
 export function buildMissionUpdateFromExtract(
-  mission: { dossier_number?: string | null; vehicle_plate?: string | null; vehicle_vin?: string | null; incident_at?: string | null },
+  mission: { dossier_number?: string | null; vehicle_plate?: string | null; vehicle_vin?: string | null; incident_at?: string | null; police_pv_number?: string | null },
   ex: RequisitoireExtract,
   opts: { docPath?: string | null; actorId?: string | null; isLevee: boolean; leveeDate?: string; leveeType?: 'definitive' | 'temporaire'; note?: string | null },
 ): { update: Record<string, any>; dateAdapted: boolean } {
@@ -63,6 +63,8 @@ export function buildMissionUpdateFromExtract(
     update.requisitoire_note     = opts.note || noteBits || null
     update.requisitoire_doc_path = opts.docPath || null
     update.requisitoire_by       = opts.actorId || null
+    // N° de PV lu sur le réquisitoire → champ « N° de PV » de la fiche s'il est vide (Olivier 30/11/2026).
+    if (pv && !String(mission.police_pv_number || '').trim()) update.police_pv_number = pv
     if (pv) {
       const current = (mission.dossier_number || '').trim()
       if (!current) update.dossier_number = pv
@@ -117,7 +119,7 @@ export async function attachRequisitoire(
   if (intake.status === 'attached') return { ok: false, error: 'Déjà rattaché' }
 
   const { data: mission, error: mErr } = await sb
-    .from('incoming_missions').select('id, dossier_number, vehicle_plate, vehicle_vin, incident_at, dossier_leg, requisitoire_doc_path').eq('id', missionId).maybeSingle()
+    .from('incoming_missions').select('id, dossier_number, vehicle_plate, vehicle_vin, incident_at, dossier_leg, requisitoire_doc_path, police_pv_number').eq('id', missionId).maybeSingle()
   if (mErr)     return { ok: false, error: mErr.message }
   if (!mission) return { ok: false, error: 'Fiche introuvable' }
   if ((mission as any).dossier_leg) return { ok: false, error: 'Cette fiche est le volet Gardiennage du dossier : rattache le réquisitoire à la fiche principale.' }
