@@ -15,6 +15,7 @@ import ScanButton from '@/components/ScanButton'
 import BrandModelPicker, { findOther, OTHER_NAME, type CatalogItem } from '@/components/vehicles/BrandModelPicker'
 import { T } from '@/lib/i18n/T'
 import SignalerErreur from '@/components/SignalerErreur'
+import AddressSuggestions from '@/components/AddressSuggestions'
 import { normalizePlate } from '@/lib/plate'
 import { parseHighwayAddress } from '@/lib/highways/parse'
 
@@ -44,6 +45,8 @@ const TYPES = [
 
 // ── Composant Adresse avec Google Maps ───────────────────────────────────────
 
+// Suggestions Google en gros boutons sous le champ, pas le widget Autocomplete (iPhone : sa liste réagit mal au toucher —
+// Olivier 01/12/2026, Fred Bovy). La ville est lue dans l'adresse choisie (« …, 4800 Verviers, Belgique »).
 function AddressInput({ value, onChange, onSelect, onBlur, mapsReady }: {
   value: string
   onChange: (v: string) => void
@@ -51,45 +54,28 @@ function AddressInput({ value, onChange, onSelect, onBlur, mapsReady }: {
   onBlur?: () => void
   mapsReady: boolean
 }) {
-  const ref   = useRef<HTMLInputElement>(null)
-  const acRef = useRef<any>(null)
-  // Refs pour onChange/onSelect : evite closure stale (listener cree une fois).
-  const onChangeRef = useRef(onChange); onChangeRef.current = onChange
-  const onSelectRef = useRef(onSelect); onSelectRef.current = onSelect
-
-  useEffect(() => {
-    if (!mapsReady || !ref.current || acRef.current) return
-    const g = (window as any).google
-    if (!g?.maps?.places) return
-    acRef.current = new g.maps.places.Autocomplete(ref.current, {
-      fields: ['formatted_address','geometry','address_components'],
-    })
-    acRef.current.addListener('place_changed', () => {
-      const p = acRef.current.getPlace()
-      if (!p?.geometry) return
-      const addr = p.formatted_address || ''
-      const lat  = p.geometry.location.lat()
-      const lng  = p.geometry.location.lng()
-      const cityComp = (p.address_components || []).find((c: any) =>
-        c.types.includes('locality') || c.types.includes('postal_town')
-      )
-      onChangeRef.current(addr)
-      onSelectRef.current(addr, lat, lng, cityComp?.long_name || '')
-    })
-  }, [mapsReady])
-
+  const [choisi, setChoisi] = useState(false)
   return (
-    <input
-      ref={ref}
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      onBlur={onBlur}
-      placeholder="Adresse, ou 'A27 BK22.3 dir. Luxembourg'"
-      autoFocus
-      autoCorrect="off"
-      spellCheck={false}
-      className="w-full bg-surface border border rounded-xl px-4 py-4 text-ink text-base focus:outline-none focus:border-brand placeholder:text-ink-faint"
-    />
+    <div className="space-y-2">
+      <input
+        value={value}
+        onChange={e => { setChoisi(false); onChange(e.target.value) }}
+        onBlur={onBlur}
+        placeholder="Adresse, ou 'A27 BK22.3 dir. Luxembourg'"
+        autoFocus
+        autoCorrect="off"
+        spellCheck={false}
+        className="w-full bg-surface border border rounded-xl px-4 py-4 text-ink text-base focus:outline-none focus:border-brand placeholder:text-ink-faint"
+      />
+      {mapsReady !== undefined && !choisi && value.trim().length >= 4 && (
+        <AddressSuggestions text={value} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+          onPick={a => {
+            setChoisi(true)
+            const city = (a.label.match(/\b\d{4}\s+([^,]+)/) || [])[1]?.trim() || ''
+            onChange(a.label); onSelect(a.label, a.lat, a.lng, city)
+          }} />
+      )}
+    </div>
   )
 }
 

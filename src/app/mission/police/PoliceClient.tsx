@@ -1,6 +1,7 @@
 'use client'
 // src/app/mission/police/PoliceClient.tsx
 
+import AddressSuggestions from '@/components/AddressSuggestions'
 import { getPosition } from '@/lib/geo/get-position'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -276,8 +277,6 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
   const locationRef = useRef<HTMLInputElement>(null)
   const destinationRef = useRef<HTMLInputElement>(null)
   const photoRef    = useRef<HTMLInputElement>(null)
-  const acRef       = useRef<any>(null)
-  const destAcRef   = useRef<any>(null)
 
   // Load brands on mount
   useEffect(() => {
@@ -333,42 +332,11 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     if (appel.lat != null && appel.lng != null) { setLocationLat(appel.lat); setLocationLng(appel.lng) }
   }, [selectedType, appel])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!selectedType) return
-    acRef.current = null // Reset pour forcer la réinit
-    const init = () => {
-      if (!window.google?.maps?.places || !locationRef.current) return
-      // Pas de restriction 'types' pour autoriser adresses ET etablissements
-      // (ex: "Garage Untel", "McDonald s Verviers", etc.)
-      acRef.current = new window.google.maps.places.Autocomplete(locationRef.current, {
-      })
-      acRef.current.addListener('place_changed', () => {
-        const place = acRef.current.getPlace()
-        if (place?.formatted_address) setLocation(place.formatted_address)
-        // Capture lat/lng pour le preview tarif SNC (Google Distance Matrix)
-        if (place?.geometry?.location) {
-          setLocationLat(place.geometry.location.lat())
-          setLocationLng(place.geometry.location.lng())
-        }
-      })
-    }
-    if (window.google?.maps?.places) {
-      init()
-    } else {
-      const existing = document.getElementById('gmaps-script')
-      if (!existing) {
-        const script = document.createElement('script')
-        script.id = 'gmaps-script'
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}&libraries=places&region=BE`
-        script.async = true
-        script.onload = init
-        document.head.appendChild(script)
-      } else {
-        if (window.google?.maps?.places) init()
-        else existing.addEventListener('load', init)
-      }
-    }
-  }, [selectedType])
+  // Adresses : suggestions Google en gros boutons sous chaque champ (AddressSuggestions), plus le widget Autocomplete
+  // (Olivier 01/12/2026, Fred Bovy sur iPhone : « l'autocomplete n'a pas l'air de fonctionner ») — le widget était
+  // accroché une seule fois : rien quand « Remorquage » était choisi après le type, ni après « Livraison directe » ↔
+  // « Passage par dépôt » (nouveau champ) ; et sa liste réagit mal au toucher sur iPhone. Destination sans position =
+  // km à 0 dans le tarif.
 
   // ──────────── Chargement des motifs de saisie (au passage en type 'saisie') ────────────
   useEffect(() => {
@@ -387,43 +355,6 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
   useEffect(() => {
     if (selectedType !== 'saisie') setSaisieMotifCode('')
   }, [selectedType])
-
-  // ──────────── Autocomplete destination (SNC rem_client / rem_depot + Prive REM depot) ────────────
-  // Initialise une seule fois quand le champ est rendu (= scenario qui requiert
-  // une destination). Olivier 2026-05-26 : ajout Appel Prive REM depot pour
-  // saisir adresse de relivraison directement (pre-remplit la note etiquette).
-  useEffect(() => {
-    destAcRef.current = null  // reset au changement de scenario
-    const isSiabis = selectedType === 'snc' || selectedType === 'sc'
-    // Olivier 2026-05-27 : autocomplete destination pour tous les REM Appel Prive
-    // (client direct ET depot), pas seulement depot.
-    const isPriveRem = selectedType === 'appel_prive' && appelPriveType === 'REM'
-    if (!isSiabis && !isPriveRem) return
-    if (isSiabis && sncScenario !== 'rem_client' && sncScenario !== 'rem_depot') return
-
-    const init = () => {
-      if (!window.google?.maps?.places || !destinationRef.current) return
-      if (destAcRef.current) return  // deja init
-      // Pas de restriction 'types' pour autoriser adresses ET etablissements
-      destAcRef.current = new window.google.maps.places.Autocomplete(destinationRef.current, {
-      })
-      destAcRef.current.addListener('place_changed', () => {
-        const place = destAcRef.current.getPlace()
-        if (place?.formatted_address) setDestination(place.formatted_address)
-        if (place?.geometry?.location) {
-          setDestinationLat(place.geometry.location.lat())
-          setDestinationLng(place.geometry.location.lng())
-        }
-      })
-    }
-    if (window.google?.maps?.places) {
-      // Petit delai pour s assurer que le champ est rendu dans le DOM
-      setTimeout(init, 100)
-    } else {
-      // Script Google deja chargé pour location, juste attendre
-      setTimeout(init, 500)
-    }
-  }, [selectedType, sncScenario])
 
   // ──────────── Preview tarif SNC/SC en live ────────────
   // Quand SNC/SC + scenario + coords sont presents, debounce et appel
@@ -1232,7 +1163,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
           <div>
             <label className="block text-ink-secondary text-xs font-medium mb-1">{t('police_v2.place')} <span className="text-critical">*</span></label>
             <div className="flex gap-2">
-              <input ref={locationRef} value={location} onChange={e => setLocation(e.target.value)}
+              <input ref={locationRef} value={location} onChange={e => { setLocation(e.target.value); if (locationLat != null) { setLocationLat(null); setLocationLng(null) } }}
                 placeholder={t('police_v2.place_ph')}
                 className="flex-1 bg-surface border border-strong rounded-xl px-3 py-2.5 text-ink text-sm outline-none focus:border-blue-500" />
               <button onClick={getGPS} disabled={gpsBusy} aria-label={t('police_v2.use_position')}
@@ -1240,6 +1171,10 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                 {gpsBusy ? '⏳' : '🎯'}
               </button>
             </div>
+            {locationLat == null && location.trim().length >= 4 && (
+              <div className="mt-2"><AddressSuggestions text={location} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+                onPick={a => { setLocation(a.label); setLocationLat(a.lat); setLocationLng(a.lng) }} /></div>
+            )}
           </div>
           {!cfg!.hidePolice && <LSelect label={t('police_v2.zone')} value={policeZone} onChange={setPoliceZone} options={policeZones} required={POLICE_CALL_TYPES.includes(selectedType)} />}
           {!cfg!.hidePolice && <OfficerAutocomplete label={t('police_v2.officer')} value={officerName} onChange={setOfficerName} onPickPartner={setOfficerPartnerId} companyId={zoneCompanyMap[policeZone] ?? null} required={POLICE_CALL_TYPES.includes(selectedType)} />}
@@ -1355,10 +1290,14 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                   <input
                     ref={destinationRef}
                     value={destination}
-                    onChange={e => setDestination(e.target.value)}
+                    onChange={e => { setDestination(e.target.value); if (destinationLat != null) { setDestinationLat(null); setDestinationLng(null) } }}
                     placeholder={t('police_v2.addr_ph')}
                     className="w-full bg-surface border border-strong rounded-xl px-3 py-2.5 text-ink text-sm outline-none focus:border-green-500"
                   />
+                  {destinationLat == null && destination.trim().length >= 4 && (
+                    <div className="mt-2"><AddressSuggestions text={destination} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+                      onPick={a => { setDestination(a.label); setDestinationLat(a.lat); setDestinationLng(a.lng) }} /></div>
+                  )}
                   <p className="text-xs text-ink-muted mt-1">
                     {appelPriveDestination === 'client'
                       ? t('police_v2.dest_hint_client')
@@ -1600,6 +1539,10 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                   />
                   {sncScenario === 'rem_client' && destinationLat == null && destination.trim() && (
                     <p className="text-xs text-warning">{t('police_v2.pick_suggestion')}</p>
+                  )}
+                  {destinationLat == null && destination.trim().length >= 4 && (
+                    <AddressSuggestions text={destination} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+                      onPick={a => { setDestination(a.label); setDestinationLat(a.lat); setDestinationLng(a.lng) }} />
                   )}
                 </div>
               )}

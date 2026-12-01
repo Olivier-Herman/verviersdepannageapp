@@ -370,30 +370,22 @@ function Stepper({ status, onSite, loaded, isRem, isRel }: {
 // fixe (papier), trait noir fixe (encre). Independant du theme dark/light.
 
 // ─── AddrInput ────────────────────────────────────────────────────────────────
+// Suggestions Google en gros boutons sous le champ, pas le widget Autocomplete (iPhone : sa liste réagit mal au
+// toucher — Olivier 01/12/2026, Fred Bovy). Taper efface la position ; toucher une suggestion la pose.
 function AddrInput({ value, onChange, onPick, placeholder }: {
   value: string; onChange: (v: string) => void
   onPick: (addr: string, lat: number, lng: number) => void; placeholder?: string
 }) {
-  const ref = useRef<HTMLInputElement>(null); const ac = useRef<any>(null)
-  // Refs pour onChange/onPick : evite closure stale (listener cree une fois).
-  const onChangeRef = useRef(onChange); onChangeRef.current = onChange
-  const onPickRef   = useRef(onPick);   onPickRef.current   = onPick
-  useEffect(() => {
-    const init = () => {
-      if (!ref.current || !(window as any).google?.maps?.places || ac.current) return
-      ac.current = new (window as any).google.maps.places.Autocomplete(ref.current, { fields: ['name', 'formatted_address', 'geometry'] })
-      ac.current.addListener('place_changed', () => {
-        const p = ac.current.getPlace(); if (!p?.geometry) return
-        const a = p.name && p.formatted_address ? `${p.name}, ${p.formatted_address}` : (p.formatted_address || p.name || '')
-        onChangeRef.current(a); onPickRef.current(a, p.geometry.location.lat(), p.geometry.location.lng())
-      })
-    }
-    if ((window as any).google?.maps?.places) init()
-    else { const t = setInterval(() => { if ((window as any).google?.maps?.places) { init(); clearInterval(t) } }, 300); return () => clearInterval(t) }
-  }, [])
+  const [choisi, setChoisi] = useState(false)
   return (
-    <input ref={ref} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder || 'Adresse ou établissement…'}
-      className="w-full bg-surface border border focus:border-brand rounded-xl px-3 py-3 text-ink text-sm outline-none placeholder:text-ink-faint" />
+    <div className="space-y-2">
+      <input value={value} onChange={e => { setChoisi(false); onChange(e.target.value) }} placeholder={placeholder || 'Adresse ou établissement…'}
+        className="w-full bg-surface border border focus:border-brand rounded-xl px-3 py-3 text-ink text-sm outline-none placeholder:text-ink-faint" />
+      {!choisi && value.trim().length >= 4 && (
+        <AddressSuggestions text={value} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+          onPick={a => { setChoisi(true); onChange(a.label); onPick(a.label, a.lat, a.lng) }} />
+      )}
+    </div>
   )
 }
 
