@@ -15,7 +15,9 @@ export async function GET(req: Request) {
   { const { assistantEnPause, SKIP_PAUSE } = await import('@/lib/facturation/suspension'); if (await assistantEnPause(createAdminClient(), 'comptes_achats')) return NextResponse.json(SKIP_PAUSE) }   // « Mes assistants » (Olivier 28/10/2026)
   const sb = createAdminClient()
   try {
-    const res = await passageComptesAchats()
+    const res: any = await passageComptesAchats()
+    // Factures entre sociétés (Riga ↔ VD) : échéance fixe, hors des retards (Olivier 01/12/2026).
+    res.echeances_intersociete = await import('@/lib/finance/echeance-intersociete').then(m => m.echeancesIntersociete()).catch((e: any) => ({ erreur: String(e?.message || e).slice(0, 200) }))
     await sb.from('app_settings').upsert({ key: 'comptes_achats_last_run', value: JSON.stringify({ at: new Date().toISOString(), ok: true, ...res }) }, { onConflict: 'key' }).then(() => {}, () => {})
     { const { compterTache } = await import('@/lib/journal-mobi'); const r: any = res; const n = Number(r?.brouillons?.lignes || 0) + (Array.isArray(r?.mois) ? r.mois.filter((x: any) => x?.ecriture).length : 0); await compterTache(sb, 'comptes_achats', 'Comptes de charge posés sur les achats et reclassements', n).catch(() => {}) }
     return NextResponse.json({ ok: true, ...res })
