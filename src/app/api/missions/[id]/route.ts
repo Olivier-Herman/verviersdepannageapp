@@ -130,7 +130,7 @@ export async function PATCH(
   // On charge l etat actuel pour comparer (source avant change + verrou tarifaire).
   const { data: before } = await supabase
     .from('incoming_missions')
-    .select('redelivery_address, status, source, external_id, snc_scenario, mission_type, incident_type, amount_to_collect, amount_to_collect_manual, amount_guaranteed, special_tarif_htva, incident_lat, incident_lng, incident_address, incident_city, incident_country, incident_borne_km, incident_sens, incident_at, destination_lat, destination_lng, destination_name, destination_address, destination_borne_km, destination_sens, redelivery_address, redelivery_lat, redelivery_lng, depot_depart_id, depot_depart_locked, snc_requires_balisage, snc_remorque, snc_supplements, intervention_date, parked_at, delivering_at, received_at, extra_addresses, billed_to_id, billed_to_name, vehicle_plate, tariff_locked, transport_vehicle_category, transport_price_per_km_htva, awaiting_payment, payment_amount')
+    .select('redelivery_address, status, source, external_id, snc_scenario, mission_type, incident_type, amount_to_collect, amount_to_collect_manual, amount_guaranteed, special_tarif_htva, incident_lat, incident_lng, incident_address, incident_city, incident_country, incident_borne_km, incident_sens, incident_at, destination_lat, destination_lng, destination_name, destination_address, destination_borne_km, destination_sens, redelivery_address, redelivery_lat, redelivery_lng, depot_depart_id, depot_depart_locked, snc_requires_balisage, snc_remorque, snc_supplements, intervention_date, parked_at, delivering_at, received_at, extra_addresses, billed_to_id, billed_to_name, vehicle_plate, tariff_locked, transport_vehicle_category, transport_price_per_km_htva, awaiting_payment, payment_amount, client_name, client_phone, parc_zone_key, vehicle_vin, vehicle_brand, vehicle_model, dossier_number, assigned_to')
     .eq('id', params.id)
     .maybeSingle()
 
@@ -396,6 +396,30 @@ export async function PATCH(
     }
   }
 
+  // Qui a changé quoi sur la fiche (Olivier 01/12/2026, 1WDU335 : une adresse de relivraison saisie puis effacée
+  // sans aucune trace de l'auteur). Champs qui pèsent sur le dossier : ancienne → nouvelle valeur, avec l'auteur.
+  {
+    const SUIVIS: Record<string, string> = {
+      redelivery_address: 'Adresse de relivraison', destination_address: 'Destination', incident_address: 'Lieu d’intervention',
+      vehicle_plate: 'Plaque', vehicle_vin: 'Châssis', vehicle_brand: 'Marque', vehicle_model: 'Modèle',
+      client_name: 'Client', client_phone: 'Téléphone client', billed_to_name: 'Facturé à', parc_zone_key: 'Zone du parc',
+      status: 'Statut', mission_type: 'Type', dossier_number: 'N° de dossier', external_id: 'N° externe',
+      amount_to_collect: 'Montant à encaisser', special_tarif_htva: 'Tarif spécial', assigned_to: 'Chauffeur',
+    }
+    const norm = (v: unknown) => (v == null ? '' : String(v).trim())
+    const changes = Object.keys(SUIVIS).filter(k => k in updates && norm((before as any)?.[k]) !== norm(updates[k]))
+      .map(k => ({ champ: k, libelle: SUIVIS[k], avant: (before as any)?.[k] ?? null, apres: updates[k] ?? null }))
+    if (changes.length) {
+      const qui = (session.user as any)?.name || (session.user as any)?.email || 'inconnu'
+      const court = (v: unknown) => { const t = norm(v); return t ? `« ${t.slice(0, 80)} »` : '(vide)' }
+      await supabase.from('mission_logs').insert({
+        mission_id: params.id, actor_id: (session.user as any)?.id || null, action: 'fields_changed',
+        notes: `Modifié par ${qui} : ${changes.map(c => `${c.libelle} ${court(c.avant)} → ${court(c.apres)}`).join(' ; ')}`.slice(0, 1500),
+        metadata: { changes, actor: (session.user as any)?.email || null },
+      }).then(() => {}, () => {})
+    }
+  }
+
   // Olivier 2026-06-18 : historiser les modifications de clés.
   const keyActorId = (session.user as any)?.id as string | undefined
   if ('key_location' in updates) {
@@ -461,8 +485,8 @@ export async function PATCH(
       .eq('id', params.id)
     await supabase.from('mission_logs').insert({
       mission_id: params.id,
-      action:     'auto_convert_to_rem_rel',
-      notes:      `Conversion auto REM -> REM+REL apres saisie adresse de relivraison`,
+      action:     'auto_convert_to_rem_rel', actor_id: (session.user as any)?.id || null,
+      notes:      `Conversion auto REM -> REM+REL apres saisie adresse de relivraison (« ${String(updates.redelivery_address ?? '').slice(0, 80)} »)`,
       metadata:   { trigger: 'address_set', previous_type: data.mission_type },
     })
     ;(data as any).mission_type = 'REM+REL'
