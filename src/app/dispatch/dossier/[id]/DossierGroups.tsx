@@ -341,7 +341,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
 
       {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} rootId={d.root_id} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
       {bureauV2 && fiches[d.root_id] && (
-        <CommunDossier fiche={fiches[d.root_id]} cleManque={!!enteteV2?.d?.reperes?.cleManque} dansLeParc={enteteV2?.d ? (!!enteteV2.d.auParc && !enteteV2.d.sorti) : undefined} idsDossier={d.legs.map(l => l.mission_id)} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
+        <CommunDossier fiche={fiches[d.root_id]} responsable={!!enteteV2?.d?.responsable} cleManque={!!enteteV2?.d?.reperes?.cleManque} dansLeParc={enteteV2?.d ? (!!enteteV2.d.auParc && !enteteV2.d.sorti) : undefined} idsDossier={d.legs.map(l => l.mission_id)} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
           logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
             .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))} />
       )}

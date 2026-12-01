@@ -44,7 +44,7 @@ export default async function DossierPage({ params, searchParams }: { params: { 
     sb.from('users').select('id, name, avatar_url').eq('active', true)
       .or('role.in.(driver,admin,superadmin),roles.ov.{driver,admin,superadmin}').order('name'),
     sb.from('mission_source_catalog').select('key, label, display_color, group_key').eq('active', true).order('label'),
-    u.id ? sb.from('users').select('odoo_api_key').eq('id', u.id).maybeSingle().then(r => r.data) : Promise.resolve(null),
+    u.id ? sb.from('users').select('odoo_api_key, restitution_responsable').eq('id', u.id).maybeSingle().then(r => r.data) : Promise.resolve(null),
   ])
   if (!dossier) redirect('/dispatch')
   const userHasOdooAccess = Boolean((meRow as any)?.odoo_api_key)
@@ -76,6 +76,8 @@ export default async function DossierPage({ params, searchParams }: { params: { 
   const entete = bureauV2
     ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), ref.totals, !!(ref as any).paid || (factures.length > 0 && factures.every(f => f.payee)), sorti, factures, ref.legs).catch(() => null)
     : null
+  // Lever un blocage police = responsables seulement (règle du 28/09/2026) : le dossier montre le bon bouton.
+  if (entete) entete.responsable = !!(meRow as any)?.restitution_responsable
   const vehicule = [dossier.vehicle?.brand, dossier.vehicle?.model].filter(Boolean).join(' ') || null
 
   // ?open=<mission_id> (QR étiquette → gardiennage en cours) ; sinon le dernier groupe.

@@ -19,7 +19,15 @@ const fmtQuand = (iso: string) => new Date(iso).toLocaleString('fr-BE', { timeZo
 const RESOUDRE: Record<string, string> = {
   paiement: 'Encaisser', blocage: 'Demander le déblocage', levee: 'Enregistrer la levée', controle_sortie: 'Voir le contrôle', snc: 'Choisir le scénario',
 }
-function resoudre(id: string, rootId?: string) {
+function resoudre(id: string, rootId?: string, responsable?: boolean) {
+  // Blocage police : un responsable le lève directement dans le bloc Police (Olivier 01/12/2026 : « juste débloquer après
+  // un blocage ») ; les autres demandent le déblocage à la restitution (règle du 28/09/2026).
+  if (id === 'blocage' && responsable) {
+    const el = document.getElementById('bloc-saisie')
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTimeout(() => (el?.querySelector('[data-action="lever-blocage"]') as HTMLButtonElement | null)?.click(), 450)
+    return
+  }
   if ((id === 'paiement' || id === 'blocage') && rootId) { window.location.href = `/restitution/${rootId}`; return }
   const cible = id === 'levee' ? 'bloc-saisie' : id === 'controle_sortie' ? 'bloc-controle' : 'actions-dossier'
   const el = document.getElementById(cible)
@@ -141,10 +149,10 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
                   </>
                   if (c.ok) return <div key={c.id} className="grid grid-cols-[34px_minmax(0,1fr)] gap-3 items-center rounded-xl border px-3 py-2.5 bg-surface-2">{contenu}</div>
                   return (
-                    <button key={c.id} type="button" onClick={() => resoudre(c.id, rootId)}
+                    <button key={c.id} type="button" onClick={() => resoudre(c.id, rootId, d.responsable)}
                       className="w-full text-left grid grid-cols-[34px_minmax(0,1fr)_auto] gap-3 items-center rounded-xl border px-3 py-2.5 min-h-[44px] bg-red-50 border-red-300 dark:bg-red-500/10 dark:border-red-500/50 hover:border-red-500 dark:hover:border-red-400 transition-colors">
                       {contenu}
-                      <span className="text-sm font-bold rounded-lg px-3 py-1.5 bg-[#c0182b] text-white whitespace-nowrap">{RESOUDRE[c.id] || 'Régler'} ›</span>
+                      <span className="text-sm font-bold rounded-lg px-3 py-1.5 bg-[#c0182b] text-white whitespace-nowrap">{c.id === 'blocage' && d.responsable ? 'Lever le blocage' : RESOUDRE[c.id] || 'Régler'} ›</span>
                     </button>
                   )
                 })}

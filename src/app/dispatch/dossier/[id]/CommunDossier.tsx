@@ -128,7 +128,55 @@ function BlocPoliceChamps({ missionId, zone, policier, pv, onSaved }: { missionI
   )
 }
 
-export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque, dansLeParc, idsDossier }: {
+// Blocage police (Olivier 01/12/2026 : « je ne retrouve pas le déblocage sur une fiche ») : même enregistrement que la
+// fiche (bandeau « Bloquée par la police »). Lever = responsables seulement (règle du 28/09/2026) ; les autres demandent
+// le déblocage à la restitution. Ajouter un blocage reste ouvert au module fourrière. Motif facultatif, noté à l'historique.
+function BlocagePolice({ missionId, bloque, responsable, onSaved }: { missionId: string; bloque: boolean; responsable: boolean; onSaved: () => void }) {
+  const [ouvert, setOuvert] = useState(false)
+  const [motif, setMotif] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const valider = async () => {
+    setBusy(true); setErr('')
+    const r = await fetch(`/api/missions/${missionId}/toggle-police-blocked`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ blocked: !bloque, reason: motif.trim() || undefined }) }).catch(() => null)
+    const j = r ? await r.json().catch(() => ({})) : {}
+    setBusy(false)
+    if (r?.ok) { setOuvert(false); setMotif(''); onSaved() } else setErr(j?.error || 'Pas enregistré, réessaie.')
+  }
+  return (
+    <div className={`mt-4 rounded-xl border p-3 ${bloque ? 'bg-amber-50 border-amber-400 dark:bg-amber-500/10 dark:border-amber-500/50' : 'bg-surface-2'}`}>
+      <div className="flex items-start gap-3 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <b className={`block text-sm ${bloque ? 'text-amber-900 dark:text-amber-100' : 'text-ink'}`}>{bloque ? '🚫 Bloqué par la police' : 'Pas de blocage police'}</b>
+          <small className={bloque ? 'text-amber-800 dark:text-amber-200' : 'text-ink-muted'}>
+            {bloque ? 'Le propriétaire doit passer au commissariat avant la restitution.' : 'Si la police demande un blocage après coup, ajoute-le ici.'}
+          </small>
+        </div>
+        {!ouvert && (bloque
+          ? (responsable
+              ? <button type="button" data-action="lever-blocage" onClick={() => setOuvert(true)} className="min-h-[44px] px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Lever le blocage</button>
+              : <a href={`/restitution/${missionId}`} className="min-h-[44px] px-4 rounded-xl border text-ink text-sm font-semibold inline-flex items-center">Demander le déblocage ›</a>)
+          : <button type="button" onClick={() => setOuvert(true)} className="min-h-[44px] px-4 rounded-xl border text-ink text-sm font-semibold">Ajouter un blocage</button>)}
+      </div>
+      {ouvert && (
+        <div className="mt-3 space-y-2">
+          <input value={motif} onChange={e => setMotif(e.target.value)} autoFocus placeholder={bloque ? 'Motif de la levée (facultatif) : ex. passé au commissariat' : 'Motif du blocage (facultatif)'}
+            className="w-full h-11 bg-surface border border-strong rounded-xl px-3 text-ink text-sm outline-none focus:border-brand" />
+          {bloque && <p className="text-xs text-ink-muted">Le véhicule pourra être restitué sans vérification au commissariat.</p>}
+          <div className="flex gap-2 flex-wrap">
+            <button type="button" disabled={busy} onClick={valider} className={`min-h-[44px] px-4 rounded-xl text-white text-sm font-semibold disabled:opacity-50 ${bloque ? 'bg-emerald-600' : 'bg-[#c0182b]'}`}>
+              {busy ? 'Enregistrement…' : bloque ? 'Confirmer la levée' : 'Confirmer le blocage'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => { setOuvert(false); setErr('') }} className="min-h-[44px] px-4 rounded-xl border text-ink text-sm font-semibold">Annuler</button>
+          </div>
+          {err && <p className="text-sm text-red-700 dark:text-red-300">{err}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque, dansLeParc, idsDossier, responsable = false }: {
   fiche: any                     // { mission, parcZoneType } de la fiche racine (load-fiche-props)
   logs: any[]                    // historique de TOUTES les fiches du dossier
   userModules: string[]
@@ -141,6 +189,8 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
   dansLeParc?: boolean
   /** Toutes les fiches du dossier (contacts et mails rattachés à n'importe laquelle). */
   idsDossier?: string[]
+  /** Peut lever un blocage police (responsable de restitution). */
+  responsable?: boolean
 }) {
   const router = useRouter()
   const m = fiche?.mission
@@ -153,7 +203,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
   const saisie = SAISIE.includes(String(m.source || '')) || fiche.parcZoneType === 'saisie'
   // Police : source police, mais aussi toute saisie (fiche reprise d'Odoo rangée en zone de saisie…) ou dès qu'une zone,
   // un policier ou un PV est renseigné (Olivier 30/11/2026 : « mon policier et numéro de PV ne sont plus là »).
-  const police = String(m.source || '').startsWith('police_') || saisie || !!(m.police_zone || m.officer_name || m.police_pv_number)
+  const police = String(m.source || '').startsWith('police_') || saisie || !!(m.police_zone || m.officer_name || m.police_pv_number || m.police_blocked)
   const place = [m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null, m.parc_slot_index != null ? `place ${m.parc_slot_index}` : null].filter(Boolean).join(' · ')
   const refresh = () => router.refresh()
 
@@ -185,6 +235,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
       {police && (
         <Bloc id="bloc-saisie" ico="🚓" titre={saisie ? 'Police et saisie' : 'Police'} teinte="#ff4d5e">
           <BlocPoliceChamps missionId={m.id} zone={m.police_zone || ''} policier={m.officer_name || ''} pv={m.police_pv_number || ''} onSaved={refresh} />
+          {fourriere && (auParc || m.police_blocked) && <BlocagePolice missionId={m.id} bloque={!!m.police_blocked} responsable={responsable} onSaved={refresh} />}
           {saisie && (
             <div className="mt-4 pt-3 border-t">
               <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">⚖️ Réquisitoire, levée, Domaine</p>
