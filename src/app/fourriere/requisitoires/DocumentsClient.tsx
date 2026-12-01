@@ -45,13 +45,13 @@ export default function DocumentsClient({ userRole, userName, userEmail, userMod
         </div>
         {habille && (
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
-            <button onClick={() => setTab('recus')} className={`text-left rounded-2xl px-4 py-3 min-h-[80px] border shadow-sm bg-amber-50 border-amber-300 text-amber-900 ${tab === 'recus' ? 'ring-2 ring-current ring-offset-2 ring-offset-surface' : ''}`}>
+            <button onClick={() => setTab('recus')} className={`text-left rounded-2xl px-4 py-3 min-h-[80px] border shadow-sm bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200 ${tab === 'recus' ? 'ring-2 ring-current ring-offset-2 ring-offset-surface' : ''}`}>
               <b className="block text-3xl font-extrabold leading-none tabular-nums">{pendingCount}</b><span className="text-[13px] font-semibold">Reçus à rattacher</span>
             </button>
-            <button onClick={() => setTab('manquants')} className={`text-left rounded-2xl px-4 py-3 min-h-[80px] border shadow-sm bg-sky-50 border-sky-300 text-sky-900 ${tab === 'manquants' ? 'ring-2 ring-current ring-offset-2 ring-offset-surface' : ''}`}>
+            <button onClick={() => setTab('manquants')} className={`text-left rounded-2xl px-4 py-3 min-h-[80px] border shadow-sm bg-sky-50 dark:bg-sky-500/10 border-sky-300 dark:border-sky-500/40 text-sky-900 dark:text-sky-200 ${tab === 'manquants' ? 'ring-2 ring-current ring-offset-2 ring-offset-surface' : ''}`}>
               <b className="block text-3xl font-extrabold leading-none tabular-nums">{missing}</b><span className="text-[13px] font-semibold">Manquants</span>
             </button>
-            <button onClick={() => setTab('policiers')} className={`text-left rounded-2xl px-4 py-3 min-h-[80px] border shadow-sm bg-amber-100 border-amber-300 text-amber-900 col-span-2 lg:col-span-1 ${tab === 'policiers' ? 'ring-2 ring-current ring-offset-2 ring-offset-surface' : ''}`}>
+            <button onClick={() => setTab('policiers')} className={`text-left rounded-2xl px-4 py-3 min-h-[80px] border shadow-sm bg-amber-100 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200 col-span-2 lg:col-span-1 ${tab === 'policiers' ? 'ring-2 ring-current ring-offset-2 ring-offset-surface' : ''}`}>
               <b className="block text-3xl font-extrabold leading-none tabular-nums">{aEncoder ?? '…'}</b><span className="text-[13px] font-semibold">Policiers à encoder</span>
             </button>
           </div>
@@ -63,7 +63,7 @@ export default function DocumentsClient({ userRole, userName, userEmail, userMod
           <button onClick={() => setTab('manquants')} title="Saisies en parc sans réquisitoire : réclamé au policier (portail, rappels)" className={`px-3 py-1.5 rounded-xl text-sm font-semibold border transition flex items-center gap-1.5 ${tab === 'manquants' ? 'bg-ink text-surface border-ink' : 'bg-surface-2 text-ink-secondary hover:bg-surface-hover'}`}>
             <span className="inline-block w-2 h-2 rounded-full bg-sky-500" />Manquants <span className={tab === 'manquants' ? 'opacity-80' : 'text-ink-faint'}>{missing}</span>
           </button>
-          {noOfficer > 0 && <span className="ml-auto text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">{noOfficer} sans policier identifié</span>}
+          {noOfficer > 0 && <span className="ml-auto text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40">{noOfficer} sans policier identifié</span>}
         </div>
         {!habille && <TabLegend items={[
           { dot: 'bg-amber-500', label: 'Reçus à rattacher', text: 'un document est arrivé (mail), à nous de dire à quelle fiche il va' },

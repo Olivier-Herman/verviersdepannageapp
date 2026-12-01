@@ -128,6 +128,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
             <p className="text-sm text-gray-700 dark:text-ink-secondary mt-1">{d.paiement.detail}</p>
           </div>
         </section>
+          {d.paiement.assistance && <TuilePriseEnCharge p={d.paiement.assistance} />}
           {(d.factures || []).map(f => <TuileFacture key={f.id} f={f} />)}
           {d.auParc && !d.sorti && (
             <section className="rounded-2xl border bg-surface p-4">
@@ -158,6 +159,64 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
 
 // Tuile « Facture » sous le paiement (Olivier 30/11/2026 : « une tuile avec le numéro et les lignes de facture »).
 const eur2 = (n: number) => n.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
+// Prise en charge par l'assistance (Olivier 01/12/2026, 10225900) : le contrat, ses références, le plafond, et qui paie
+// chaque groupe du dossier (A, B, C…). Un dépassement du plafond se voit en rouge.
+function TuilePriseEnCharge({ p }: { p: NonNullable<Donnees['paiement']['assistance']> }) {
+  return (
+    <section className="rounded-2xl border bg-surface p-4 min-w-0">
+      <div className="flex items-start gap-3 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <p className="text-lg tracking-wide text-ink leading-tight" style={VICE}>PRISE EN CHARGE</p>
+          <p className="text-sm text-ink font-semibold mt-0.5">{p.contrat || p.payeur}</p>
+          {p.refs.length > 0 && <p className="text-xs text-ink-muted font-mono mt-0.5 break-all">{p.refs.join(' · ')}</p>}
+        </div>
+        {p.couvert != null && (
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${p.couvert ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'}`}>
+            {p.couvert ? 'Couvert' : 'Non couvert'}
+          </span>
+        )}
+      </div>
+      {p.parts.length > 0 && (
+        <table className="w-full text-sm mt-3">
+          <tbody>
+            {p.parts.map(x => (
+              <tr key={x.libelle + x.qui} className="border-t">
+                <td className="py-1.5 pr-2 align-top whitespace-nowrap">
+                  {x.lettres.map(l => <span key={l} className="inline-grid place-items-center w-6 h-6 mr-1 rounded-md bg-surface-2 border text-xs font-bold text-ink">{l}</span>)}
+                </td>
+                <td className="py-1.5 pr-2 min-w-0">
+                  <span className="text-ink">{x.libelle}</span>
+                  <span className={`block text-xs font-semibold ${x.assistance ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}`}>
+                    {x.assistance ? 'Pris en charge par l’assistance' : `À charge de ${x.qui}`}
+                  </span>
+                </td>
+                <td className="py-1.5 text-right tabular-nums text-ink-secondary whitespace-nowrap align-top">{eur2(x.ttc)} <span className="text-[11px]">TVAC</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {(p.plafondTtc != null || p.preautoriseTtc != null) && (
+        <p className="border-t mt-1 pt-2 text-sm text-ink-secondary">
+          {p.plafondTtc != null && <>Plafond <b className="text-ink">{eur2(p.plafondTtc)}</b> TVAC</>}
+          {p.plafondTtc != null && p.preautoriseTtc != null && ' · '}
+          {p.preautoriseTtc != null && <>pré-autorisé <b className="text-ink">{eur2(p.preautoriseTtc)}</b></>}
+        </p>
+      )}
+      {p.depassement != null && (p.sansAccord ? (
+        <p className="mt-2 rounded-xl px-3 py-2 text-sm bg-amber-50 text-amber-900 border border-amber-300 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/40">
+          Estimation au-dessus du plafond de {eur2(p.depassement)} TVAC : on facture quand même à l’assistance, sans demander d’accord.
+        </p>
+      ) : (
+        <p className="mt-2 rounded-xl px-3 py-2 text-sm font-semibold bg-red-50 text-red-800 border border-red-300 dark:bg-red-500/10 dark:text-red-200 dark:border-red-500/40">
+          Estimation au-dessus du plafond de {eur2(p.depassement)} TVAC : accord de l’assistance à demander avant de facturer.
+        </p>
+      ))}
+      {p.consignes.filter(c => !/^Plafond /i.test(c)).map((c, i) => <p key={i} className="text-xs text-ink-muted mt-1.5">{c}</p>)}
+    </section>
+  )
+}
+
 function TuileFacture({ f }: { f: Donnees['factures'][number] }) {
   const jour = f.date ? new Date(f.date + 'T12:00:00').toLocaleDateString('fr-BE') : null
   return (

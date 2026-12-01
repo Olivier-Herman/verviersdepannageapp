@@ -95,7 +95,7 @@ export default function TouringValiderClient(props: { userRole: string; userName
 
   const FILTERS: { k: F; label: string; cls: string }[] = [
     { k: 'all',    label: 'en attente',      cls: 'bg-surface text-ink' },
-    { k: 'ok',     label: 'd’accord',        cls: 'bg-emerald-50 text-emerald-800' },
+    { k: 'ok',     label: 'd’accord',        cls: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-200' },
     { k: 'verify', label: 'à vérifier',      cls: 'bg-red-50 text-red-800 dark:bg-red-500/15 dark:text-red-200' },
     { k: 'other',  label: 'non rapprochés ou pas encore facturables', cls: 'bg-stone-100 text-stone-700 dark:bg-surface-2 dark:text-ink-secondary' },
   ]
@@ -120,7 +120,7 @@ export default function TouringValiderClient(props: { userRole: string; userName
         </div>
 
         {coupure && (
-          <div role="alert" className="rounded-2xl border border-red-300 bg-red-50 text-red-800 px-4 py-3">
+          <div role="alert" className="rounded-2xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-200 px-4 py-3">
             <b>Connexion à Touring coupée{coupure.depuis ? ` depuis le ${new Date(coupure.depuis).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''} : la liste n'est pas à jour.</b>
             <span className="block text-sm mt-0.5">Touring refuse la connexion de notre serveur (les accès sont bons). Les dossiers arrivés chez Touring depuis n'apparaissent pas ici. Le robot réessaie toutes les 30 minutes{coupure.prochainEssai ? ` (prochain essai à ${new Date(coupure.prochainEssai).toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })})` : ''} ; « Synchroniser » réessaie tout de suite.</span>
           </div>
@@ -142,7 +142,7 @@ export default function TouringValiderClient(props: { userRole: string; userName
               const k = kindOf(r)
               const delta = r.vd_montant != null ? Number(r.montant) - Number(r.vd_montant) : null
               const mx = Math.max(Number(r.montant || 0), Number(r.vd_montant || 0)) || 1
-              const tone = k === 'ok' ? 'border-emerald-300 border-l-emerald-600 bg-gradient-to-r from-emerald-50 dark:from-emerald-500/15 to-surface to-60%'
+              const tone = k === 'ok' ? 'border-emerald-300 dark:border-emerald-500/40 border-l-emerald-600 bg-gradient-to-r from-emerald-50 dark:from-emerald-500/15 to-surface to-60%'
                 : k === 'verify' ? 'border-red-300 border-l-red-600 bg-gradient-to-r from-red-50 dark:from-red-500/15 to-surface to-60%' : 'border-stone-200 border-l-stone-400 bg-stone-50 dark:bg-surface-2 dark:border-default'
               return (
                 <div key={r.id} className={`grid gap-3 items-center border border-l-[8px] rounded-2xl px-4 py-3 grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[32px_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1.7fr)_auto] ${tone}`}>
@@ -152,7 +152,7 @@ export default function TouringValiderClient(props: { userRole: string; userName
                     <div className="text-ink-faint text-xs">{r.commande} · {r.prestation}{r.km > 0 ? ` · ${r.km} km chez Touring` : ''}</div>
                     {r.fiches && r.fiches.length > 0 ? (
                       <div className="text-xs mt-0.5">
-                        {(r.fiche_count || 0) > 1 && <span className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 font-bold mr-1">{r.fiche_count} fiches</span>}
+                        {(r.fiche_count || 0) > 1 && <span className="px-1.5 py-0.5 rounded bg-violet-100 dark:bg-violet-500/15 text-violet-800 dark:text-violet-200 font-bold mr-1">{r.fiche_count} fiches</span>}
                         <span className="text-ink-secondary">{r.fiches.map(f => `#${f.number}${f.montant != null ? ` (${Number(f.montant).toFixed(0)} €)` : ''}`).join(' + ')}</span>
                       </div>
                     ) : r.mission_number ? <div className="text-ink-faint text-xs">VD #{r.mission_number}</div> : null}
@@ -160,7 +160,7 @@ export default function TouringValiderClient(props: { userRole: string; userName
                   <div className="min-w-0"><span className="font-mono font-bold text-[13px] border rounded-md px-1.5 bg-surface">{r.plaque || '—'}</span><div className="text-ink-faint text-xs">{[r.brand, r.model].filter(Boolean).join(' ') || '—'}</div></div>
                   <div className="min-w-0 col-start-2 xl:col-start-auto"><div className="text-ink-secondary text-sm">{r.insurer || '—'}</div><div className="text-ink-faint text-xs">{r.account}</div></div>
                   <div className="min-w-0 col-span-3 xl:col-span-1 space-y-1">
-                    {k === 'ok' && <div className="flex items-center gap-2 flex-wrap"><span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white text-[13px] font-extrabold pl-1.5 pr-2.5 py-0.5"><Check size={14} />D’accord</span><b className="text-lg tabular-nums">{eur(r.montant)}</b>{delta != null && Math.abs(delta) >= 0.005 ? <span className="text-xs text-emerald-800 font-semibold tabular-nums">VD Soft {eur(r.vd_montant)} · {delta > 0 ? '+' : '−'}{eur(Math.abs(delta))}</span> : <span className="text-xs text-ink-faint">Touring = VD Soft</span>}</div>}
+                    {k === 'ok' && <div className="flex items-center gap-2 flex-wrap"><span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white text-[13px] font-extrabold pl-1.5 pr-2.5 py-0.5"><Check size={14} />D’accord</span><b className="text-lg tabular-nums">{eur(r.montant)}</b>{delta != null && Math.abs(delta) >= 0.005 ? <span className="text-xs text-emerald-800 dark:text-emerald-200 font-semibold tabular-nums">VD Soft {eur(r.vd_montant)} · {delta > 0 ? '+' : '−'}{eur(Math.abs(delta))}</span> : <span className="text-xs text-ink-faint">Touring = VD Soft</span>}</div>}
                     {k === 'verify' && <>
                       <div className="flex items-center gap-2 flex-wrap"><span className="inline-flex items-center gap-1 rounded-full bg-red-600 text-white text-[13px] font-extrabold pl-1.5 pr-2.5 py-0.5"><X size={14} />À vérifier</span>{delta != null && <span className="rounded-lg bg-red-600 text-white text-[13px] font-extrabold px-2 py-0.5 tabular-nums">{delta < 0 ? '−' : '+'}{eur(Math.abs(delta))}</span>}</div>
                       {[['Touring', r.montant, 'bg-red-500'], ['VD Soft', r.vd_montant, 'bg-stone-500']].map(([l, v, c]) => (

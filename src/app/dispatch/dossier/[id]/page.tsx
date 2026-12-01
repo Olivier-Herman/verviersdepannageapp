@@ -74,7 +74,7 @@ export default async function DossierPage({ params, searchParams }: { params: { 
   const ref = complet || dossier
   const sorti = ref.legs.some(l => l.kind === 'out' && !l.open)
   const entete = bureauV2
-    ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), ref.totals, !!(ref as any).paid || (factures.length > 0 && factures.every(f => f.payee)), sorti, factures).catch(() => null)
+    ? await lireEnteteV2(sb, dossier.root_id, dossier.legs.map(l => l.mission_id), ref.totals, !!(ref as any).paid || (factures.length > 0 && factures.every(f => f.payee)), sorti, factures, ref.legs).catch(() => null)
     : null
   const vehicule = [dossier.vehicle?.brand, dossier.vehicle?.model].filter(Boolean).join(' ') || null
 

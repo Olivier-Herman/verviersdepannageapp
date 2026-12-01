@@ -73,9 +73,9 @@ function CarteAppels() {
   )
 }
 
-export default function MaJourneeClient({ firstName, dossiers: initial, autoById, comexById, canFacturation, canFourriere, canMails }: {
+export default function MaJourneeClient({ firstName, dossiers: initial, autoById, comexById, canFacturation, canFourriere, canMails, canApporte = canFourriere }: {
   firstName: string; dossiers: Dossier[]; autoById: Record<string, boolean>; comexById: Record<string, ComexInfo>
-  canFacturation: boolean; canFourriere: boolean; canMails: boolean
+  canFacturation: boolean; canFourriere: boolean; canMails: boolean; canApporte?: boolean
 }) {
   const [dossiers, setDossiers] = useState<Dossier[]>(initial)
   const [auto, setAuto] = useState<Record<string, AutoInfo> | undefined>()
@@ -195,7 +195,7 @@ export default function MaJourneeClient({ firstName, dossiers: initial, autoById
                 <g.Icon size={17} />{g.label}
               </button>
             ))}
-            {canFourriere && <Link href="/fourriere/gardiennage/nouveau" className="inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-[13.5px] font-semibold"><Plus size={17} />Véhicule apporté</Link>}
+            {canApporte && <Link href="/fourriere/gardiennage/nouveau" className="inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-[13.5px] font-semibold"><Plus size={17} />Véhicule apporté</Link>}
           </div>
           {gesture && <p className="text-white/80 text-[13px] mt-2">{GESTURES.find(g => g.key === gesture)!.hint} {nq.length < 3 ? 'Tape la plaque du véhicule.' : ''}</p>}
         </div>

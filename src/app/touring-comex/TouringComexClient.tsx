@@ -122,8 +122,8 @@ export default function TouringComexClient(props: {
         {/* Résumé */}
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="px-2.5 py-1 rounded-lg bg-surface border text-ink font-semibold">{counts.total} en attente</span>
-          <span className="px-2.5 py-1 rounded-lg bg-emerald-100 border border-emerald-400 text-emerald-800 font-semibold">🟢 {counts.ok} OK</span>
-          <span className="px-2.5 py-1 rounded-lg bg-red-100 border border-red-300 text-red-800 font-semibold">🔴 {counts.verify} à vérifier</span>
+          <span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-400 text-emerald-800 dark:text-emerald-200 font-semibold">🟢 {counts.ok} OK</span>
+          <span className="px-2.5 py-1 rounded-lg bg-red-100 dark:bg-red-500/15 border border-red-300 dark:border-red-500/40 text-red-800 dark:text-red-200 font-semibold">🔴 {counts.verify} à vérifier</span>
           <span className="px-2.5 py-1 rounded-lg bg-surface-2 border text-ink-secondary font-semibold">⚪ {counts.noMatch} non rapprochés</span>
           {lastSync?.at && <span className="px-2.5 py-1 text-ink-faint">màj {new Date(lastSync.at).toLocaleTimeString('fr-BE')}</span>}
         </div>
@@ -181,7 +181,7 @@ export default function TouringComexClient(props: {
                         <div className="text-ink-faint text-[11px]">{r.commande} · {r.prestation}</div>
                         {r.fiches && r.fiches.length > 0 ? (
                           <div className="text-[11px] mt-0.5">
-                            {(r.fiche_count || 0) > 1 && <span className="px-1.5 py-0.5 rounded bg-purple-600/15 text-purple-500 font-semibold mr-1">🔗 {r.fiche_count} fiches</span>}
+                            {(r.fiche_count || 0) > 1 && <span className="px-1.5 py-0.5 rounded bg-purple-600/15 text-purple-500 dark:text-purple-400 font-semibold mr-1">🔗 {r.fiche_count} fiches</span>}
                             <span className="text-ink-secondary">{r.fiches.map(f => `#${f.number}${f.montant != null ? ` (${Number(f.montant).toFixed(0)}€)` : ''}`).join(' + ')}</span>
                           </div>
                         ) : r.mission_number ? <div className="text-ink-faint text-[11px]">VD #{r.mission_number}</div> : null}
@@ -194,7 +194,7 @@ export default function TouringComexClient(props: {
                       <td className="p-2 text-ink-faint text-[11px]">{r.account}</td>
                       <td className="p-2 text-right font-semibold text-ink tabular-nums">{eur(r.montant)}</td>
                       <td className="p-2 text-right text-ink-secondary tabular-nums">{eur(r.vd_montant)}</td>
-                      <td className={`p-2 text-right tabular-nums font-medium ${delta == null ? 'text-ink-faint' : delta >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                      <td className={`p-2 text-right tabular-nums font-medium ${delta == null ? 'text-ink-faint' : delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                         {delta == null ? '—' : `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}`}
                       </td>
                       <td className="p-2 text-center"><Badge r={r} /></td>

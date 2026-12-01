@@ -56,10 +56,10 @@ const eur = (n: number | null | undefined) =>
 
 const STATUS_CLS: Record<string, string> = {
   draft:     'bg-surface-2 text-ink-muted',
-  published: 'bg-emerald-500/15 text-emerald-600',
-  closed:    'bg-amber-500/15 text-amber-600',
-  awarded:   'bg-blue-500/15 text-blue-600',
-  sold:      'bg-blue-500/15 text-blue-600',
+  published: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  closed:    'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  awarded:   'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+  sold:      'bg-blue-500/15 text-blue-600 dark:text-blue-400',
   withdrawn: 'bg-surface-2 text-ink-muted line-through',
 }
 
@@ -276,7 +276,7 @@ export default function AdminVentesClient({
                     </select></div>
                 </div>
                 {open.destination === 'pieces' && (
-                  <p className="text-xs text-amber-700">
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
                     ⚠ Vendu pour pièces : le véhicule ne peut pas être réimmatriculé et doit suivre la filière
                     des véhicules hors d&apos;usage. À vérifier avant publication.
                   </p>
@@ -376,7 +376,7 @@ export default function AdminVentesClient({
                         <span className="block text-xs text-ink-muted">{b.bidder_email}{b.bidder_phone ? ` · ${b.bidder_phone}` : ''}</span>
                       </span>
                       <span className={`text-[11px] px-2 py-0.5 rounded-full ${
-                        b.confirmed_at ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+                        b.confirmed_at ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}`}>
                         {b.confirmed_at ? 'confirmée' : 'non confirmée'}
                       </span>
                       {open.status !== 'awarded' && open.status !== 'sold' && b.confirmed_at && (
@@ -389,7 +389,7 @@ export default function AdminVentesClient({
                     </div>
                   ))}
                   {open.reserve_price != null && open.bids.best != null && open.bids.best < open.reserve_price && (
-                    <p className="text-xs text-amber-700">
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
                       ⚠ La meilleure offre ({eur(open.bids.best)}) est sous votre prix de réserve ({eur(open.reserve_price)}).
                     </p>
                   )}

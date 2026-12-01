@@ -7,12 +7,27 @@
 //  - paiement : assistance, frais de justice, payé, ou montant à encaisser (les dispatchers voient le tampon et ce montant,
 //    pas le détail des prix — Olivier 29/11).
 import type { FactureDossier } from '@/lib/facturation/paiements'
+import type { DossierLeg } from '@/lib/dossier/build'
 import { etatSortie, estSaisie, levee, type ConditionSortie, type EtatSortie } from '@/lib/parc/etat-sortie'
 import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-control'
 import { nightsBetween } from '@/lib/parc/nights'
 import { KEY_LOCATION_LABELS } from '@/lib/key-location'
 import { assistancePartnerIds } from '@/lib/restitution/server'
 
+/** Prise en charge par l'assistance, lue d'un coup d'œil (Olivier 01/12/2026, 10225900 : « pas assez de visibilité sur la
+ *  prise en charge du premier appel police par l'assistance »). Qui paie quoi, groupe par groupe, et le contrat. */
+export interface PriseEnCharge {
+  payeur: string                         // nom du client du dossier (assistance)
+  contrat: string | null                 // « L'Ardenne Prevoyante · AXA »
+  couvert: boolean | null
+  refs: string[]                         // n° de dossier de l'assistance, référence de mission
+  plafondTtc: number | null
+  preautoriseTtc: number | null
+  consignes: string[]
+  parts: { lettres: string[]; libelle: string; qui: string; assistance: boolean; ttc: number }[]
+  depassement: number | null             // part de l'assistance au-delà du plafond (TVAC)
+  sansAccord: boolean                    // au-delà du plafond, on facture quand même sans demander d'accord (AXA, Olivier 01/12/2026)
+}
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
   /** Factures validées dans l'ERP, avec leurs lignes (tuile « Facture » sous le paiement). */
@@ -24,16 +39,50 @@ export interface EnteteDossierV2 {
   raison: string
   conditions: ConditionSortie[]
   remarques: RemarqueBureau[]
-  paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'a_facturer' | 'du' | 'rien'; titre: string; montant: number | null; detail: string; factures?: FactureDossier[] }
+  paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'a_facturer' | 'du' | 'rien'; titre: string; montant: number | null; detail: string; factures?: FactureDossier[]; assistance?: PriseEnCharge }
   photos: string[]
   /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
   reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; sortie: string | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
   fiche: { libelle: string; valeur: string }[]
 }
 
-export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number; remaining?: number }, paye: boolean, sorti = false, factures: FactureDossier[] = []): Promise<EnteteDossierV2 | null> {
+const NOM_ASSISTANCE: Record<string, string> = { touring: 'Touring', vab: 'VAB', axa: 'AXA', allianz: 'Allianz', ima: 'IMA' }
+const LIBELLE_GROUPE: Record<string, string> = { rem: 'Remorquage', gard: 'Gardiennage', rel: 'Relivraison', out: 'Sortie' }
+const arrondi = (n: number) => Math.round(n * 100) / 100
+
+/** Qui paie quoi : chaque groupe A, B, C… va à l'assistance (client du dossier, ou rien de précisé sur le groupe) ou à
+ *  son propre client (gardiennage au propriétaire…). Montants = estimation TVAC du dossier. Le contrat vient de la fiche. */
+export function priseEnCharge(m: any, legs: DossierLeg[]): PriseEnCharge {
+  const c = m.assistance_contrat || null
+  const nomContrat = c ? [c.nom, c.assistance && NOM_ASSISTANCE[c.assistance] && NOM_ASSISTANCE[c.assistance] !== c.nom ? NOM_ASSISTANCE[c.assistance] : null].filter(Boolean).join(' · ') : null
+  // « Autres » (client générique des accidents repris par une assistance) ne dit rien : le contrat le remplace.
+  const payeur = nomContrat || m.billed_to_name || 'l’assistance'
+  const parts: PriseEnCharge['parts'] = []
+  for (const l of legs) {
+    if (l.nothing_to_bill) continue
+    const assistance = !l.billed_to_id || l.billed_inherited || Number(l.billed_to_id) === Number(m.billed_to_id)
+    const qui = assistance ? payeur : (l.billed_to_name || 'le client')
+    const libelle = LIBELLE_GROUPE[l.kind] || l.title
+    const ttc = arrondi((l.amount_htva || 0) * 1.21)
+    const p = parts.find(x => x.libelle === libelle && x.qui === qui)
+    if (p) { p.lettres.push(l.letter); p.ttc = arrondi(p.ttc + ttc) } else parts.push({ lettres: [l.letter], libelle, qui, assistance, ttc })
+  }
+  const partAss = parts.filter(p => p.assistance).reduce((t, p) => t + p.ttc, 0)
+  const plafond = c?.plafond_ttc != null ? Number(c.plafond_ttc) : null
+  const refs = Array.from(new Set([c?.dossier, m.axa_mission_order_id, ...(String(m.dossier_number || '').split('/').map((s: string) => s.trim()))]
+    .filter((s: any) => s && !/^ACC-/i.test(String(s))))) as string[]
+  return {
+    payeur, contrat: nomContrat || null, couvert: c?.couvert ?? null, refs,
+    plafondTtc: plafond, preautoriseTtc: c?.preautorise_ttc != null ? Number(c.preautorise_ttc) : null,
+    consignes: Array.isArray(c?.consignes) ? c.consignes : [],
+    sansAccord: c?.assistance === 'axa',
+    parts, depassement: plafond != null && partAss > plafond + 0.005 ? arrondi(partAss - plafond) : null,
+  }
+}
+
+export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[], totaux: { due_tvac: number; collected: number; remaining?: number }, paye: boolean, sorti = false, factures: FactureDossier[] = [], legs: DossierLeg[] = []): Promise<EnteteDossierV2 | null> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, status, source, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name, billed_to_id, billed_to_name, zone_t_at')
+    .select('id, status, source, assistance_contrat, axa_mission_order_id, dossier_number, saisie_motif_code, police_blocked, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, snc_scenario, driver_photos, client_name, parc_zone_key, parc_row_number, parc_slot_index, parked_at, received_at, incident_city, vehicle_vin, key_location, saisie_key_hook, police_zone, officer_name, billed_to_id, billed_to_name, zone_t_at')
     .eq('id', rootId).maybeSingle()
   if (!m) return null
   const ids = missionIds.length ? missionIds : [rootId]
@@ -81,7 +130,21 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   // n° de dossier passent à l'assistance — le payeur fait donc foi, comme pour la restitution (assistancePartnerIds).
   else if ((isAssistanceSource(m.source) && !/^(legacy|fourriere|garage|unknown)/.test(String(m.source || '')))
     || (m.billed_to_id && (await assistancePartnerIds(sb)).has(Number(m.billed_to_id))))
-    paiement = { genre: 'assistance', titre: 'ASSISTANCE', montant: null, detail: `Pris en charge par ${m.billed_to_id && !isAssistanceSource(m.source) && m.billed_to_name ? m.billed_to_name : 'l’assistance'} : rien à réclamer au client.` }
+  {
+    const pec = priseEnCharge(m, legs)
+    const client = pec.parts.filter(p => !p.assistance && p.ttc > 0.005)
+    const nomAss = m.billed_to_id && !isAssistanceSource(m.source) && m.billed_to_name ? m.billed_to_name : 'l’assistance'
+    // L'assistance ne prend en charge que ses groupes (le premier appel police) : un gardiennage facturé au propriétaire
+    // reste dû par lui et se paie avant la sortie (Olivier 01/12/2026, 10225900 : « assistance pour le premier appel
+    // police oui, mais pas pour le gardiennage »).
+    const duClient = arrondi(client.reduce((t, p) => t + p.ttc, 0) - (totaux.collected || 0))
+    const partAss = pec.parts.filter(p => p.assistance).map(p => `${p.libelle.toLowerCase()} (${p.lettres.join(', ')})`).join(' et ')
+    paiement = client.length && duClient > 0.005
+      ? { genre: 'du', titre: 'NON PAYÉ', montant: duClient, assistance: pec,
+          detail: `${client.map(p => `${p.libelle} (${p.lettres.join(', ')})`).join(' et ')} à charge de ${Array.from(new Set(client.map(p => p.qui))).join(', ')}${partAss ? ` ; ${partAss} pris en charge par ${pec.contrat || nomAss}` : ''}.` }
+      : { genre: 'assistance', titre: 'ASSISTANCE', montant: null, assistance: pec,
+          detail: `Pris en charge par ${pec.contrat || nomAss} : rien à réclamer au client.` }
+  }
   // Garage payeur (Car Avenue, EBAC, Centracar… : sources « garage » hors « clients du garage » qui paient sur place) :
   // le dossier se facture au garage, rien à encaisser (Olivier 30/11/2026, 10240330 : « non payé, à facturer et pas à
   // encaisser »). La famille vient du catalogue des sources (étiquette encaissement_chauffeur), pas d'une liste en dur.

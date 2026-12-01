@@ -250,7 +250,7 @@ export default function DestructionClient({ userRole, userName, userEmail, userM
 
           {/* Relevé commune : AVP déjà mis en épave par une autre porte (préversion) */}
           {releveCommune && pending.length > 0 && (
-            <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2 text-amber-900">
+            <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 rounded-2xl p-3 space-y-2 text-amber-900 dark:text-amber-200">
               <p className="text-sm font-bold">{pending.length} AVP déjà mis en épave, à déclarer dans le relevé de la commune</p>
               <p className="text-xs">Sortis par un autre bouton (fiche, relevé sans étiquette). Ils partent dans le prochain relevé avec leur vraie date de sortie ; ils ne sont pas ressortis du parc.</p>
               <div className="divide-y divide-amber-200">
