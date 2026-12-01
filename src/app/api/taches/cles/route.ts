@@ -46,7 +46,11 @@ export async function GET() {
       rangement: r.status === 'done' ? (r.answers?.hook ? `crochet n° ${r.answers.hook}` : KEY_LOCATION_LABELS[r.answers?.to] || r.answers?.to || '—') : null,
     }
   })
-  return NextResponse.json({ todo: rows.filter(r => r.status === 'todo'), done: rows.filter(r => r.status === 'done') })
+  // Tâches fermées toutes seules (véhicule sorti du parc, doublon d'une fiche du même dossier) : rien à montrer
+  // dans « rangées » (Olivier 01/12/2026).
+  const autoFermee = (r: any) => ['sortie', 'doublon'].includes(String(r.answers?.to || ''))
+  const doneIds = new Set((runs || []).filter((r: any) => r.status === 'done' && !autoFermee(r)).map((r: any) => r.mission_id))
+  return NextResponse.json({ todo: rows.filter(r => r.status === 'todo'), done: rows.filter(r => r.status === 'done' && doneIds.has(r.missionId)) })
 }
 
 export async function POST(req: Request) {
@@ -59,10 +63,14 @@ export async function POST(req: Request) {
   if (body.answer === 'hook' && !hook) return NextResponse.json({ error: 'N° de crochet manquant' }, { status: 400 })
   const sb = createAdminClient()
   const now = new Date().toISOString()
-  const { error } = await sb.from('incoming_missions').update({
-    key_location: to, saisie_key_hook: hook || null, keys_digibox_slot: null, updated_at: now,
-  }).eq('id', body.missionId)
+  const maj = { key_location: to, saisie_key_hook: hook || null, keys_digibox_slot: null, updated_at: now }
+  const { error } = await sb.from('incoming_missions').update(maj).eq('id', body.missionId)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  // Même clé sur les autres fiches du dossier (relivraison, gardiennage qui l'avaient recopiée) : rangée partout,
+  // sinon elles la montreraient encore « en digibox » (Olivier 01/12/2026).
+  const { data: fiches } = await sb.rpc('dossier_fiche_ids', { p_id: body.missionId })
+  const autres = ((fiches as any[]) || []).map(x => typeof x === 'string' ? x : x?.dossier_fiche_ids).filter((id: string) => id && id !== body.missionId)
+  if (autres.length) await sb.from('incoming_missions').update(maj).in('id', autres).like('key_location', 'digibox%')
   await sb.from('mission_logs').insert({
     mission_id: body.missionId, actor_id: acc.userId, action: 'key_location',
     notes: `Clé récupérée en digibox et rangée : ${hook ? `crochet n° ${hook}` : KEY_LOCATION_LABELS[to] || to}`,
