@@ -252,6 +252,10 @@ export default function BoardingLogClient() {
                       {m.city && <span className="bl-town">{m.city}</span>}
                       {m.sourceLabel && <span className="bl-tag">{m.sourceLabel}</span>}
                     </div>
+                    {/* Adresse vers laquelle il roule au moment T (Olivier 01/12/2026) : le lieu, puis la destination une fois chargé. */}
+                    {m.cap && <div className="bl-cap" title={m.cap.adresse}>
+                      <span className="bl-cap-k">{m.statusLabel === 'Sur place' ? 'Sur place' : m.cap.vers === 'destination' ? 'Vers la destination' : 'Vers le lieu'}</span>{m.cap.adresse}
+                    </div>}
                   </div>
                   <div className="bl-right">
                     {m.pausedAt ? <>
@@ -438,6 +442,8 @@ body { margin:0; background:#E6EBF2; color:#111820;
 .bl-mid { min-width:0; }
 .bl-veh { font-size:1em; font-weight:600; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bl-meta { display:flex; align-items:center; gap:.5em; margin-top:.16em; flex-wrap:wrap; }
+.bl-cap { margin-top:.25em; font-size:.78em; color:#3F4B5A; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.bl-cap-k { font-size:.82em; text-transform:uppercase; letter-spacing:.06em; color:#96A4B4; margin-right:.5em; }
 .bl-who { display:flex; align-items:center; gap:.4em; font-size:.82em; color:#39485A; font-weight:600; }
 .bl-face { font-size:.62em; width:1.9em; height:1.9em; border-radius:50%; background:var(--sc); color:#fff;
   font-weight:800; display:grid; place-items:center; flex:0 0 auto; }
@@ -606,6 +612,8 @@ body:has(.vice) { background:#0D0716; color:#F4ECFF; }
 .vice .bl-veh { color:var(--v-txt); }
 .vice .bl-who { color:var(--v-txt2); }
 .vice .bl-town { color:var(--v-txt3); }
+.vice .bl-cap { color:var(--v-txt2, #C8C0E0); }
+.vice .bl-cap-k { color:var(--v-txt3); }
 .vice .bl-tag { background:color-mix(in srgb, var(--sc) 20%, transparent); color:color-mix(in srgb, var(--sc) 40%, #fff); }
 .vice .bl-timer { color:var(--v-txt2); } .vice .bl-timer.amber { color:var(--v-jaune); } .vice .bl-timer.red { color:var(--v-rouge); } .vice .bl-timer.orange { color:var(--v-orange); }
 .vice .bl-mission.paused { outline-color:var(--v-orange); background:rgba(255,138,61,.10); }
