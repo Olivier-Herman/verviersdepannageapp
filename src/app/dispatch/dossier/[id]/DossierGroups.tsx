@@ -419,6 +419,10 @@ function ChampsCommuns({ d, leg, shared, onChanged }: { d: Dossier; leg: Dossier
       <div className={L}><dt className="text-ink-muted">Relivraison</dt><dd className="flex flex-wrap items-center gap-2">
         <EditableAddress value={leg.redelivery_address} field="redelivery" missionId={d.root_id} gmKey={shared.googleMapsKey} onSaved={onChanged} placeholder="adresse de relivraison à définir" />
         <RelivrerFromDossier d={d} leg={leg} gmKey={shared.googleMapsKey} onDone={onChanged} /></dd></div>
+      {/* Remarque écrite depuis le bloc commun, sur la fiche de départ (Olivier 01/12/2026) : elle s'affiche dans l'encadré
+          orange des remarques du bureau, en haut du dossier, et sur la fiche. */}
+      <div className={L}><dt className="text-ink-muted">Remarques</dt><dd className="min-w-0">
+        <AddRemarkInline missionId={d.root_id} onAdded={onChanged} /></dd></div>
     </div>
   )
 }

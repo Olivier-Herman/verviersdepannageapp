@@ -17,6 +17,7 @@ import { useEndFinishedLiveActivities } from '@/hooks/useEndFinishedLiveActiviti
 import NotificationBanner from './NotificationBanner'
 import BlockingNotificationModal from './BlockingNotificationModal'
 import AppelEntrantBandeau from './AppelEntrantBandeau'
+import AppelEnCours from './AppelEnCours'
 import VetementsSamModal from '@/components/vetements/VetementsSamModal'
 
 interface NotifEvent {
@@ -236,6 +237,7 @@ export default function NotificationsProvider({
       })()}
       {/* Appel entrant d'un service : grand bandeau qui reste jusqu'à ce qu'on le traite (Olivier 25/11/2026) */}
       <AppelEntrantBandeau appels={pending.filter(n => n.notif_type === 'appel_entrant').slice().reverse()} onDone={markRead} />
+      <AppelEnCours />
       {/* Stack de bandeaux : top-right, plus recente en haut */}
       {pending.some(n => !n.payload?.data?.modal && n.notif_type !== 'appel_entrant') && (
         <div className="fixed top-4 right-4 z-[300] flex flex-col gap-2 pointer-events-none max-w-sm w-full sm:max-w-md">
