@@ -266,7 +266,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
 
       {/* Contacts, interactions et appels réunis (Olivier 30/11). */}
       <Bloc ico="📇" titre="Contacts, appels et interactions" teinte="#3dff8a">
-        <FicheContactsPanel missionId={m.id} autresIds={idsDossier} />
+        <FicheContactsPanel missionId={m.id} autresIds={idsDossier} onNote={refresh} />
         <div className="mt-4 pt-3 border-t">
           <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">📞 Appels</p>
           <AppelsFiche missionId={m.id} />

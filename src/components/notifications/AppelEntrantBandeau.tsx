@@ -5,6 +5,7 @@
 // Les autres notifications gardent le petit bandeau en haut à droite.
 import { useEffect, useState } from 'react'
 import { Phone, FolderOpen, Search, Plus, X, List } from 'lucide-react'
+import { retenirAppelPris } from './AppelEnCours'
 
 interface Appel {
   id: string
@@ -37,6 +38,10 @@ export default function AppelEntrantBandeau({ appels, onDone }: { appels: Appel[
   // Prendre l'appel (tout bouton sauf « Fermer ») le retire aussi des écrans des autres personnes prévenues.
   // On quitte la page : l'envoi est fait de façon à survivre au changement de page, sinon le bandeau reviendrait.
   const aller = (id: string, url: string) => {
+    // Pastille « En appel » chez la personne qui prend l'appel : à la fin, elle propose un résumé (Olivier 01/12/2026).
+    const a = appels.find(x => x.id === id)
+    const num = String(a?.payload?.data?.numero || '')
+    retenirAppelPris({ notifId: id, numero: /^\+?\d{6,}$/.test(num) ? num : '', missionId: a?.payload?.mission_id || null, depuis: Date.now(), titre: a?.payload?.title || '' })
     try { fetch('/api/telephonie/pris', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notif_id: id }) }).catch(() => {}) } catch {}
     void onDone(id); window.location.href = url
   }

@@ -54,12 +54,14 @@ function fmtDate(iso: string): string {
 }
 
 export default function FicheContactsPanel({
-  missionId, onCountChange, autresIds,
+  missionId, onCountChange, autresIds, onNote,
 }: {
   missionId: string
   onCountChange?: (n: number) => void
   /** Dossier : les autres fiches dont on montre aussi les interactions (mails rattachés à la fiche de dépannage…). */
   autresIds?: string[]
+  /** Une note vient d'être ajoutée (le dossier relit son historique). */
+  onNote?: () => void
 }) {
   const [contacts, setContacts]         = useState<Contact[]>([])
   const [interactions, setInteractions] = useState<Interaction[]>([])
@@ -105,7 +107,7 @@ export default function FicheContactsPanel({
     if (ok) setEditing(null)
   }
   const delContact = async (id: string) => { if (confirm('Supprimer ce contact ?')) await post({ action: 'delete_contact', contact_id: id }) }
-  const addNote = async () => { if (!note.trim()) return; if (await post({ action: 'add_note', note })) setNote('') }
+  const addNote = async () => { if (!note.trim()) return; if (await post({ action: 'add_note', note })) { setNote(''); onNote?.() } }
 
   return (
     <div className="bg-surface border rounded-2xl p-5 md-card-enter">

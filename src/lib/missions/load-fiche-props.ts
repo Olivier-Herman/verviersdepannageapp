@@ -29,11 +29,20 @@ export async function loadMissionFiche(missionId: string): Promise<MissionFicheD
 
   await ensureTouringDepartDepot(supabase, mission)
 
-  const { data: logs } = await supabase
+  const { data: logs0 } = await supabase
     .from('mission_logs')
     .select('*, actor:users!actor_id(name)')
     .eq('mission_id', missionId)
     .order('created_at', { ascending: false })
+  // Notes écrites dans « Contacts, appels et interactions » : elles entrent dans l'historique de la fiche et du dossier
+  // (Olivier 01/12/2026). Lues à part (table des interactions), mêlées aux événements par date.
+  const { data: notesFiche } = await supabase.from('fiche_interactions')
+    .select('id, note, started_at, created_at, handler:users!handled_by(name)')
+    .eq('mission_id', missionId).eq('type', 'note').not('note', 'is', null).limit(200)
+  const logs = [...(logs0 || []), ...((notesFiche || []) as any[]).map(n => ({
+    id: `note-${n.id}`, mission_id: missionId, action: 'note_interaction', notes: `📝 Note : ${String(n.note).trim()}`,
+    created_at: n.started_at || n.created_at, actor: n.handler ? { name: n.handler.name } : null,
+  }))].sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))
 
   const { data: activeAttempt } = await supabase
     .from('dispatch_attempts_log')
