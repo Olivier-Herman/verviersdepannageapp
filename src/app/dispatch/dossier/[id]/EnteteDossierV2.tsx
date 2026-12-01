@@ -203,11 +203,15 @@ function TuilePriseEnCharge({ p }: { p: NonNullable<Donnees['paiement']['assista
           {p.preautoriseTtc != null && <>pré-autorisé <b className="text-ink">{eur2(p.preautoriseTtc)}</b></>}
         </p>
       )}
-      {p.depassement != null && (
+      {p.depassement != null && (p.sansAccord ? (
+        <p className="mt-2 rounded-xl px-3 py-2 text-sm bg-amber-50 text-amber-900 border border-amber-300 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/40">
+          Estimation au-dessus du plafond de {eur2(p.depassement)} TVAC : on facture quand même à l’assistance, sans demander d’accord.
+        </p>
+      ) : (
         <p className="mt-2 rounded-xl px-3 py-2 text-sm font-semibold bg-red-50 text-red-800 border border-red-300 dark:bg-red-500/10 dark:text-red-200 dark:border-red-500/40">
           Estimation au-dessus du plafond de {eur2(p.depassement)} TVAC : accord de l’assistance à demander avant de facturer.
         </p>
-      )}
+      ))}
       {p.consignes.filter(c => !/^Plafond /i.test(c)).map((c, i) => <p key={i} className="text-xs text-ink-muted mt-1.5">{c}</p>)}
     </section>
   )

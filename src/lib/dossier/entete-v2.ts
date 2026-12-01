@@ -26,6 +26,7 @@ export interface PriseEnCharge {
   consignes: string[]
   parts: { lettres: string[]; libelle: string; qui: string; assistance: boolean; ttc: number }[]
   depassement: number | null             // part de l'assistance au-delà du plafond (TVAC)
+  sansAccord: boolean                    // au-delà du plafond, on facture quand même sans demander d'accord (AXA, Olivier 01/12/2026)
 }
 export interface RemarqueBureau { texte: string; auteur: string; quand: string; facturation: boolean }
 export interface EnteteDossierV2 {
@@ -74,6 +75,7 @@ export function priseEnCharge(m: any, legs: DossierLeg[]): PriseEnCharge {
     payeur, contrat: nomContrat || null, couvert: c?.couvert ?? null, refs,
     plafondTtc: plafond, preautoriseTtc: c?.preautorise_ttc != null ? Number(c.preautorise_ttc) : null,
     consignes: Array.isArray(c?.consignes) ? c.consignes : [],
+    sansAccord: c?.assistance === 'axa',
     parts, depassement: plafond != null && partAss > plafond + 0.005 ? arrondi(partAss - plafond) : null,
   }
 }
