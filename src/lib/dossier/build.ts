@@ -830,7 +830,12 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
     const { data: us3 } = await sb.from('users').select('id, name').in('id', outActors.filter(a => !nameById[a]))
     for (const u of us3 || []) nameById[(u as any).id] = (u as any).name
   }
-  const sortie = (outLogs || []).find((l: any) => l.action !== 'levee_saisie')
+  // Un « sans frais » posé depuis le dossier (gardiennage offert, intervention non facturée) n'est PAS une sortie : seul
+  // celui de la restitution l'est, ou un véhicule qui n'est plus au parc (Olivier 01/12/2026, 2HSA883 : « au parc zone L
+  // au-dessus et un grand bandeau Sorti du parc = incohérence » après « Pas de gardiennage » mis par Momo).
+  const encoreAuParc = root.status === 'parked' || [...legRows].some((r: any) => !r.dossier_leg && r.status === 'parked')
+  const sortie = (outLogs || []).find((l: any) => l.action !== 'levee_saisie'
+    && (l.action !== 'no_charge' || !encoreAuParc || /\(restitution/.test(String(l.notes || ''))))
   if (sortie || root.scratched_at) {
     const l: any = sortie
     const mode = l?.action === 'restituted_invoice' ? 'Restitution facturée' : l?.action === 'restituted_driver_cash' ? 'Restitution encaissée' : l?.action === 'no_charge' ? 'Restitution sans frais' : 'Destruction (épave)'

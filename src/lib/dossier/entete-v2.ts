@@ -44,6 +44,8 @@ export interface EnteteDossierV2 {
   /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
   reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; sortie: string | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
   fiche: { libelle: string; valeur: string }[]
+  /** La personne qui regarde peut lever un blocage police (responsable de restitution). Posé par la page. */
+  responsable?: boolean
 }
 
 const NOM_ASSISTANCE: Record<string, string> = { touring: 'Touring', vab: 'VAB', axa: 'AXA', allianz: 'Allianz', ima: 'IMA' }
