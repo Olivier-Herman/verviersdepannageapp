@@ -69,7 +69,7 @@ export default function ParcRelivraisonButton() {
 
       {ouvert && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-surface w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[85vh] flex flex-col">
+          <div className="bg-surface w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[85dvh] flex flex-col">
             <div className="px-5 pt-4 pb-3 border-b border flex items-center justify-between flex-shrink-0">
               <div>
                 <p className="text-ink font-bold">🅿️ Parc de relivraison</p>

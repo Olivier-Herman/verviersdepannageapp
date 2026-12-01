@@ -328,6 +328,9 @@ body {
   html.vd-tabbar .fixed.bottom-6:not(.vd-tabbar-el) { bottom: calc(var(--vd-tabbar-h, 0px) + 1.5rem); }
   html.vd-tabbar .fixed.bottom-4:not(.vd-tabbar-el) { bottom: calc(var(--vd-tabbar-h, 0px) + 1rem); }
   html.vd-tabbar .fixed.bottom-5:not(.vd-tabbar-el) { bottom: calc(var(--vd-tabbar-h, 0px) + 1.25rem); }
+  /* Fenêtres et panneaux plein écran (« Parc de relivraison »…) : ils s'arrêtent au-dessus de la barre du bas,
+     sinon leur dernière ligne passait dessous (Olivier 01/12/2026). */
+  html.vd-tabbar .fixed.inset-0:not(.vd-tabbar-el) { bottom: var(--vd-tabbar-h, 0px); }
 }
 
 /* Écrans de Réglages (Olivier 11/11/2026) : le titre de l'écran est dans le bandeau de couleur
