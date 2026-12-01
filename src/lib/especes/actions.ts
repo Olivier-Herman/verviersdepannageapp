@@ -14,7 +14,21 @@ import bcrypt from 'bcryptjs'
 import { createAdminClient } from '@/lib/supabase'
 import { getBusinessList, getBusinessText } from '@/lib/settings/business'
 import { encodeCashLine, scradaConfigured } from './scrada'
-import { copieLivreHoos } from './hoos-caisse'
+import { copieLivreHoos, ecrireLivreHoos } from './hoos-caisse'
+
+// Caisse où s'encodent les espèces : Scrada tant qu'il est actif (copie dans HOOS), sinon HOOS seul, devenu la caisse
+// officielle le 01/12/2026 (Olivier). Sans l'un ni l'autre, rien ne s'encode.
+async function modeCaisse(): Promise<'scrada' | 'hoos' | null> {
+  if ((await getBusinessText('especes_scrada_actif').catch(() => 'non')).toLowerCase() === 'oui' && scradaConfigured()) return 'scrada'
+  if ((await getBusinessText('especes_hoos_caisse_actif').catch(() => 'non')).toLowerCase() === 'oui') return 'hoos'
+  return null
+}
+async function encoderEnCaisse(mode: 'scrada' | 'hoos', it: any, when: string, typeId: string): Promise<string | null> {
+  if (mode === 'hoos') return ecrireLivreHoos(it, when)
+  const id = await encodeCashLine(it, when, typeId)
+  await copieLivreHoos(it, when)   // double tenue tant que Scrada est actif : jamais bloquant
+  return id || null
+}
 import { sendPushToUsers } from '@/lib/push'
 
 const TZ = 'Europe/Brussels'
@@ -136,9 +150,9 @@ export async function adminEncodeFourriere(userId: string, ids: number[], pin: s
   const err = await checkPin(userId, pin)
   if (err) return { ok: false, error: err }
   const sb = createAdminClient()
-  const scradaOn = (await getBusinessText('especes_scrada_actif').catch(() => 'non')).toLowerCase() === 'oui' && scradaConfigured()
-  if (!scradaOn) return { ok: false, error: 'L’encodage dans la caisse est coupé (réglage « Espèces → Scrada »).' }
-  const typeId = await getBusinessText('scrada_type_paiement_client')
+  const mode = await modeCaisse()
+  if (!mode) return { ok: false, error: 'L’encodage dans la caisse est coupé (réglages « Espèces »).' }
+  const typeId = mode === 'scrada' ? await getBusinessText('scrada_type_paiement_client') : ''
   const { data: items } = await sb.from('cash_handover_items').select('*').in('odoo_payment_id', ids).eq('journal', 'FOU1').eq('status', 'pending')
   const out = { ok: true, confirmed: 0, encoded: 0, errors: [] as string[] }
   for (const it of items || []) {
@@ -149,13 +163,12 @@ export async function adminEncodeFourriere(userId: string, ids: number[], pin: s
     if (!claimed?.length) continue
     out.confirmed++
     try {
-      const lineId = await encodeCashLine(it, now, typeId)
+      const lineId = await encoderEnCaisse(mode, it, now, typeId)
       await sb.from('cash_handover_items').update({ status: 'encoded', encoded_at: new Date().toISOString(), scrada_line_id: lineId || null, last_error: null }).eq('odoo_payment_id', it.odoo_payment_id)
       out.encoded++
-      await copieLivreHoos(it, now)   // essai livre de caisse HOOS : jamais bloquant
     } catch (e: any) {
       await sb.from('cash_handover_items').update({ last_error: String(e?.message || e).slice(0, 300) }).eq('odoo_payment_id', it.odoo_payment_id)
-      out.errors.push(`${it.payment_name} : Scrada — ${e?.message || e}`)
+      out.errors.push(`${it.payment_name} : caisse — ${e?.message || e}`)
     }
   }
   return out
@@ -167,8 +180,8 @@ export async function momoConfirm(userId: string, ids: number[], pin: string): P
   if (pinErr) return { ok: false, error: pinErr }
   const sb = createAdminClient()
   const receiver = await getBusinessText('especes_receveur_user_id')
-  const scradaOn = (await getBusinessText('especes_scrada_actif').catch(() => 'non')).toLowerCase() === 'oui' && scradaConfigured()
-  const typeId = scradaOn ? await getBusinessText('scrada_type_paiement_client') : ''
+  const mode = await modeCaisse()
+  const typeId = mode === 'scrada' ? await getBusinessText('scrada_type_paiement_client') : ''
   const { data: items } = await sb.from('cash_handover_items').select('*').in('odoo_payment_id', ids).in('status', ['requested', 'transferred'])
   const out = { ok: true, confirmed: 0, encoded: 0, errors: [] as string[] }
   for (const it of items || []) {
@@ -185,15 +198,14 @@ export async function momoConfirm(userId: string, ids: number[], pin: string): P
     await sb.from('cash_handover_items').update({ status: 'confirmed', confirmed_at: now, confirmed_by: userId, cash_transfer_id: transferId, next_show_at: null, updated_at: now }).eq('odoo_payment_id', it.odoo_payment_id)
     out.confirmed++
     // 2. Scrada (date du jour, « Validation Momo du … »).
-    if (scradaOn) {
+    if (mode) {
       try {
-        const lineId = await encodeCashLine(it, now, typeId)
+        const lineId = await encoderEnCaisse(mode, it, now, typeId)
         await sb.from('cash_handover_items').update({ status: 'encoded', encoded_at: new Date().toISOString(), scrada_line_id: lineId || null, last_error: null }).eq('odoo_payment_id', it.odoo_payment_id)
         out.encoded++
-        await copieLivreHoos(it, now)   // essai livre de caisse HOOS : jamais bloquant
       } catch (e: any) {
         await sb.from('cash_handover_items').update({ last_error: String(e?.message || e).slice(0, 300) }).eq('odoo_payment_id', it.odoo_payment_id)
-        out.errors.push(`${it.payment_name} : Scrada — ${e?.message || e}`)
+        out.errors.push(`${it.payment_name} : caisse — ${e?.message || e}`)
       }
     }
   }
@@ -205,19 +217,18 @@ export async function momoConfirm(userId: string, ids: number[], pin: string): P
  *  échec peut avoir écrit quand même, elle reste à vérifier à la main (visible chez Olivier). */
 export async function encodeConfirmedBacklog(): Promise<{ encoded: number; errors: string[] }> {
   const out = { encoded: 0, errors: [] as string[] }
-  const on = (await getBusinessText('especes_scrada_actif').catch(() => 'non')).toLowerCase() === 'oui' && scradaConfigured()
-  if (!on) return out
+  const mode = await modeCaisse()
+  if (!mode) return out
   const sb = createAdminClient()
-  const typeId = await getBusinessText('scrada_type_paiement_client')
+  const typeId = mode === 'scrada' ? await getBusinessText('scrada_type_paiement_client') : ''
   const { data } = await sb.from('cash_handover_items').select('*').eq('status', 'confirmed').is('last_error', null).is('scrada_line_id', null).order('odoo_payment_id').limit(10)
   for (const it of data || []) {
     try {
-      const lineId = await encodeCashLine(it, it.confirmed_at, typeId)
+      const lineId = await encoderEnCaisse(mode, it, it.confirmed_at, typeId)
       await sb.from('cash_handover_items').update({ status: 'encoded', encoded_at: new Date().toISOString(), scrada_line_id: lineId || null, last_error: null }).eq('odoo_payment_id', it.odoo_payment_id).eq('status', 'confirmed')
       out.encoded++
-      await copieLivreHoos(it, it.confirmed_at)   // essai livre de caisse HOOS : jamais bloquant
     } catch (e: any) {
-      await sb.from('cash_handover_items').update({ last_error: `Scrada — ${String(e?.message || e).slice(0, 280)}` }).eq('odoo_payment_id', it.odoo_payment_id)
+      await sb.from('cash_handover_items').update({ last_error: `Caisse — ${String(e?.message || e).slice(0, 280)}` }).eq('odoo_payment_id', it.odoo_payment_id)
       out.errors.push(`${it.payment_name} : ${e?.message || e}`)
     }
   }
