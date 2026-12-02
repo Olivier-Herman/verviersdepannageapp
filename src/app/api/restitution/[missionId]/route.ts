@@ -357,6 +357,14 @@ async function handlePOST(req: Request, { params }: { params: { missionId: strin
         for (const p of ['dep', 'avant', 'apres'] as Poste[]) if (['client', 'parquet', 'fdj'].includes(s[p])) clean[p] = s[p]
         await ensure(); await upd({ split: clean })
         await logRestitution(sb, m.id, actor, 'split', `Qui paie quoi : ${Object.entries(clean).map(([k, v]) => `${POSTE_LABELS[k as Poste]} → ${PAYER_LABELS[v]}`).join(', ')}.`, { split: clean })
+        // Frais de justice choisis : la levée suit ce choix et le dossier de saisie reste ouvert pour l'état de frais final
+        // (Olivier 02/12/2026, HD298WD : levée enregistrée « à charge du client », rien à payer au comptoir, le dossier
+        // s'était fermé et aucun état de frais n'est parti). Un dossier dont l'état de frais est déjà établi ne bouge pas.
+        if (Object.values(clean).includes('fdj')) {
+          await sb.from('incoming_missions').update({ levee_saisie_payer: 'frais_justice', updated_at: now }).eq('id', m.id)
+          await sb.from('saisie_dossiers').update({ state: 'en_parc', notes: 'Rouvert à la restitution : frais de justice choisis dans « qui paie quoi », état de frais final jusqu’à la levée.', updated_at: now })
+            .eq('mission_id', m.id).eq('state', 'clos').is('ef_number', null)
+        }
         return done()
       }
 
