@@ -15,7 +15,8 @@
 //                                       à 21 % est ventilée comme dans l'ERP
 // La somme des parts doit être égale à la ligne. Rien n'est écrit au dépôt.
 
-import { odooRpcCompany } from '@/lib/odoo'
+import { odooRpcCompany, ODOO_COMPANIES } from '@/lib/odoo'
+import { ventilationIntersociete, TVA_VD, TVA_RIGA } from '@/lib/finance/echeance-intersociete'
 import { getBusinessNumber } from '@/lib/settings/business'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -49,6 +50,32 @@ async function tax21(company: number) {
 
 /** Contrôle et traduit les parts proposées. Renvoie aussi un résumé lisible. */
 export async function resolveBankParts(company: number, lineId: number, raw: any[]): Promise<{ line: any; parts: BankPart[]; resume: string[] }> {
+  const res = await resolveBankPartsBrut(company, lineId, raw)
+  // Virement entre VD et Riga : la liste des factures soldées ne dépend pas de l'agent, mais de la règle
+  // « plus anciennes d'abord, mêmes factures des deux côtés » (Olivier 02/12/2026).
+  const idx = (raw || []).map((p: any, i: number) => (p?.facture_id ? i : -1)).filter((i: number) => i >= 0)
+  if (!idx.length) return res
+  const ids = idx.map((i: number) => Number(raw[i].facture_id))
+  const moves: any[] = await odooRpcCompany(company, 'account.move', 'read', [ids], { fields: ['id', 'move_type', 'commercial_partner_id'] })
+  const partners: any[] = await odooRpcCompany(company, 'res.partner', 'read', [[...new Set(moves.map(m => m.commercial_partner_id?.[0]).filter(Boolean))]], { fields: ['vat'] })
+  const autre = company === ODOO_COMPANIES.vd ? TVA_RIGA : company === ODOO_COMPANIES.riga ? TVA_VD : null
+  if (!autre || partners.length !== 1 || String(partners[0].vat || '').replace(/\s/g, '').toUpperCase() !== autre) return res
+  // Les parts de factures sont les premières `idx.length` parts produites dans l'ordre de raw (les autres types aussi).
+  let k = 0, somme = 0
+  for (const [i, p] of (raw || []).entries()) {
+    const n = p?.compte && p?.tva21 ? 2 : 1
+    if (idx.includes(i)) somme += res.parts.slice(k, k + n).reduce((s, x) => s + x.amount, 0)
+    k += n
+  }
+  const vent = await ventilationIntersociete(company, r2(somme), moves.map(m => m.move_type))
+  if (!vent) return res
+  const memes = vent.length === idx.length && vent.every((v, j) => v.facture_id === ids[j] && Math.abs(v.montant - res.parts[j]?.amount) < 0.005)
+  if (memes) return res
+  const autres = (raw || []).filter((p: any) => !p?.facture_id)
+  return resolveBankPartsBrut(company, lineId, [...vent, ...autres])
+}
+
+async function resolveBankPartsBrut(company: number, lineId: number, raw: any[]): Promise<{ line: any; parts: BankPart[]; resume: string[] }> {
   const line = await bankLine(company, lineId)
   if (!Array.isArray(raw) || !raw.length || raw.length > 40) throw new Error('contenu.parts : 1 à 40 parts.')
   const parts: BankPart[] = [], resume: string[] = []
