@@ -92,12 +92,20 @@ export async function prepare(kind: ProposalKind, agent: AgentAccount, company: 
     // Exception (Olivier 10/11/2026) : facture mensuelle récurrente. Même fournisseur, même montant qu'une pièce d'au moins
     // 20 jours d'écart, mais référence différente, et reçue par Peppol = facture du mois, pas un doublon : Florent (VD) et
     // Gaëtan (DGJ) la valident seuls (frais Belfius et ING, honoraires Herman Olivier 2026-121, 09-10/11).
-    let recurrente = false
+    let recurrente = false, refsDistinctes = false
     if (doublonPossible && b.peppol_message_uuid && b.ref && body?.stop !== true && [1, 3].includes(company)) {
       recurrente = twins.every(t => t.ref && String(t.ref).trim() !== String(b.ref).trim() && t.invoice_date && Math.abs(Date.parse(t.invoice_date) - Date.parse(b.invoice_date)) >= 20 * 864e5)
     }
+    // Autonomie complète des factures d'achat (Olivier 02/12/2026, bureau : 25 validées sur 30 jours, toutes des
+    // « doublons possibles » qui n'en étaient pas — locations Riga du même montant le même jour, Verisure, Consultrans,
+    // Belfius, ING — 0 correction, 0 refus) : même fournisseur et même montant mais une RÉFÉRENCE DIFFÉRENTE sur les deux
+    // pièces = deux factures distinctes, validées seules dans les trois sociétés, Peppol ou non. Le doublon reste chez
+    // Olivier quand la référence est identique ou manque d'un côté (CFDP B1RGF1, hôtel VER-IN, triples Car Avenue).
+    if (doublonPossible && !recurrente && b.ref && body?.stop !== true && twins.every(t => t.ref && String(t.ref).trim() !== String(b.ref).trim())) {
+      recurrente = true; refsDistinctes = true
+    }
     if (doublonPossible && !recurrente) { directAllowed = false; directWhy = undefined }
-    if (recurrente) { directAllowed = true; directWhy = 'facture mensuelle récurrente, référence différente (règle du 10/11/2026)' }
+    if (recurrente) { directAllowed = true; directWhy = refsDistinctes ? 'même montant mais référence différente : facture distincte (autonomie du 02/12/2026)' : 'facture mensuelle récurrente, référence différente (règle du 10/11/2026)' }
     // Travaux anciens (Olivier 18/11/2026, Car Avenue Star : factures du 17/11 pour des ordres d'atelier d'avril et de
     // juin) : la date des travaux lue sur la pièce (ordre d'atelier, intervention, livraison) est envoyée par l'agent ;
     // au-delà du délai réglé : la validation reste permise (Olivier 18/11 : « on peut les valider de toute façon »),
