@@ -86,14 +86,16 @@ export function buildParcLabelZPL(data: ParcLabelData): string {
   let rawPlate = escapeZPL(data.plate || '')
   // Detecte les placeholders "SANS PLAQUE" / "PAS DE PLAQUE" (case insensitive)
   // et les normalise pour avoir un affichage propre.
-  if (/^(sans|pas\s*de)\s+plaque$/i.test(rawPlate.trim())) {
+  if (/^(sans|pas\s*de)\s+plaques?$/i.test(rawPlate.trim())) {
     rawPlate = 'SANS PLAQUE'
   }
   const plate = rawPlate
   const plateLen = plate.length
+  // Au-delà de 12 caractères, la police se calcule pour tenir sur UNE ligne de 240 dots : avec ^FB…,1 un texte trop
+  // long ne passe pas à la ligne, il s'imprime PAR-DESSUS la même ligne (Agila « PAS DE PLAQUES », Olivier 02/12/2026).
   const plateFont = plateLen <= 8 ? 50
                   : plateLen <= 12 ? 36
-                  : 28
+                  : Math.max(16, Math.min(28, Math.floor(240 / (plateLen * 0.7))))
 
   // Coords (812x609 dots, paysage). QR XXL a gauche, colonne texte a droite.
   //

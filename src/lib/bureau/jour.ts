@@ -202,6 +202,9 @@ async function fourriere(sb: any): Promise<Bloc> {
     lignes.push({ texte: `Contrôle aléatoire du ${quand} : ${etat[dernier.status] || dernier.status}${dernier.started_by_name ? ` (${dernier.started_by_name})` : ''}`, niveau: dernier.status === 'demande' ? 'attention' : 'info', lien: `/fourriere/controle-aleatoire/${dernier.id}` })
   }
   if (aChercher) lignes.push({ texte: `${aChercher} véhicule(s) pas trouvé(s) au contrôle aléatoire, à rechercher`, niveau: 'urgent', lien: '/fourriere/controle-aleatoire' })
+  // Facture faite au bureau mais véhicule toujours au parc (Olivier 02/12/2026) : à restituer ou à expliquer.
+  const factures = await import('@/lib/parc/factures-erp-parc').then(m => m.facturesParcRecentes(sb)).catch(() => [])
+  for (const f of factures) lignes.push({ texte: `${f.plaque || 'Fiche ' + f.fiche} : facturé au bureau mais toujours au parc`, detail: f.note, niveau: 'attention', lien: `/dispatch/${f.fiche}` })
   return { cle: 'fourriere', titre: 'Fourrière', resume: `${levees || 0} document(s) à rattacher${aChercher ? ` · ${aChercher} à rechercher` : ''}`, niveau: aChercher ? 'urgent' : levees ? 'attention' : 'ok', lignes, lien: '/fourriere' }
 }
 
