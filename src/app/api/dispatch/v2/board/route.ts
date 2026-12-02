@@ -50,7 +50,9 @@ export async function GET() {
     .eq('dossier_leg', false)
     .or('touring_missing_since.is.null,status.not.in.(new,dispatching)')
     .neq('source', VHU_SOURCE)
-    .or(`intervention_date.is.null,intervention_date.lte.${seuilRdv},status.eq.new`)
+    // Seule une mission pas encore assignée planifiée à +12 h part en Rendez-vous : dès qu'elle est assignée, elle est
+    // « En cours », quelle que soit sa date (Olivier 02/12/2026, 2CBN717 démarrée mais invisible, date Kaze en 2027).
+    .or(`intervention_date.is.null,intervention_date.lte.${seuilRdv},status.neq.dispatching`)
     .order('id', { ascending: true })
     .range(0, 299)
   if ((u.role || '') !== 'superadmin') q = q.or('vehicle_plate.is.null,vehicle_plate.not.ilike.TEST')

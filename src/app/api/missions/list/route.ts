@@ -136,8 +136,10 @@ export async function GET(req: Request) {
     // Onglet RDV : missions VALIDÉES (donc plus 'new') planifiées à +12h, pas
     // encore clôturées. Une mission 'new' future reste dans « En commande »
     // (avec sa date de RDV) jusqu'à ce que le dispatch la valide.
+    // Seules les missions pas encore assignées : une mission assignée est « en cours », quelle que soit sa date
+    // (Olivier 02/12/2026).
     query = query.gt('intervention_date', RDV_THRESHOLD)
-      .not('status', 'in', '("new","completed","to_invoice","cancelled","ignored","parse_error")')
+      .eq('status', 'dispatching')
       .neq('source', VHU_SOURCE)   // VHU → onglet dédié, pas dans « RDV »
   } else if (status === 'all') {
     query = query.not('status', 'in', '("parse_error","ignored")')
@@ -148,9 +150,10 @@ export async function GET(req: Request) {
   // futures RESTENT visibles dans « En commande » avec leur date de RDV.
   // 'dispatching' n'est PLUS ici : son filtre du jour est appliqué inline ci-dessus
   // (seulement sur les 'dispatching', pas sur les 'new' → toutes les new visibles).
-  const DAY_TABS = ['assigned', 'in_progress']
-  if (mapMode || DAY_TABS.includes(status)) {
-    query = query.or(`intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}`)
+  // Assignées / En cours : toutes, quelle que soit la date prévue — dès qu'une mission est assignée, elle doit se voir
+  // (Olivier 02/12/2026, 2CBN717). Sur la carte, seules les missions pas encore assignées à +12 h restent cachées.
+  if (mapMode) {
+    query = query.or(`intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD},status.neq.dispatching`)
   }
 
   if (source) query = query.eq('source', source)
@@ -333,20 +336,19 @@ export async function GET(req: Request) {
 
   // 'À Relivrer' (parked) : compteur calculé plus haut (parkedActiveCount) en
   // excluant les parents ayant déjà une REL enfant active.
-  // Les onglets "du jour" excluent les RDV planifiés à +12h (comme la liste).
-  // Onglets du jour (hors 'new') : excluent les missions validées planifiées à +12h.
+  // « En attente » exclut les missions pas encore assignées planifiées à +12h (onglet RDV) ; Assignées et En cours
+  // comptent tout, quelle que soit la date (Olivier 02/12/2026).
   // 'new' compte TOUTES les commandes (y compris futures, restées en « En commande »).
-  const exclFuture = (q: any) => q.or(`intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}`)
   const [cNew, cDisp, cAssigned, cInProg, cCompleted, cErrors, cRdv, cVhu] = await Promise.all([
     countBy(q => q.eq('status', 'new').neq('source', VHU_SOURCE)),
     // Même règle que la liste de l'onglet « En attente » : toutes les 'new' +
     // les 'dispatching' du jour (hors VHU).
     countBy(q => q.or(`status.eq.new,and(status.eq.dispatching,or(intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}))`).neq('source', VHU_SOURCE)),
-    countBy(q => exclFuture(q.in('status', ['assigned', 'accepted']))),
-    countBy(q => exclFuture(q.in('status', ['in_progress', 'delivering']))),
+    countBy(q => q.in('status', ['assigned', 'accepted'])),
+    countBy(q => q.in('status', ['in_progress', 'delivering'])),
     countBy(q => q.in('status', ['completed', 'to_invoice'])),
     countBy(q => q.eq('status', 'parse_error')),
-    countBy(q => q.gt('intervention_date', RDV_THRESHOLD).not('status', 'in', '("new","completed","to_invoice","cancelled","ignored","parse_error")').neq('source', VHU_SOURCE)),
+    countBy(q => q.gt('intervention_date', RDV_THRESHOLD).eq('status', 'dispatching').neq('source', VHU_SOURCE)),
     countBy(q => q.eq('source', VHU_SOURCE).in('status', ['new', 'dispatching'])),
   ])
 
