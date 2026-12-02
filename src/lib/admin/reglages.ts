@@ -98,7 +98,7 @@ export const RUBRIQUES: ReglageRubrique[] = [
         onglets: [{ href: '/admin/parc', label: 'Plan du parc', mots: 'fourriere zone rangee emplacement' }] },
       { key: 'etiquettes', label: 'Étiquettes', desc: 'Modèles d’étiquettes de l’imprimante et impression de test.',
         onglets: [
-          { href: '/admin/labels',            label: 'Modèles',          mots: 'etiquette zebra imprimante' },
+          { href: '/admin/labels',            label: 'Modèles',          mots: 'etiquette zebra imprimante scratch' },
           { href: '/admin/labels/test-print', label: 'Impression de test', mots: 'test imprimante' },
         ] },
     ],

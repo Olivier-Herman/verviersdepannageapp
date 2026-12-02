@@ -201,8 +201,20 @@ export async function POST(req: Request) {
   try {
     const { zpl, data } = await buildZplForTemplate(templateKey, { ticket_id: ticketId, mission_id: missionId })
 
+    // Étiquette fixe (Scratch…) : un seul envoi, l'imprimante répète elle-même (^PQ) — 20 étiquettes en
+    // un passage, et en un seul ticket de file si le PC de l'imprimante ne répond pas (Olivier 02/12/2026).
+    const template = getLabelTemplate(templateKey)
+    if (template?.data_source === 'static') {
+      const zplQty = qty > 1 ? zpl.replace(/\^XZ\s*$/, `^PQ${qty}\n^XZ`) : zpl
+      const r = await printZPLRaw(zplQty, { context: `label_${templateKey}` })
+      return NextResponse.json({
+        ok: r.ok, queued: !!r.queued, qty, ok_count: r.ok ? qty : 0, template_key: templateKey, label_data: data, zpl: zplQty,
+        preview_url: labelaryPreviewUrl(zpl), errors: r.ok || r.queued ? [] : [r.error],
+      })
+    }
+
     // Impression repetee (qty fois). Sequentielle pour ne pas saturer le PC.
-    const results: { ok: boolean; error?: string }[] = []
+    const results: { ok: boolean; error?: string; queued?: boolean }[] = []
     for (let i = 0; i < qty; i++) {
       const r = await printZPLRaw(zpl)
       results.push(r)
@@ -212,6 +224,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       ok:           okCount === qty,
+      queued:       results.some(r => r.queued),
       qty,
       ok_count:     okCount,
       template_key: templateKey,
