@@ -493,7 +493,9 @@ export async function resendEtatFrais(sb: any, dossierId: string, efRowId: strin
       }
     } catch (e: any) { console.warn('[saisie] réquisitoire non joint :', e?.message) }
   }
-  const subject = `État de frais ${gen.numero} — ${vehicleLabel(plate, vin)} (version corrigée)`
+  // « version corrigée » seulement si cet état de frais était déjà parti (02/12/2026 : EDF-2026-0157 et 0158, premiers
+  // envois faits par cette fonction après un rattrapage, portaient à tort « version corrigée »).
+  const subject = `État de frais ${gen.numero} — ${vehicleLabel(plate, vin)}${d.sent_at ? ' (version corrigée)' : ''}`
   try {
     await sendEmail(dest.email, subject, buildEfEmailHtml(d, gen.numero, Number(ef.total_tvac || 0), validationLink(token), vin), dest.label, undefined, attachments, FOURRIERE_FROM)
   } catch (e: any) { return { ok: false, error: `Envoi impossible : ${e?.message || e}` } }
