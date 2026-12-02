@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
 
     if (!quoi || quoi === 'jour') {
       const c = await collecter(sb, cfg, d1, d2)
-      for (const p of actifs(d2)) { const r = rapportJour(cfg, p, jour, c, files); await envoyer(`📋 ${r.sujet}`, r.html); fait.push(`jour ${p.nom}`) }
+      for (const p of actifs(d2)) { const extra = await import('@/lib/supervision').then(m => m.blocControlesParc(createAdminClient(), p.nom)).catch(() => ''); const r = rapportJour(cfg, p, jour, c, files, extra); await envoyer(`📋 ${r.sujet}`, r.html); fait.push(`jour ${p.nom}`) }
       // Rapport téléphone de la journée (tout le monde, tous les services).
       const ap = await lireAppels(sb, d1, d2)
       const ent = ap.filter(a => a.sens === 'entrant')

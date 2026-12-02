@@ -244,8 +244,31 @@ export async function lireControle(sb: Sb, id: string) {
 }
 
 // ── Démarrage et réponses ─────────────────────────────────────────────────────────────────────────────────────────
+// ── Contrôle de jour seulement (Olivier 02/12/2026) ─────────────────────────────────────────────────────────────
+// Le contrôle du 28/11 a été fait le 30/11 à 7 h 48, avant le lever du soleil : 4 « pas trouvés » sur 9 étaient au
+// parc. Lever et coucher du soleil calculés pour le dépôt (formule NOAA simplifiée, précision de quelques minutes).
+const PARC_LAT = 50.567, PARC_LNG = 5.807
+export function soleil(d = new Date()): { lever: Date; coucher: Date } {
+  const rad = Math.PI / 180
+  const debut = Date.UTC(d.getUTCFullYear(), 0, 0)
+  const n = Math.floor((d.getTime() - debut) / 864e5)
+  const g = 2 * Math.PI / 365 * (n - 1)
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
+  const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(PARC_LAT * rad) * Math.cos(decl)) - Math.tan(PARC_LAT * rad) * Math.tan(decl)) / rad
+  const minuit = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+  return { lever: new Date(minuit + (720 - 4 * (PARC_LNG + ha) - eqt) * 60_000), coucher: new Date(minuit + (720 - 4 * (PARC_LNG - ha) - eqt) * 60_000) }
+}
+const hBxl = (d: Date) => d.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })
+
 export async function demarrer(sb: Sb, id: string, user: { id: string; name: string | null }): Promise<{ ok: boolean; error?: string; deja?: string | null }> {
   const now = new Date().toISOString()
+  {
+    const { lever, coucher } = soleil()
+    const t = Date.now()
+    if (t < lever.getTime()) return { ok: false, error: `Il fait encore nuit : le contrôle se fait de jour, à partir de ${hBxl(lever)} (lever du soleil).` }
+    if (t > coucher.getTime()) return { ok: false, error: `Il fait nuit (coucher du soleil à ${hBxl(coucher)}) : le contrôle se fera demain, de jour.` }
+  }
   const { data } = await sb.from('parc_controles_aleatoires').update({ status: 'en_cours', started_at: now, started_by: user.id, started_by_name: user.name }).eq('id', id).eq('status', 'demande').select('id, request_group')
   if (!data?.length) {
     const { data: c } = await sb.from('parc_controles_aleatoires').select('status, started_by, started_by_name').eq('id', id).maybeSingle()
@@ -426,6 +449,21 @@ export async function repondre(sb: Sb, id: string, itemId: string, user: { id: s
     await sb.from('incoming_missions').update({ parc_zone_key: zone, parc_row_number: null, parc_slot_index: null, parc_verified_at: now, parc_verified_present: true, parc_verified_by: user.id, updated_at: now }).eq('id', m!.id)
     await sb.from('mission_logs').insert({ mission_id: m!.id, actor_id: user.id, action: 'parc_transfer', notes: `Contrôle aléatoire du parc : trouvé en zone ${zone} (attendu ${it.zone_attendue || '—'}) par ${user.name || '—'}.`, metadata: { from_zone_key: it.zone_attendue, to_zone_key: zone, source: 'controle_aleatoire' } })
   } else {
+    // Un « pas trouvé » se donne après une vraie recherche (Olivier 02/12/2026 : 59 « pas trouvés » de Jona, dont 19
+    // étaient au parc, souvent répondus en 2 à 12 secondes). Moins de N secondes après la réponse précédente (ou le
+    // début du contrôle) : refusé, sauf pour un véhicule déjà signalé absent à un contrôle précédent.
+    const { getBusinessNumber } = await import('@/lib/settings/business')
+    const mini = await getBusinessNumber('controle_parc_absent_min_secondes').catch(() => 20) || 20
+    const [{ data: ctl }, { data: der }, { data: avant }] = await Promise.all([
+      sb.from('parc_controles_aleatoires').select('started_at').eq('id', id).maybeSingle(),
+      sb.from('parc_aleatoire_items').select('repondu_at').eq('controle_id', id).not('repondu_at', 'is', null).order('repondu_at', { ascending: false }).limit(1),
+      sb.from('parc_aleatoire_items').select('id').eq('mission_id', it.mission_id).eq('resultat', 'absent').neq('controle_id', id).limit(1),
+    ])
+    const depuis = der?.[0]?.repondu_at || ctl?.started_at
+    const ecoule = depuis ? (Date.now() - new Date(depuis).getTime()) / 1000 : Infinity
+    if (ecoule < mini && !avant?.length) {
+      return { ok: false, error: `Cherche encore un peu : « pas trouvé » se donne après au moins ${mini} secondes de recherche dans la zone ${it.zone_attendue || ''} (regarde aussi derrière les autres véhicules et dans les zones voisines).` }
+    }
     await sb.from('parc_aleatoire_items').update({ resultat: 'absent', repondu_at: now }).eq('id', it.id)
     await sb.from('incoming_missions').update({ parc_verified_at: now, parc_verified_present: false, parc_verified_by: user.id }).eq('id', m!.id)
     await sb.from('mission_logs').insert({ mission_id: m!.id, actor_id: user.id, action: 'parc_verified', notes: `Contrôle aléatoire du parc : PAS TROUVÉ (attendu en zone ${it.zone_attendue || '—'}), signalé par ${user.name || '—'}. Recherche à faire au bureau.` })

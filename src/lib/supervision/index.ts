@@ -365,7 +365,7 @@ export function ficheTxt(a: Action, appUrl: string) {
 }
 
 /** Rapport du soir d'une personne. */
-export function rapportJour(cfg: Config, p: Personne, jour: string, c: Collecte, files: File[]): { sujet: string; html: string } {
+export function rapportJour(cfg: Config, p: Personne, jour: string, c: Collecte, files: File[], extra = ''): { sujet: string; html: string } {
   const mes = c.actions.filter(a => a.qui === p.nom)
   const k = chiffres(mes)
   const dateTxt = new Date(`${jour}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -389,6 +389,7 @@ export function rapportJour(cfg: Config, p: Personne, jour: string, c: Collecte,
     const titreAg = estMobi ? `Fait par tes agents (${agents.length}, hors indice)` : 'Resté de côté, rattrapé par Mobi (agents, tout le bureau)'
     corps += `<h3 style="margin:16px 0 4px">${titreAg}</h3>` + table(['Type', 'Nombre', 'Exemples'], Object.entries(g).map(([cle, l]) => [esc(cle === 'mail' ? 'Mails partis seuls (signature de service)' : titreCat(cle)), String(l.length), l.slice(0, 4).map(a => `${esc(a.titre)} ${ficheTxt(a, cfg.app_url)}`).join('<br>')]))
   }
+  corps += extra
   corps += blocFiles(files, p)
   if (c.erreurs.length) corps += `<p style="color:#b45309;font-size:12px">Sources incomplètes : ${c.erreurs.map(esc).join(' · ')}</p>`
   return { sujet: `${p.nom} — ${dateTxt} : ${k.actions} actions, indice ${k.indice.toFixed(1)}`, html: page(`Journée de ${p.nom}`, corps) }
@@ -458,4 +459,23 @@ export function rapportPeriode(cfg: Config, titre: string, c: Collecte, files: F
 export function semaineDe(jour: string): string {
   const d = new Date(`${jour}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
   return d.toISOString().slice(0, 10)
+}
+
+/** Contrôles aléatoires du parc faits par une personne sur 30 jours (Olivier 02/12/2026) : combien de « pas trouvés »
+ *  ont ensuite été retrouvés au parc. Rien si la personne n'a fait aucun contrôle. */
+export async function blocControlesParc(sb: any, nom: string): Promise<string> {
+  const depuis = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)
+  const { data: cs } = await sb.from('parc_controles_aleatoires').select('id, jour, started_at, termine_at').eq('started_by_name', nom).eq('status', 'termine').gte('jour', depuis)
+  if (!cs?.length) return ''
+  const { data: it } = await sb.from('parc_aleatoire_items').select('controle_id, resultat, resolution').in('controle_id', cs.map((c: any) => c.id))
+  const abs = (it || []).filter((i: any) => i.resultat === 'absent')
+  const faux = abs.filter((i: any) => i.resolution === 'retrouve').length
+  const taux = abs.length ? Math.round(100 * faux / abs.length) : 0
+  const lignes = cs.sort((a: any, b: any) => String(b.jour).localeCompare(String(a.jour))).slice(0, 8).map((c: any) => {
+    const l = (it || []).filter((i: any) => i.controle_id === c.id)
+    const a = l.filter((i: any) => i.resultat === 'absent')
+    const min = c.started_at && c.termine_at ? Math.round((new Date(c.termine_at).getTime() - new Date(c.started_at).getTime()) / 60000) : null
+    return [esc(new Date(c.started_at || c.jour).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' })), min != null ? `${min} min` : '—', String(l.filter((i: any) => i.resultat && i.resultat !== 'absent').length), String(a.length), String(a.filter((i: any) => i.resolution === 'retrouve').length)]
+  })
+  return `<h3 style="margin:16px 0 4px">Contrôles du parc (30 jours)</h3><p style="margin:0 0 4px;font-size:13px">${abs.length} « pas trouvé(s) », dont <b style="color:${taux > 10 ? '#b91c1c' : '#15803d'}">${faux} retrouvé(s) ensuite au parc (${taux} %)</b>. Un « pas trouvé » se donne après une vraie recherche dans la zone et les zones voisines.</p>` + table(['Contrôle', 'Durée', 'Trouvés', 'Pas trouvés', 'Retrouvés ensuite'], lignes)
 }
