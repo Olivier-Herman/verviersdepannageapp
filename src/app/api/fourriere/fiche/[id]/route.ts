@@ -43,7 +43,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       keys_digibox_slot, key_location, saisie_key_hook,
       parked_at, storage_waived, surcharge_pct_override, loaded_at, received_at, intervention_date, completed_at, introuvable_at, introuvable_note,
       requisitoire_at, requisitoire_note, requisitoire_doc_path,
-      levee_saisie_date, levee_saisie_type, levee_saisie_at, levee_saisie_note,
+      levee_saisie_date, levee_saisie_type, levee_saisie_at, levee_saisie_note, levee_saisie_doc_path, levee_saisie_payer,
       temp_garage_out_at, temp_returned_at,
       domaine_remise_date, domaine_vente_date, domaine_at, domaine_note,
       payment_amount, payment_mode, payment_collected_at, payment_breakdown,

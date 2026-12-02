@@ -588,7 +588,12 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
       }
       else { amount = r2(days * dayPrice); legDayPrice = dayPrice || null; note = dayPrice ? `${days} j × ${dayPrice.toFixed(2)} €` : `${days} j · tarif journalier introuvable` }
       title = 'Gardiennage'
-      subtitle = [regimeEff !== regime ? `régime ${REGIME_LABEL[regime] || regime} → ${REGIME_LABEL[regimeEff] || regimeEff} (levée de saisie)` : `régime ${REGIME_LABEL[regime] || regime}`, m.parc_zone_key ? `zone ${m.parc_zone_key}` : null, m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null].filter(Boolean).join(' · ')
+      // Volet coupé par la levée : le dire, sinon « régime saisie » laisse croire que le tarif saisie
+      // continue après la levée (Olivier 02/12/2026, WFJXXGAJJAR08413).
+      const regimeTxt = legSplit && legSplit.autre > 0
+        ? `régime saisie jusqu'au ${legSplit.cut.slice(8, 10)}/${legSplit.cut.slice(5, 7)}, puis hors saisie (${legSplit.autrePrice.toFixed(2).replace('.', ',')} €/nuit)`
+        : null
+      subtitle = [regimeTxt || (regimeEff !== regime ? `régime ${REGIME_LABEL[regime] || regime} → ${REGIME_LABEL[regimeEff] || regimeEff} (levée de saisie)` : `régime ${REGIME_LABEL[regime] || regime}`), m.parc_zone_key ? `zone ${m.parc_zone_key}` : null, m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null].filter(Boolean).join(' · ')
       started = m.parked_at || m.received_at; ended = exit ? new Date(exit).toISOString() : null
       const originName = m.parc_origin_mission_id ? (legRows.find(x => x.id === m.parc_origin_mission_id)) : null
       facts.push({ label: 'Entrée', value: `${fmtD(started)}${originName?.assigned_to ? ' — ' + (nameById[originName.assigned_to] || '') : ''}` })

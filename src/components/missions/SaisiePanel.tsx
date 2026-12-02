@@ -45,6 +45,7 @@ export interface SaisieMission {
   levee_saisie_type?:     string | null
   levee_saisie_payer?:    string | null
   levee_saisie_note?:     string | null
+  levee_saisie_doc_path?: string | null
   police_levee_saisie_ok?: boolean | null
   temp_garage_out_at?:    string | null
   temp_returned_at?:      string | null
@@ -301,6 +302,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
   const [busy,  setBusy]  = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [scanned, setScanned] = useState<File[]>([])
+  const [voir, setVoir] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const hasLevee = !!mission.levee_saisie_at
@@ -341,22 +343,28 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
   return (
     <div className="space-y-2">
       {hasLevee ? (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-          <div className="flex items-center gap-2 text-emerald-800 text-sm font-medium">
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/40 rounded-xl p-3">
+          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 text-sm font-medium">
             <Unlock size={16} /> Levée de saisie {leveeTypeLabel} — date : {fmtDate(mission.levee_saisie_date)}
           </div>
           {mission.levee_saisie_note && (
-            <p className="text-emerald-900/80 text-xs mt-1 italic">« {mission.levee_saisie_note} »</p>
+            <p className="text-emerald-900/80 dark:text-emerald-200/80 text-xs mt-1 italic">« {mission.levee_saisie_note} »</p>
           )}
+          {/* Visionneuse comme pour le réquisitoire (Olivier 02/12/2026). */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
+            {mission.levee_saisie_doc_path
+              ? <button onClick={() => setVoir(true)} className="min-h-[36px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"><Eye size={14} /> Voir le document</button>
+              : <span className="text-ink-muted text-[11px]">📎 Pas de document joint : voir les Remarques de la fiche.</span>}
+          </div>
           <p className="text-ink-muted text-[11px] mt-1">
             🔓 Blocage police levé.{mission.source === 'police_saisie' ? ` Gardiennage « hors période saisie » (${autreRegime ? autreRegime.price_tvac.toFixed(2).replace('.', ',') + ' € TVAC/j' : 'tarif autre'}) compté à partir de la date de levée.` : ''}
           </p>
           {mission.levee_saisie_type === 'temporaire' && !mission.temp_returned_at && (
-            <p className="text-amber-700 text-[11px] mt-1">
+            <p className="text-amber-700 dark:text-amber-300 text-[11px] mt-1">
               ⏳ Levée temporaire — le retour en parc puis la sortie définitive se feront depuis cette fiche.
             </p>
           )}
-          <button onClick={() => { setOpen(o => !o); setType('definitive') }} className="text-emerald-700 text-xs underline mt-1">
+          <button onClick={() => { setOpen(o => !o); setType('definitive') }} className="text-emerald-700 dark:text-emerald-300 text-xs underline mt-1">
             Modifier / corriger la levée
           </button>
           {/* Sortie physique du véhicule après une levée définitive : le propriétaire
@@ -364,7 +372,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
               de frais final au SPF Justice ; à charge du client = « Facturer » dans la
               Vue dossier. Olivier 09/09/2026 (1AJP474). */}
           {mission.levee_saisie_type !== 'temporaire' && (mission as any).status === 'parked' && (
-            <div className="mt-2 pt-2 border-t border-emerald-200">
+            <div className="mt-2 pt-2 border-t border-emerald-200 dark:border-emerald-500/30">
               <button disabled={busy}
                 onClick={async () => {
                   if (!window.confirm(`Le propriétaire a repris le véhicule ${(mission as any).vehicle_plate || ''} ?\n\nLa fiche sort du parc maintenant : le gardiennage s'arrête, la place est libérée. Aucune facture n'est créée ici (${mission.levee_saisie_payer === 'frais_justice' ? 'frais de justice → état de frais final' : 'facturation depuis la Vue dossier'}).`)) return
@@ -468,6 +476,11 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
           </div>
         </div>
       )}
+      {voir && mission.levee_saisie_doc_path && <VisionneuseDocument
+        url={`/api/missions/${mission.id}/levee-saisie/document?v=${encodeURIComponent(mission.levee_saisie_at || '')}`}
+        image={/\.(jpe?g|png|gif|webp|heic)$/i.test(mission.levee_saisie_doc_path)}
+        titre={`Levée de saisie ${leveeTypeLabel} du ${fmtDate(mission.levee_saisie_date)}`}
+        onClose={() => setVoir(false)} />}
     </div>
   )
 }
