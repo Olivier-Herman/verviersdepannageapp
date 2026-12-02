@@ -38,15 +38,27 @@ let orsBreakerUntil = 0
 const ORS_BREAKER_MS = 3 * 60 * 1000
 
 /** Routing précis via Google Routes API (coords). null si indispo/échec. */
-async function googleDrivingRoute(a: Coord, b: Coord): Promise<RouteResult | null> {
+// Tarifs = trajet le plus COURT. Google renvoie par défaut son trajet le plus rapide : pour un tarif on lui demande
+// en plus son trajet de référence « distance la plus courte » (SHORTER_DISTANCE) et on garde le plus court des deux
+// (Olivier 02/12/2026, 10239541 : 54,3 km comptés sur le trajet le plus rapide). Si Google refuse l'option, on
+// redemande sans elle et on le signale (shortestOk = false) pour ne pas mémoriser ce trajet comme le plus court.
+async function googleDrivingRoute(a: Coord, b: Coord, pref: 'fastest' | 'shortest' = 'fastest'): Promise<(RouteResult & { shortestOk: boolean }) | null> {
   if (!GMAPS_KEY) return null
+  const court = pref === 'shortest'
+  let r = court ? await googleRoutes(a, b, true) : null
+  const shortestOk = !!r
+  if (!r) r = await googleRoutes(a, b, false)
+  return r ? { ...r, shortestOk } : null
+}
+
+async function googleRoutes(a: Coord, b: Coord, court: boolean): Promise<RouteResult | null> {
   try {
     const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
       method:  'POST',
       headers: {
         'Content-Type':     'application/json',
-        'X-Goog-Api-Key':   GMAPS_KEY,
-        'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration',
+        'X-Goog-Api-Key':   GMAPS_KEY as string,
+        'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.routeLabels',
         // La clé est celle du navigateur, restreinte par domaine (referrer) :
         // sans cet en-tête, Google répond 403 « Requests from referer <empty>
         // are blocked » et le repli n'a JAMAIS marché (09/09/2026 : dossiers
@@ -59,14 +71,18 @@ async function googleDrivingRoute(a: Coord, b: Coord): Promise<RouteResult | nul
         destination: { location: { latLng: { latitude: b.lat, longitude: b.lng } } },
         travelMode:  'DRIVE',
         routingPreference: 'TRAFFIC_UNAWARE',
+        ...(court ? { requestedReferenceRoutes: ['SHORTER_DISTANCE'] } : {}),
       }),
       signal: AbortSignal.timeout(6000),
     })
     void countRoutingCall('google', 'itineraire', !res.ok)
     if (!res.ok) throw new Error(`Google Routes ${res.status}`)
     const j = await res.json()
-    const r = j.routes?.[0]
-    if (!r || r.distanceMeters == null) return null
+    const routes = ((j.routes || []) as any[]).filter(x => x?.distanceMeters != null)
+    // Google ne renvoie pas toujours un 2e trajet (quand son trajet habituel est déjà le plus court) : on garde le plus
+    // court de ce qu'il renvoie.
+    const r = court ? routes.reduce((m, x) => (x.distanceMeters < m.distanceMeters ? x : m), routes[0]) : routes[0]
+    if (!r) return null
     const durSec = parseInt(String(r.duration || '0s').replace('s', '')) || 0
     return { minutes: Math.max(1, Math.round(durSec / 60)), km: Math.round(r.distanceMeters / 100) / 10, approx: false }
   } catch (e: any) {
@@ -187,8 +203,14 @@ export async function getDrivingRoute(
   //    (opt-in) ET si la requête vient d'un geste humain (mode 'paid').
   //    Un robot ou un écran qui s'affiche seul ne paie jamais Google.
   if (opts.googleFallback && mode === 'paid') {
-    const g = await googleDrivingRoute(a, b)
-    if (g) { await storeRoute(k, pref, g, 'google'); return cache(g) }
+    const g = await googleDrivingRoute(a, b, pref)
+    if (g) {
+      // Un trajet « le plus rapide » donné faute de mieux n'est jamais mémorisé comme « le plus court » : il resservirait
+      // 180 jours aux tarifs (Olivier 02/12/2026, 10239541). Le prochain calcul retentera ORS.
+      const { shortestOk, ...r } = g
+      if (pref === 'fastest' || shortestOk) await storeRoute(k, pref, r, 'google')
+      return cache(r)
+    }
   }
 
   // 3) Dernier recours : estimation à vol d'oiseau.
