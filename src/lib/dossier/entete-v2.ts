@@ -13,6 +13,7 @@ import { isAssistanceSource, getExitControlState } from '@/lib/missions/exit-con
 import { nightsBetween } from '@/lib/parc/nights'
 import { KEY_LOCATION_LABELS } from '@/lib/key-location'
 import { assistancePartnerIds } from '@/lib/restitution/server'
+import { isFraisDeJustice } from '@/lib/missions/saisie-dossier'
 
 /** Prise en charge par l'assistance, lue d'un coup d'œil (Olivier 01/12/2026, 10225900 : « pas assez de visibilité sur la
  *  prise en charge du premier appel police par l'assistance »). Qui paie quoi, groupe par groupe, et le contrat. */
@@ -39,7 +40,7 @@ export interface EnteteDossierV2 {
   raison: string
   conditions: ConditionSortie[]
   remarques: RemarqueBureau[]
-  paiement: { genre: 'assistance' | 'frais_justice' | 'paye' | 'a_facturer' | 'du' | 'rien'; titre: string; montant: number | null; detail: string; factures?: FactureDossier[]; assistance?: PriseEnCharge }
+  paiement: { genre: 'assistance' | 'frais_justice' | 'parquet' | 'paye' | 'a_facturer' | 'du' | 'rien'; titre: string; montant: number | null; detail: string; factures?: FactureDossier[]; assistance?: PriseEnCharge }
   photos: string[]
   /** Repères lus d'un coup d'œil (Olivier 29/11 : « l'espace sous frais de justice, pour la zone, le policier ») */
   reperes: { cleCode: { loc: string | null; hook: string | null } | null; zone: string | null; place: string | null; entree: string | null; nuits: number | null; sortie: string | null; cle: string | null; cleManque: boolean; policeZone: string | null; policier: string | null }
@@ -125,8 +126,15 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
   const resteFact = factures.reduce((t, f) => t + f.reste, 0)
   const refsFact = factures.map(f => f.numero).join(', ')
   if (paye) paiement = { genre: 'paye', titre: 'PAYÉ', montant: factures.length ? totalFact : null, detail: factures.length ? `Facture${factures.length > 1 ? 's' : ''} ${refsFact} réglée${factures.length > 1 ? 's' : ''}.` : 'Dossier réglé.', factures }
-  else if (estSaisie(m) && m.levee_saisie_payer !== 'client' && !(e.etat === 'libre' && totaux.due_tvac > 0.005))
+  // Frais de justice = saisie judiciaire, ou levée notée « frais de justice » ; toute autre saisie (défaut d'assurance,
+  // VE.86, motif non précisé) va au Parquet tant que le propriétaire ne se présente pas — même règle que le choix du
+  // destinataire de l'état de frais (isFraisDeJustice). Avant : « FRAIS DE JUSTICE » pour toutes (Olivier 02/12/2026,
+  // 10240563 : « c'est un VE.86 donc défaut d'assurance […] parquet actuellement sauf si le propriétaire se présente »).
+  else if (estSaisie(m) && m.levee_saisie_payer !== 'client' && isFraisDeJustice(m.saisie_motif_code, m.levee_saisie_payer) && !(e.etat === 'libre' && totaux.due_tvac > 0.005))
     paiement = { genre: 'frais_justice', titre: 'FRAIS DE JUSTICE', montant: null, detail: 'Porté sur l’état de frais : rien à réclamer à la personne.' }
+  else if (estSaisie(m) && !levee(m).presente)
+    paiement = { genre: 'parquet', titre: 'PARQUET', montant: totaux.due_tvac > 0.005 ? totaux.due_tvac : null,
+      detail: `Porté sur l’état de frais au Parquet tant que le propriétaire ne se présente pas.${totaux.due_tvac > 0.005 ? ` S’il se présente : ${fmt(totaux.due_tvac)} TVAC à encaisser.` : ''}` }
   // isAssistanceSource laisse passer les fiches parc, garage, inconnues ou reprises d'Odoo : elles montrent leur montant réel.
   // Olivier 30/11/2026 (2DCN251) : un accident police repris par une assistance garde sa source, seuls le payeur et le
   // n° de dossier passent à l'assistance — le payeur fait donc foi, comme pour la restitution (assistancePartnerIds).
