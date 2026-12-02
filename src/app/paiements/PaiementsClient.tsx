@@ -303,19 +303,20 @@ export default function PaiementsClient({ societes, peutTrier, userRole, userNam
         const aller = (d: number) => setApercu(a => a && ({ ...a, i: Math.min(a.liste.length - 1, Math.max(0, a.i + d)) }))
         return (
           <div className="fixed inset-0 z-[200] flex flex-col bg-black/70 p-2 sm:p-6">
-            <div className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
+            {/* Fond sombre en thème sombre : les textes y passent en clair (avant : fond toujours blanc, en-tête illisible, Olivier 02/12/2026). */}
+            <div className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-2xl">
+              <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 dark:border-white/15 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-base font-bold text-slate-900 dark:text-slate-200">{f.partner_name}</div>
-                  <div className="flex flex-wrap gap-x-3 text-xs text-slate-700 dark:text-slate-200">
+                  <div className="truncate text-base font-bold text-slate-900 dark:text-white">{f.partner_name}</div>
+                  <div className="flex flex-wrap gap-x-3 text-xs text-slate-700 dark:text-slate-300">
                     <span className="font-mono">{f.move_name}</span>{f.ref && <span>réf. {f.ref}</span>}
                     <span>échéance <b>{fd(f.due_date)}</b></span>
-                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-200">{eur(f.amount)}</span>
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white">{eur(f.amount)}</span>
                   </div>
                 </div>
-                <span className="text-xs font-semibold text-slate-600">{apercu.i + 1} / {apercu.liste.length}</span>
-                <button onClick={() => aller(-1)} disabled={apercu.i === 0} className="min-h-[44px] rounded-lg border px-3 font-semibold text-slate-800 dark:text-slate-200 disabled:opacity-30">← Précédente</button>
-                <button onClick={() => aller(1)} disabled={apercu.i >= apercu.liste.length - 1} className="min-h-[44px] rounded-lg border px-3 font-semibold text-slate-800 dark:text-slate-200 disabled:opacity-30">Suivante →</button>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{apercu.i + 1} / {apercu.liste.length}</span>
+                <button onClick={() => aller(-1)} disabled={apercu.i === 0} className="min-h-[44px] rounded-lg border border-slate-300 dark:border-white/25 px-3 font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent">← Précédente</button>
+                <button onClick={() => aller(1)} disabled={apercu.i >= apercu.liste.length - 1} className="min-h-[44px] rounded-lg border border-slate-300 dark:border-white/25 px-3 font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent">Suivante →</button>
                 {cochable && (
                   <button onClick={() => setSel(s => ({ ...s, [k!]: !s[k!] }))}
                     className={`min-h-[44px] rounded-lg px-4 font-bold ${sel[k!] ? 'bg-emerald-600 text-white' : 'border-2 border-emerald-600 text-emerald-800 dark:text-emerald-300'}`}>
