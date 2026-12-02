@@ -471,8 +471,13 @@ export async function PATCH(
   // une adresse de relivraison sur une mission parquee + REM + source eligible.
   // (Le mecanisme se declenche au update : pas besoin de bouton manuel pour la
   // plupart des cas, il suffit de saisir l adresse.)
+  // Seulement pour une VRAIE adresse de relivraison (Olivier 02/12/2026, 2HUE579 : la destination corrigée en « Rue Lefin
+  // 12, 4860 Pepinster » — notre dépôt, la destination normale d'un remorquage police — avait converti la fiche en
+  // REM+REL avec une relivraison vide). Ni vide, ni « à définir », ni un de nos dépôts.
+  const { isRealRedelivery } = await import('@/lib/parc/relivraison-zone')
+  const adresseSaisie = 'redelivery_address' in body ? (data as any).redelivery_address : ('destination_address' in body ? data.destination_address : null)
   const justGotAddress = ('destination_address' in body || 'redelivery_address' in body)
-    && !!(data.destination_address || (data as any).redelivery_address)
+    && await isRealRedelivery(supabase as any, adresseSaisie)
   if (
     justGotAddress
     && data.status === 'parked'
@@ -486,7 +491,7 @@ export async function PATCH(
     await supabase.from('mission_logs').insert({
       mission_id: params.id,
       action:     'auto_convert_to_rem_rel', actor_id: (session.user as any)?.id || null,
-      notes:      `Conversion auto REM -> REM+REL apres saisie adresse de relivraison (« ${String(updates.redelivery_address ?? '').slice(0, 80)} »)`,
+      notes:      `Conversion auto REM -> REM+REL apres saisie adresse de relivraison (« ${String(adresseSaisie ?? '').slice(0, 80)} »)`,
       metadata:   { trigger: 'address_set', previous_type: data.mission_type },
     })
     ;(data as any).mission_type = 'REM+REL'
