@@ -83,7 +83,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
       })
       const j = await r.json()
       if (!r.ok) { setMsg(`⚠ ${j.error || 'Échec'}`); return false }
-      if (action === 'set_sortie' && j.facturable) setMsg('✓ Sortie posée → fiche passée « à facturer » (cachet Domaine)')
+      if (action === 'set_sortie' && j.facturable) setMsg('✓ Sortie posée → fiche terminée, sortie du parc (dossier complet)')
       if (action === 'toggle_prepare' && j.transferred) setMsg('✓ Préparé → véhicule transféré en zone Domaine (I)')
       load()
       return true
@@ -111,7 +111,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
       })
       const j = await r.json()
       if (!r.ok) { setMsg(`⚠ ${j.error || 'Échec'}`); return }
-      setMsg(value ? `✓ Sortie ${fmt(value)} appliquée à ${j.lines} ligne(s)${j.facturable ? ` · ${j.facturable} → à facturer` : ''}` : '✓ Sortie effacée sur la vente')
+      setMsg(value ? `✓ Sortie ${fmt(value)} appliquée à ${j.lines} ligne(s)${j.facturable ? ` · ${j.facturable} fiche(s) terminée(s), sorties du parc` : ''}` : '✓ Sortie effacée sur la vente')
       load(); chargerAttente()
     } catch { setMsg('⚠ Erreur réseau') }
   }
@@ -180,7 +180,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
     if (!from || !to) { setMsg('⚠ Choisis la période'); return }
     const num = invoiceNumber.trim()
     if (!num) { setMsg('⚠ Saisis le n° de facture'); return }
-    if (!window.confirm(`Passer les fiches « à facturer » du trimestre ${fmt(from)} → ${fmt(to)} en TERMINÉ avec le n° ${num} ?`)) return
+    if (!window.confirm(`Inscrire le n° ${num} sur les fiches du trimestre ${fmt(from)} → ${fmt(to)} ?`)) return
     setCompleting(true); setMsg(null)
     try {
       const r = await fetch('/api/fourriere/domaine/ventes-register', {
@@ -208,7 +208,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
         {sortiesEnTete && vue !== 'facture' && attente.length > 0 && (
           <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 rounded-2xl p-4 space-y-2 text-amber-900 dark:text-amber-200">
             <p className="font-bold">Ventes sans date de sortie : {attente.length} vente{attente.length > 1 ? 's' : ''}, {attente.reduce((s, v) => s + v.auParc, 0)} véhicule(s) encore au parc</p>
-            <p className="text-xs">Indique le jour où l'acheteur est venu les chercher : tous les véhicules de la vente sortent du parc et passent « à facturer », comme dans le registre.</p>
+            <p className="text-xs">Indique le jour où l'acheteur est venu les chercher : tous les véhicules de la vente sortent du parc et leur fiche est terminée : le dossier est complet, seule la facture du trimestre au Domaine reste à faire.</p>
             <div className="divide-y divide-amber-200">
               {attente.map(v => (
                 <div key={v.vente} className="flex items-center gap-3 flex-wrap py-2.5">
@@ -277,7 +277,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
                 className={`min-h-[44px] px-4 rounded-xl text-white text-sm font-bold disabled:opacity-50 ${armeFacture ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
                 {invoicing ? '⏳…' : armeFacture ? `Confirmer : facturer ${total.toFixed(2)} € et clôturer les fiches` : '🧾 Facturer ce trimestre et clôturer les fiches'}</button>
               {armeFacture && <button type="button" onClick={() => setArmeFacture(false)} className="min-h-[44px] px-3 rounded-xl border text-sm">Annuler</button>}
-              <p className="w-full text-xs text-ink-muted">La facture est créée et comptabilisée, pas envoyée. Les fiches « à facturer » du trimestre passent en Terminé avec son numéro.</p>
+              <p className="w-full text-xs text-ink-muted">La facture est créée et comptabilisée, pas envoyée. Les fiches du trimestre reçoivent son numéro.</p>
             </div>
           )}
           {userRole === 'superadmin' && vue !== 'ventes' && (
@@ -289,7 +289,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
               </div>
               <button type="button" onClick={completeQuarter} disabled={completing || !invoiceNumber.trim() || !groups}
                 className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-bold disabled:opacity-50"
-                title="Passe les fiches « à facturer » rapprochées de ce trimestre en TERMINÉ avec ce n° de facture">
+                title="Inscrit ce n° de facture sur les fiches rapprochées de ce trimestre (et termine celles qui ne le sont pas encore)">
                 {completing ? '⏳…' : '✅ Passer les fiches en Terminé'}
               </button>
             </div>
@@ -350,7 +350,7 @@ export default function DomaineClient({ userRole, userName, userEmail, userModul
                           <td className="px-2 py-1.5">
                             <input type="date" defaultValue={r.sortieReelle || ''}
                               onBlur={e => { const v = e.target.value; if (v !== (r.sortieReelle || '')) edit('set_sortie', r.id, v || null) }}
-                              className="bg-surface-2 border rounded px-1.5 py-0.5 text-ink text-xs w-32" title="Sortie physique réelle → fiche à facturer" />
+                              className="bg-surface-2 border rounded px-1.5 py-0.5 text-ink text-xs w-32" title="Sortie physique réelle → fiche terminée, sortie du parc" />
                           </td>
                           <td className="px-2 py-1.5">
                             {r.prepared

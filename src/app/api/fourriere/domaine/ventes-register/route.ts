@@ -5,8 +5,11 @@
 // POST { action, id, value }            → éditions par ligne de trace :
 //        set_date_out  (value=YYYY-MM-DD|null)  Date OUT éditable
 //        set_sortie    (value=YYYY-MM-DD|null)  date de sortie réelle → si la ligne
-//                       est rapprochée, passe la fiche en « à facturer » (cachet
-//                       Domaine). Aucun impact sur les jours facturés.
+//                       est rapprochée, la fiche est TERMINÉE et sort du parc : le
+//                       dossier est complet, seule la facture trimestrielle au
+//                       Domaine reste à faire (Olivier 03/12/2026 : « c'est comme si
+//                       on avait facturé », jamais « à facturer »). Aucun impact sur
+//                       les jours facturés.
 //        toggle_prepare (value=bool)            « Préparation OK »
 // Accès : admin / superadmin / module fourriere. Olivier 2026-07-30.
 
@@ -47,7 +50,8 @@ export async function GET(req: Request) {
   return NextResponse.json({ ok: true, ...result, invoiceNumber })
 }
 
-// Ligne rapprochée + sortie réelle → fiche « à facturer » (cachet Domaine).
+// Ligne rapprochée + sortie réelle → fiche terminée et sortie du parc (dossier complet ;
+// le n° de la facture trimestrielle s'y ajoute avec « Passer les fiches en Terminé »).
 async function toInvoiceIfMatched(sb: any, r: any, sortie: string, userId: string | null): Promise<boolean> {
   if (!sortie || !r.matched_mission_id) return false
   const { data: m } = await sb.from('incoming_missions')
@@ -64,10 +68,16 @@ async function toInvoiceIfMatched(sb: any, r: any, sortie: string, userId: strin
       return false
     }
   }
-  await sb.from('incoming_missions').update({ status: 'to_invoice', completed_at: m.completed_at || now, updated_at: now }).eq('id', m.id)
+  const sortieIso = `${sortie}T12:00:00.000Z`
+  try { await releaseParcAndShift(sb, m.id) } catch {}
+  await sb.from('incoming_missions').update({ status: 'completed', completed_at: m.completed_at || now, parc_exit_at: sortieIso, parc_exit_reason: 'domaine', updated_at: now }).eq('id', m.id)
+  // Les volets gardiennage du dossier s'arrêtent à la sortie (facturés au Domaine par le relevé trimestriel).
+  await sb.from('incoming_missions').update({ parc_exit_at: sortieIso, parc_exit_reason: 'domaine', updated_at: now })
+    .or(`parc_origin_mission_id.eq.${m.id},parent_mission_id.eq.${m.id}`).eq('dossier_leg', true).is('parc_exit_at', null)
+    .then(() => {}, () => {})
   await sb.from('mission_logs').insert({
     mission_id: m.id, actor_id: userId, action: 'domaine_sortie',
-    notes: `Sortie réelle Domaine ${sortie}${r.firm ? ` (vendu à ${r.firm})` : ''} → à facturer`,
+    notes: `Sortie réelle Domaine ${sortie}${r.firm ? ` (vendu à ${r.firm})` : ''} → dossier complet, terminé (facture trimestrielle au Domaine)`,
     metadata: { source: 'vente_epaves', sortie, domaine_ref: r.numero },
   }).then(() => {}, () => {})
   return true
@@ -123,7 +133,9 @@ export async function POST(req: Request) {
     let completed = 0
     const now = new Date().toISOString()
     if (ids.length) {
-      const { data: toComp } = await sb.from('incoming_missions').select('id').in('id', ids).eq('status', 'to_invoice')
+      // « à facturer » (anciennes sorties) et terminées sans n° de facture (sorties depuis le 03/12/2026).
+      const { data: toComp } = await sb.from('incoming_missions').select('id').in('id', ids)
+        .or('status.eq.to_invoice,and(status.eq.completed,invoice_number.is.null)')
       for (const m of (toComp || [])) {
         await sb.from('incoming_missions').update({
           status: 'completed', invoice_method: 'manual', invoice_number: invoiceNumber,
