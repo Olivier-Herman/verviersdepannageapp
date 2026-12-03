@@ -60,6 +60,7 @@ import BarreEtapes from '@/components/chauffeur/BarreEtapes'
 import PourToi from '@/components/chauffeur/PourToi'
 import MissionReussie from '@/components/chauffeur/MissionReussie'
 import PinInput from '@/components/ui/PinInput'
+import { matchDepot } from '@/lib/parc/relivraison-zone'
 
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
@@ -1871,6 +1872,9 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
 
   // Modal "adresse de destination" (DSP→REM, SNC/SC REM client & REM dépôt).
   const [destPrompt, setDestPrompt] = useState<null | { kind: 'rem' | 'rem_client' | 'rem_depot' | 'rem_direct' | 'arrival' | 'park' }>(null)
+  // Arrivée à une destination qui est un de NOS dépôts : mise en parc ou destination finale ? Le chauffeur confirme
+  // (Olivier 03/12/2026, 10241471 : Fred a touché « Arrivé à destination · Rue Lefin 18 », la voiture n'est pas entrée au parc).
+  const [depotChoix, setDepotChoix] = useState(false)
   // Adresse de relivraison confirmée au moment de la mise en parc (dispatch REM).
   // null = « communiquée plus tard » → le serveur retombe sur la destination
   // pré-parc comme relivraison par défaut. Passée à doPark.
@@ -2116,9 +2120,11 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
     const destDisplay = dName && dAddr && !dAddr.toLowerCase().includes(dName.toLowerCase())
       ? `${dName}, ${dAddr}`
       : (dAddr || dName || '')
-    setDestAddr(destDisplay)
-    setDestLat(M.destination_lat ?? null)
-    setDestLng(M.destination_lng ?? null)
+    // Mise en parc : la destination est proposée comme adresse de relivraison, sauf si c'est notre dépôt.
+    const depotDest = kind === 'park' && matchDepot(destDisplay, vrLocs.map(v => v.address))
+    setDestAddr(depotDest ? '' : destDisplay)
+    setDestLat(depotDest ? null : (M.destination_lat ?? null))
+    setDestLng(depotDest ? null : (M.destination_lng ?? null))
     setDestPrompt({ kind })
   }
 
@@ -2162,6 +2168,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       // l'assistance d'abord, comme pour un remorquage dont l'adresse était connue :
       // sinon la mission se terminait chez nous sans rien envoyer à l'assistance
       // (1CTN270, 27/11/2026 : restée « sur place » chez Touring).
+      if (!later && rem && !rel && matchDepot(destAddr, vrLocs.map(v => v.address))) { setDepotChoix(true); return }
       if (flux2 && !rel) { setF2Outcome('delivered'); setF2Screen('close'); return }
       setCloseType('rem')
       setScreen('close')
@@ -2760,6 +2767,21 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
     if (!parkDepot) { const def = vrLocs.find(v => (v as any).is_default) || vrLocs[0]; if (def) setParkDepot(def) }
     if (isDispatchRem) { openDestPrompt('park') }
     else { setCloseType('park'); setScreen('close') }
+  }
+
+  // Choix à l'arrivée au dépôt : les deux gestes sont exactement ceux des boutons « Mise en parc » et
+  // « Arrivé à destination » de l'écran principal.
+  const destEstDepot = !!M.destination_address && matchDepot(M.destination_address, vrLocs.map(v => v.address))
+  const choixDepotParc = () => {
+    setDepotChoix(false)
+    if (!parkDepot) { const def = vrLocs.find(v => (v as any).is_default) || vrLocs[0]; if (def) setParkDepot(def) }
+    if (flux2) { quickPark().then(ok => { if (!ok) { setF2Outcome('park'); setF2Screen('close') } }); return }
+    if (isDispatchRem) { openDestPrompt('park') } else { setCloseType('park'); setScreen('close') }
+  }
+  const choixDepotFinal = () => {
+    setDepotChoix(false)
+    if (flux2 && !rel) { setF2Outcome('delivered'); setF2Screen('close'); return }
+    setCloseType(rel ? 'rel' : 'rem'); setScreen('close')
   }
 
   // L'ancien parcours de clôture Touring côté chauffeur (écrans fin technique
@@ -5631,6 +5653,8 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
                   // Olivier 2026-06-24 : REM sans adresse de destination → on
                   // demande de l'encoder à l'arrivée avant de clôturer.
                   if (rem && !rel && !M.destination_address) { openDestPrompt('arrival'); return }
+                  // Destination = un de nos dépôts : mise en parc ou destination finale ? (Olivier 03/12/2026)
+                  if (rem && !rel && destEstDepot) { setDepotChoix(true); return }
                   // FLUX 2 : la jambe livraison se clôture aussi dans le flux unifié —
                   // on migre des SCÉNARIOS ENTIERS, pas des bouts (Olivier 2026-08-11).
                   if (flux2 && !rel) { setF2Outcome('delivered'); setF2Screen('close'); return }
@@ -6076,6 +6100,29 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
             )}
             <button onClick={() => { setDestPrompt(null); chooserPickedRef.current = false }} disabled={loading}
               className="w-full py-2 text-ink-muted text-sm disabled:opacity-50"><T k="close.cancel" /></button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Arrivée à notre dépôt : mise en parc ou destination finale ? ─────── */}
+      {depotChoix && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-end" role="dialog" aria-modal="true" aria-label={t('mission_detail.depot_choice_title')}>
+          <div className="bg-surface w-full rounded-t-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start gap-3">
+              <h2 className="text-ink font-semibold text-lg">{t('mission_detail.depot_choice_title')}</h2>
+              <button onClick={() => setDepotChoix(false)} aria-label={t('close.cancel')} className="min-h-[44px] min-w-[44px] text-ink-muted text-2xl">×</button>
+            </div>
+            <p className="text-ink-muted text-sm">{t('mission_detail.depot_choice_text')}</p>
+            <button onClick={choixDepotParc} disabled={loading}
+              className="w-full py-4 px-4 bg-amber-500 disabled:opacity-50 text-ink font-bold rounded-2xl text-base text-left">
+              <T k="mission_detail.btn_park" />
+              <span className="block text-xs font-normal opacity-80 mt-0.5"><T k="mission_detail.depot_choice_park_sub" /></span>
+            </button>
+            <button onClick={choixDepotFinal} disabled={loading}
+              className="w-full py-4 px-4 bg-green-600 disabled:opacity-50 text-white font-bold rounded-2xl text-base text-left">
+              🏁 <T k="mission_detail.depot_choice_final" />
+              <span className="block text-xs font-normal opacity-90 mt-0.5"><T k="mission_detail.depot_choice_final_sub" /></span>
+            </button>
           </div>
         </div>
       )}

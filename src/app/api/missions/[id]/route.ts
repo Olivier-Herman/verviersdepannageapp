@@ -405,8 +405,9 @@ export async function PATCH(
       client_name: 'Client', client_phone: 'Téléphone client', billed_to_name: 'Facturé à', parc_zone_key: 'Zone du parc',
       status: 'Statut', mission_type: 'Type', dossier_number: 'N° de dossier', external_id: 'N° externe',
       amount_to_collect: 'Montant à encaisser', special_tarif_htva: 'Tarif spécial', assigned_to: 'Chauffeur',
+      storage_waived: 'Pas de gardiennage', redelivery_wait: 'Relivraison en attente',
     }
-    const norm = (v: unknown) => (v == null ? '' : String(v).trim())
+    const norm = (v: unknown) => (v === true ? 'oui' : v === false ? 'non' : v == null ? '' : String(v).trim())
     const changes = Object.keys(SUIVIS).filter(k => k in updates && norm((before as any)?.[k]) !== norm(updates[k]))
       .map(k => ({ champ: k, libelle: SUIVIS[k], avant: (before as any)?.[k] ?? null, apres: updates[k] ?? null }))
     if (changes.length) {

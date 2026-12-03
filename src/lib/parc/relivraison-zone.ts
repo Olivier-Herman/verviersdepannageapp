@@ -46,14 +46,27 @@ export async function isOwnDepotAddress(
   sb: ReturnType<typeof createAdminClient>,
   addr: string | null | undefined,
 ): Promise<boolean> {
+  if (!norm(addr)) return false
+  const { data } = await sb.from('depots').select('address').eq('active', true)
+  return matchDepot(addr, (data || []).map((d: any) => String(d.address || '')))
+}
+
+/**
+ * Version sans base (utilisable sur le téléphone du chauffeur) : l'adresse est-elle un de ces dépôts ?
+ * Le dépôt de Pepinster occupe les n° 12, 18 et 20 de la rue Lefin, alors que la liste des dépôts ne porte que le 12 :
+ * « Rue Lefin 18 » n'était pas reconnu (10241471, Fred Palm, 02/12/2026). Olivier : relivraison vers Lefin 12/18/20 =
+ * pas de relivraison.
+ */
+export function matchDepot(addr: string | null | undefined, depotAddresses: string[]): boolean {
   const a = norm(addr)
   if (!a) return false
-  // Repli texte : nos dépôts portent le nom « Verviers Dépannage ».
-  if (a.includes('verviers depannage')) return true
-  const { data } = await sb.from('depots').select('address').eq('active', true)
-  return (data || []).some((d: any) => {
-    const da = norm(d.address)
-    return da.length > 8 && (a.includes(da) || da.includes(a) || samePlace(addr, d.address))
+  // Repli texte : nos dépôts portent le nom « Verviers Dépannage » (accents retirés : « dépannage » ne passait pas).
+  if (a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes('verviers depannage')) return true
+  const t = placeTokens(addr)
+  if (t.words.has('lefin') && ['12', '18', '20'].some(n => t.nums.has(n))) return true
+  return depotAddresses.some(d => {
+    const da = norm(d)
+    return da.length > 8 && (a.includes(da) || da.includes(a) || samePlace(addr, d))
   })
 }
 

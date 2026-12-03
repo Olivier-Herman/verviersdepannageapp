@@ -252,6 +252,14 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
         {!result && !preview && (
           <>
             {missingClient && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.bad}`}>Un groupe coché n'a pas de client de facturation. Renseigne-le sur le groupe (ligne « Facturer à ») avant de facturer.</div>}
+            {/* Gardiennage en cours absent de la facture : dire pourquoi au lieu de l'omettre en silence (Olivier 03/12/2026, 2DXV402). */}
+            {/* Une période qui vient de s'ouvrir (0 nuit) n'est pas signalée : rien à facturer, c'est normal. */}
+            {d.legs.filter(l => l.kind === 'gard' && l.open && !canPickLeg(l) && !isLegBilled(l) && (!!l.nothing_to_bill || l.amount_htva > 0)).map(l => (
+              <div key={`np-${l.mission_id}`} className={`rounded-lg px-3 py-2 text-xs ${TONE.bad}`}>
+                Gardiennage {l.letter} non proposé : {l.nothing_to_bill || 'réglé par un autre circuit (Parquet, frais de justice)'}.
+                {String(l.nothing_to_bill || '').startsWith('pas de gardiennage') ? ' Décochez « Pas de gardiennage » dans l’encadré « Au parc » pour le facturer.' : ''}
+              </div>
+            ))}
             {runningChosen && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.warn}`}>Un gardiennage en cours est coché : sa période s'arrête à la date choisie (aujourd'hui par défaut, ou plus tard pour facturer d'avance) et un nouveau groupe s'ouvre sur la suite.</div>}
             {!preview && d.state.open && /relivraison/i.test(String(d.state.reason || '')) && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.warn}`}>⚠ Relivraison en cours : la facturer maintenant, c'est facturer avant la livraison.</div>}
             {d.state.open && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.live}`}>Dossier en cours ({d.state.reason}) : facturation manuelle autorisée. L'automatique attendra la sortie du véhicule.</div>}

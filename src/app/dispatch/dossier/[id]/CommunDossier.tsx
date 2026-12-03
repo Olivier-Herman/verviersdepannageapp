@@ -176,7 +176,10 @@ function BlocagePolice({ missionId, bloque, responsable, onSaved }: { missionId:
   )
 }
 
-export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque, dansLeParc, idsDossier, responsable = false }: {
+export default function CommunDossier({ fiche, logs, userModules, userRole, entree, cleManque, dansLeParc, idsDossier, responsable = false, gardCible }: {
+  /** Fiche qui porte le gardiennage (volet gardiennage en cours, sinon la racine) : c'est elle que la facturation lit.
+   *  Olivier 03/12/2026 (2DXV402) : la case lisait la racine, « Pas de gardiennage » coché sur le volet restait invisible. */
+  gardCible?: { id: string; waived: boolean }
   fiche: any                     // { mission, parcZoneType } de la fiche racine (load-fiche-props)
   logs: any[]                    // historique de TOUTES les fiches du dossier
   userModules: string[]
@@ -221,7 +224,7 @@ export default function CommunDossier({ fiche, logs, userModules, userRole, entr
           )}
           {cleManque && <ChoixCle missionId={m.id} onSaved={refresh} />}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-            <Interrupteur missionId={m.id} champ="storage_waived" valeur={!!m.storage_waived} libelle="Pas de gardiennage" aide="Aucune nuit ne sera facturée pour ce véhicule." />
+            <Interrupteur missionId={gardCible?.id || m.id} champ="storage_waived" valeur={gardCible ? gardCible.waived : !!m.storage_waived} libelle="Pas de gardiennage" aide="Aucune nuit ne sera facturée pour ce véhicule." />
             <Interrupteur missionId={m.id} champ="redelivery_wait" valeur={!!m.redelivery_wait} libelle="Relivraison en attente" aide="Adresse connue, mais on nous demande d’attendre : le gardiennage continue." />
           </div>
           {transfert && (

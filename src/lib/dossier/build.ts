@@ -578,7 +578,9 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
       // « Sans frais » depuis le dossier (motif) ≠ abandon volontaire : les deux mettent le gardiennage à zéro,
       // mais le libellé doit dire lequel (Olivier 08/09/2026, 2CLN087 « OK Momo »).
       if (m.no_charge_at) { amount = 0; nothing = `sans frais${m.no_charge_reason ? ' : ' + String(m.no_charge_reason) : ''}` }
-      else if (m.storage_waived) { amount = 0; nothing = 'gardiennage offert (abandon volontaire)' }
+      // « Abandon volontaire » seulement s'il y a eu un abandon sur le dossier ; sinon c'est la case « Pas de gardiennage »
+      // (Olivier 03/12/2026, 2DXV402 : affiché « abandon volontaire » sans aucun abandon).
+      else if (m.storage_waived) { amount = 0; nothing = legRows.some(r => r.abandon_at) ? 'gardiennage offert (abandon volontaire)' : 'pas de gardiennage (case « Pas de gardiennage » cochée)' }
       else if (Number(m.storage_flat_htva) > 0) { amount = r2(Number(m.storage_flat_htva)); note = 'forfait gardiennage' }
       else if (days <= 0 && !open) { amount = 0; nothing = `aucune nuit facturable (${rawDays} nuit${rawDays > 1 ? 's' : ''}${freeEff > 0 ? `, ${freeEff} offerte${freeEff > 1 ? 's' : ''}${repriseAssistance ? ' : reprise par l’assistance' : ''}` : ''})` }
       else if (split) {
