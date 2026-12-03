@@ -246,8 +246,11 @@ async function infoOnlyFlow(sb: Sb, ctx: MissionCtx, duty: GardeNight): Promise<
     const { data: missions } = await sb.from('incoming_missions')
       .select('status, on_way_at, on_site_at, loaded_at, incident_city, incident_address, destination_address')
       .eq('assigned_to', first.id).in('status', BUSY_STATUSES)
-    if (missions?.length) {
-      await sendNotification(reserve.id, 'market_new_mission', { ...base, body: `${base.body}\n${describeBusy(first.name, missions)}`, data: { role: 'reserve' } })
+    // Un appel police en cours (pas encore de fiche) occupe aussi le 1er départ (Olivier 03/12/2026).
+    const { data: appel } = await sb.from('appels_police').select('address').eq('driver_id', first.id).in('status', ['envoye', 'accepte']).limit(1).maybeSingle()
+    if (missions?.length || appel) {
+      const occupe = missions?.length ? describeBusy(first.name, missions) : `${first.name} est sur un appel police (${String((appel as any)?.address || '').trim() || 'adresse inconnue'}).`
+      await sendNotification(reserve.id, 'market_new_mission', { ...base, body: `${base.body}\n${occupe}`, data: { role: 'reserve' } })
         .catch(e => console.error('[market-proposals] info réserve échouée', e?.message))
     }
   }

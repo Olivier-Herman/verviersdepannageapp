@@ -62,6 +62,11 @@ export async function classerChauffeurs(missionId: string | null, opts: { retour
       .in('status', ACTIFS).neq('id', missionId || '00000000-0000-0000-0000-000000000000').not('assigned_to', 'is', null).order('assigned_at'),
     sb.from('incoming_missions').select('assigned_to').gte('assigned_at', debutJour).not('assigned_to', 'is', null),
   ])
+  // Appel police envoyé ou accepté (pas encore de fiche tant que le chauffeur ne l'a pas complétée) : le chauffeur
+  // est en mission (Olivier 03/12/2026 : Matthieu proposé « libre » alors qu'il était sur l'appel de Dison).
+  const { data: appels } = await sb.from('appels_police').select('driver_id, address, status').in('status', ['envoye', 'accepte'])
+  const appelDe = new Map<string, any>()
+  for (const a of (appels || []) as any[]) if (a.driver_id && !appelDe.has(a.driver_id)) appelDe.set(a.driver_id, a)
   const enConge = new Set((conges || []).map((c: any) => c.user_id))
   const missionsDe = new Map<string, any[]>()
   for (const m of enCours || []) {
@@ -75,11 +80,11 @@ export async function classerChauffeurs(missionId: string | null, opts: { retour
   const candidats = (users || []).filter((d: any) => {
     if (enConge.has(d.id) || d.manual_offline === true) return false
     const frais = d.location_updated_at && depuis(d.location_updated_at) < FRAIS_MIN
-    return frais || deGarde(d) || missionsDe.has(d.id) || (!!opts.retourDepot && (nbJour.get(d.id) || 0) > 0)
+    return frais || deGarde(d) || missionsDe.has(d.id) || appelDe.has(d.id) || (!!opts.retourDepot && (nbJour.get(d.id) || 0) > 0)
   })
 
   // Libres : une matrice pour tous ceux qui ont une position.
-  const libres = candidats.filter((d: any) => !missionsDe.has(d.id) && coord(d.last_location_lat, d.last_location_lng) && depuis(d.location_updated_at) < DATEE_MIN)
+  const libres = candidats.filter((d: any) => !missionsDe.has(d.id) && !appelDe.has(d.id) && coord(d.last_location_lat, d.last_location_lng) && depuis(d.location_updated_at) < DATEE_MIN)
   const etaLibre = new Map<string, number>()
   if (libres.length) {
     try {
@@ -160,12 +165,14 @@ export async function classerChauffeurs(missionId: string | null, opts: { retour
   }
 
   const resultats = await Promise.all(candidats.map(async (d: any) => {
-    const occupe = missionsDe.has(d.id)
-    const o = occupe ? await etaOccupe(d) : null
+    const appel = appelDe.get(d.id) || null
+    const occupe = missionsDe.has(d.id) || !!appel
+    const o = missionsDe.has(d.id) && !appel ? await etaOccupe(d) : null
     const est = !occupe && !etaLibre.has(d.id) ? etaEstime.get(d.id) : undefined
     const eta = occupe ? (o?.eta ?? null) : (etaLibre.get(d.id) ?? est?.eta ?? null)
     const morceaux: string[] = []
-    if (occupe) morceaux.push(o ? `finit à ${o.finit} vers ${new Date(Date.now() + o.libreA * 60000).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' }).replace(':', ' h ')} (estimation)` : 'en mission, fin impossible à estimer')
+    if (appel) morceaux.push(`en mission : appel police, ${String(appel.address || '').trim() || 'adresse inconnue'} (${appel.status === 'accepte' ? 'accepté' : 'pas encore accepté'}, fin impossible à estimer)`)
+    else if (occupe) morceaux.push(o ? `finit à ${o.finit} vers ${new Date(Date.now() + o.libreA * 60000).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' }).replace(':', ' h ')} (estimation)` : 'en mission, fin impossible à estimer')
     else if (est) morceaux.push(est.note)
     else if (!coord(d.last_location_lat, d.last_location_lng)) morceaux.push('libre, position inconnue')
     else if (d.location_updated_at && depuis(d.location_updated_at) >= FRAIS_MIN) {
