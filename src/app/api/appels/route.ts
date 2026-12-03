@@ -77,7 +77,8 @@ export async function GET(req: NextRequest) {
       const { data: notes } = await sb.from('appel_notes').select('id, at, user_id, motif, texte, numero, appel_id').in('mission_id', ids).order('at', { ascending: false })
       const nNoms = await nomsUsers(sb, ((notes || []) as any[]).map(n => n.user_id))
       const motifNote = (n: any) => [n.motif, n.texte].filter(Boolean).join(' — ')
-      for (const a of out as any[]) { const n = ((notes || []) as any[]).find(x => x.appel_id === a.id); if (n) a.motif = motifNote(n) }
+      // motif_choisi / texte : pour « Modifier le motif » (motif ajouté après coup sur un appel, Olivier 03/12/2026).
+      for (const a of out as any[]) { const n = ((notes || []) as any[]).find(x => x.appel_id === a.id); if (n) { a.motif = motifNote(n); a.motif_choisi = n.motif || null; a.texte = n.texte || '' } }
       const seules = ((notes || []) as any[]).filter(n => !n.appel_id || !out.some(a => a.id === n.appel_id)).map(n => ({
         id: `note:${n.id}`, debut: n.at, sens: 'note', perdu: false, service: null, numero_lisible: n.numero ? numeroLisible(n.numero) : 'Numéro à venir',
         duree_s: 0, resume: `Noté par ${nNoms[n.user_id] || '?'}`, lien: n.appel_id ? 'appel retrouvé' : 'l’appel sera retrouvé environ 30 min après la fin', motif: motifNote(n), note: true,
@@ -212,6 +213,20 @@ export async function POST(req: NextRequest) {
       // sinon le relevé suivant retrouve l'appel de la personne à ce moment-là (completerNotes).
       const motif = String(b.motif || '').trim().slice(0, 120), texte = String(b.texte || '').trim().slice(0, 1000)
       if (!b.mission_id || (!motif && !texte)) return NextResponse.json({ error: 'Choisissez un motif ou écrivez quelques mots.' }, { status: 400 })
+      // Motif ajouté après coup sur un appel déjà rattaché (bouton « Motif » de la ligne, Olivier 03/12/2026) :
+      // la note porte directement cet appel et son numéro ; une 2e saisie remplace la première.
+      if (b.appel_id) {
+        const { data: a } = await sb.from('supervision_appels').select('id, numero').eq('id', b.appel_id).maybeSingle()
+        if (!a) return NextResponse.json({ error: 'Appel introuvable.' }, { status: 404 })
+        const num = (a as any).numero || null
+        const { data: deja } = await sb.from('appel_notes').select('id').eq('appel_id', b.appel_id).order('at', { ascending: true }).limit(1).maybeSingle()
+        const { error } = deja
+          ? await sb.from('appel_notes').update({ motif: motif || null, texte: texte || null }).eq('id', (deja as any).id)
+          : await sb.from('appel_notes').insert({ mission_id: b.mission_id, user_id: me, motif: motif || null, texte: texte || null, numero: num, appel_id: b.appel_id, complete_at: new Date().toISOString() })
+        if (error) throw new Error(error.message)
+        await sb.from('mission_logs').insert({ mission_id: b.mission_id, actor_id: me, action: 'note', notes: `📞 ${deja ? 'Motif modifié — appel' : 'Appel'}${num ? ` du ${numeroLisible(num)}` : ''} : ${[motif, texte].filter(Boolean).join(' — ')}` }).then(() => {}, () => {})
+        return NextResponse.json({ ok: true, apres_coup: true })
+      }
       const numero = await numeroDecroche(sb, me)
       const { error } = await sb.from('appel_notes').insert({ mission_id: b.mission_id, user_id: me, motif: motif || null, texte: texte || null, numero })
       if (error) throw new Error(error.message)

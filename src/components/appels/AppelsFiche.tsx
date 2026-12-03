@@ -8,32 +8,34 @@ import Link from 'next/link'
 import { Phone, PhoneCall, X, Loader2 } from 'lucide-react'
 import { dureeTxt, quandTxt, pastilleSens } from '@/components/appels/format'
 
-interface A { id: string; debut: string; sens: string; perdu: boolean; service: string | null; numero_lisible: string; duree_s: number; resume: string; lien: string; motif?: string; note?: boolean; provisoire?: boolean }
+interface A { id: string; debut: string; sens: string; perdu: boolean; service: string | null; numero_lisible: string; duree_s: number; resume: string; lien: string; motif?: string; motif_choisi?: string | null; texte?: string; note?: boolean; provisoire?: boolean }
 interface D { appels: A[]; numeros: { numero8: string; numero: string }[]; motifs: string[]; numero_decroche: string | null }
 
-function FenetreEnAppel({ missionId, motifs, numero, onFerme, onFait }: { missionId: string; motifs: string[]; numero: string | null; onFerme: () => void; onFait: (msg: string) => void }) {
-  const [motif, setMotif] = useState<string | null>(null)
-  const [texte, setTexte] = useState('')
+// Même fenêtre pour un appel déjà rattaché (« apres ») : motif ajouté ou corrigé après coup (Olivier 03/12/2026).
+type Apres = { appelId: string; numero: string; quand: string; motif: string | null; texte: string }
+function FenetreEnAppel({ missionId, motifs, numero, apres, onFerme, onFait }: { missionId: string; motifs: string[]; numero: string | null; apres?: Apres; onFerme: () => void; onFait: (msg: string) => void }) {
+  const [motif, setMotif] = useState<string | null>(apres?.motif ?? null)
+  const [texte, setTexte] = useState(apres?.texte ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const enregistrer = async () => {
     setBusy(true); setErr(null)
     try {
-      const r = await fetch('/api/appels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'noter', mission_id: missionId, motif, texte }) })
+      const r = await fetch('/api/appels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'noter', mission_id: missionId, motif, texte, appel_id: apres?.appelId }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || 'Enregistrement impossible')
-      onFait(j.numero
+      onFait(apres ? 'Motif enregistré sur l’appel.' : j.numero
         ? `Appel noté avec le ${j.numero}${j.fiche === 'rempli' ? ', recopié comme téléphone du client' : ''}.`
         : 'Appel noté. Le numéro sera ajouté environ 30 minutes après la fin de l’appel.')
     } catch (e: any) { setErr(e.message); setBusy(false) }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-label="Noter l’appel en cours">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-label={apres ? 'Motif de l’appel' : 'Noter l’appel en cours'}>
       <div className="w-full max-w-lg bg-surface rounded-2xl border shadow-xl p-5 flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-ink">Appel en cours</h3>
-            <p className="text-sm text-ink-secondary">{numero ? `Numéro : ${numero}` : 'Numéro : il sera ajouté après l’appel (environ 30 min).'}</p>
+            <h3 className="text-lg font-bold text-ink">{apres ? 'Pourquoi cet appel ?' : 'Appel en cours'}</h3>
+            <p className="text-sm text-ink-secondary">{apres ? `${apres.quand} · ${apres.numero}` : numero ? `Numéro : ${numero}` : 'Numéro : il sera ajouté après l’appel (environ 30 min).'}</p>
           </div>
           <button type="button" onClick={onFerme} aria-label="Fermer" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:bg-surface-hover"><X size={18} /></button>
         </div>
@@ -72,6 +74,7 @@ export default function AppelsFiche({ missionId }: { missionId: string }) {
   const [confirme, setConfirme] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [fenetre, setFenetre] = useState(false)
+  const [apres, setApres] = useState<Apres | null>(null)
   const charger = useCallback(async () => {
     try {
       const r = await fetch(`/api/appels?mission=${missionId}`, { cache: 'no-store' })
@@ -123,6 +126,11 @@ export default function AppelsFiche({ missionId }: { missionId: string }) {
                 <span className="text-ink">{a.numero_lisible}{a.service ? ` · ${a.service}` : ''}</span>
                 {a.motif && <span className="text-ink font-medium">{a.motif}</span>}
                 <span className="text-xs text-ink-secondary">{a.resume} · {a.lien}</span>
+                {!a.note && !a.provisoire && (
+                  <button type="button" onClick={() => { setMsg(null); setApres({ appelId: a.id, numero: a.numero_lisible, quand: quandTxt(a.debut), motif: a.motif_choisi ?? null, texte: a.texte ?? '' }) }}
+                    title={a.motif ? 'Modifier le motif de cet appel' : 'Indiquer pourquoi cet appel a eu lieu'}
+                    className="self-start mt-1 min-h-[44px] px-3 rounded-lg border bg-surface text-xs font-semibold text-ink hover:bg-surface-hover">{a.motif ? 'Modifier le motif' : '+ Motif de l’appel'}</button>
+                )}
               </span>
               <span className="flex items-center gap-1 justify-end">
                 <span className="text-ink-secondary">{a.note || a.perdu || a.provisoire ? '—' : dureeTxt(a.duree_s)}</span>
@@ -159,6 +167,8 @@ export default function AppelsFiche({ missionId }: { missionId: string }) {
       )}
       {fenetre && <FenetreEnAppel missionId={missionId} motifs={d.motifs || []} numero={d.numero_decroche}
         onFerme={() => setFenetre(false)} onFait={m => { setFenetre(false); setMsg(m); charger() }} />}
+      {apres && <FenetreEnAppel key={apres.appelId} missionId={missionId} motifs={d.motifs || []} numero={null} apres={apres}
+        onFerme={() => setApres(null)} onFait={m => { setApres(null); setMsg(m); charger() }} />}
     </section>
   )
 }
