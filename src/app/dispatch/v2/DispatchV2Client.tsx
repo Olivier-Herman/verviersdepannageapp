@@ -423,6 +423,8 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   const [autres, setAutres] = useState<M[] | null>(null)
   const [q, setQ] = useState('')
   const [occupe, setOccupe] = useState<string | null>(null)
+  // Relève générale des assistances (Olivier 03/12/2026) : VAB, AXA, Touring, Allianz et mails en un geste.
+  const [releve, setReleve] = useState<{ enCours: boolean; texte?: string; ko?: boolean } | null>(null)
   const [message, setMessage] = useState<{ txt: string; ton: 'ok' | 'info' | 'err' } | null>(null)
   const [picker, setPicker] = useState<M | null>(null)
   const [selId, setSelId] = useState<string | null>(null)
@@ -490,6 +492,21 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   }, [charger])
 
   const apres = () => { charger(); if (filtre !== 'cours') chargerAutres(filtre) }
+
+  const releverMaintenant = async () => {
+    setReleve({ enCours: true })
+    try {
+      const r = await fetch('/api/dispatch/releve', { method: 'POST' })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d?.error || `HTTP ${r.status}`)
+      const ko = (d.bilans || []).filter((b: any) => !b.ok)
+      const nouv = (d.bilans || []).filter((b: any) => b.nouvelles > 0).map((b: any) => `${b.source} ${b.nouvelles}`)
+      setReleve({ enCours: false, ko: ko.length > 0,
+        texte: `${d.total ? `${d.total} nouvelle${d.total > 1 ? 's' : ''} mission${d.total > 1 ? 's' : ''} (${nouv.join(', ')})` : 'Aucune nouvelle mission'}${ko.length ? ` · non relevé : ${ko.map((b: any) => b.source).join(', ')}` : ''}` })
+      apres()
+    } catch (e: any) { setReleve({ enCours: false, ko: true, texte: `Relève impossible : ${e?.message || 'réseau'}` }) }
+    setTimeout(() => setReleve(x => (x && !x.enCours ? null : x)), 12_000)
+  }
 
   // ── Actions (mêmes routes que l'écran actuel) ─────────────────────────────
   const post = async (url: string, body: any) => {
@@ -696,6 +713,11 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
             ⚠ Alertes <b className="text-base tabular-nums">{nAlertes}</b>
           </button>
           <span className="flex-1" />
+          {releve?.texte && <span className={`text-sm font-semibold px-3 py-1.5 rounded-xl ${releve.ko ? 'bg-amber-300 text-stone-900' : 'bg-white/15 ring-1 ring-white/25'}`}>{releve.texte}</span>}
+          <button type="button" onClick={releverMaintenant} disabled={!!releve?.enCours} title="Relever tout de suite les missions de VAB, AXA, Touring, Allianz et des mails"
+            className="min-h-[44px] px-4 rounded-xl bg-white/15 ring-1 ring-white/40 text-white font-bold text-sm disabled:opacity-60 whitespace-nowrap">
+            {releve?.enCours ? '⏳ Relève en cours…' : '🔄 Relever les assistances'}
+          </button>
           <AppelPoliceBouton className="min-h-[44px] px-4 rounded-xl bg-red-700 ring-2 ring-white/70 text-white font-extrabold text-sm" />
           <Link href="/dispatch/new" className="min-h-[44px] px-4 rounded-xl bg-white text-red-900 font-extrabold text-sm inline-flex items-center">+ Nouvelle mission</Link>
         </div>

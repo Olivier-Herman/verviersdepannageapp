@@ -1,6 +1,6 @@
 // src/app/api/cron/vab-poll/route.ts
 //
-// Cron toutes les 5 min : appelle runVabImport({ mode: 'send' }) — meme helper
+// Cron toutes les minutes (Olivier 03/12/2026, avant : 5 min) : appelle runVabImport({ mode: 'send' }) — meme helper
 // que le bouton "Import VAB" manuel. Garantit un mapping unique.
 
 export const dynamic     = 'force-dynamic'
