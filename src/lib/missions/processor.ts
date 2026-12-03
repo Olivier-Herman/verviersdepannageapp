@@ -1528,6 +1528,12 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
         const v = (cur as any)?.[k]
         const adresseVide = /_address$/.test(k) && typeof v === 'string' && SANS_NOM.test(v) && typeof updatePayload[k] === 'string' && !SANS_NOM.test(String(updatePayload[k]))
         if (adresseVide && String(updatePayload[k]).trim()) { mergedFromMail.push(k); continue }
+        // Adresse sans code postal ni ville (go&assist : rue seule) : celle du mail, complète, la remplace ; nom générique
+        // « Garage partenaire » : le vrai nom du garage lu dans le mail le remplace (Olivier 03/12/2026, 10241943 :
+        // « 6, Rue de la Clef » au lieu de « …, 4633 Herve », et ARDI AUTOMOBILE MELEN).
+        const sansVille = /_address$/.test(k) && typeof v === 'string' && v.trim() !== '' && !/\b\d{4,5}\b/.test(v) && /\b\d{4,5}\b/.test(String(updatePayload[k] || ''))
+        const nomGenerique = k === 'destination_name' && typeof v === 'string' && /^garage partenaire$/i.test(v.trim()) && String(updatePayload[k] || '').trim() !== ''
+        if (sansVille || nomGenerique) { mergedFromMail.push(k); continue }
         if (v != null && v !== '') delete updatePayload[k]
         else if (updatePayload[k] != null && updatePayload[k] !== '') mergedFromMail.push(k)
       }
