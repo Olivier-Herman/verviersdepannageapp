@@ -55,7 +55,7 @@ function AppelPoliceFenetre({ onFermer, onEnvoye }: { onFermer: () => void; onEn
     <div className="fixed inset-0 z-[500] bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto">
       <div className="w-full max-w-lg rounded-2xl bg-white border-2 border-red-700 shadow-2xl p-4 flex flex-col gap-3" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-2">
-          <h2 className="text-lg font-extrabold text-stone-900 mr-auto">🚓 Appel police</h2>
+          <h2 className="text-lg font-extrabold text-stone-900 mr-auto inline-flex items-center gap-2"><Gyrophare taille={22} /> Appel police</h2>
           <button type="button" onClick={onFermer} aria-label="Fermer" className="w-11 h-11 rounded-xl border border-stone-300 text-stone-800 text-lg">✕</button>
         </div>
         <div className="flex flex-col gap-1">
@@ -103,6 +103,18 @@ export const etatAppel = (a: Appel) => a.status === 'accepte'
   : { txt: 'Envoyé', detail: `à ${heure(a.created_at)} · pas encore accepté`, cls: 'bg-amber-100 text-amber-900' }
 export type { Appel as AppelPoliceEnCours }
 
+/** Gyrophare bleu (Olivier 03/12/2026) : éclats + halo tant que l'appel attend l'acceptation, allumé fixe ensuite.
+ *  Animation dans globals.css (.vd-gyro), coupée si le poste demande moins d'animations. */
+export function Gyrophare({ actif = true, taille = 18 }: { actif?: boolean; taille?: number }) {
+  return (
+    <svg className={`vd-gyro inline-block shrink-0 align-[-3px] ${actif ? 'vd-gyro-actif' : ''}`} width={taille} height={taille} viewBox="0 0 24 24" role="img" aria-label={actif ? 'Appel en attente' : 'Appel accepté'}>
+      <path className="vd-gyro-dome" d="M5 17 C5 9.5 8 5 12 5 C16 5 19 9.5 19 17 Z" fill="#2563eb" />
+      <path d="M9 9.2 C9.6 7.6 10.6 6.8 11.6 6.6" stroke="#dbeafe" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      <rect x="3" y="17" width="18" height="3.6" rx="1.2" fill="#1f2937" />
+    </svg>
+  )
+}
+
 /** Bouton « Annuler l'appel » avec confirmation (pas de clic involontaire). */
 export function AnnulerAppel({ onAnnuler }: { onAnnuler: () => void }) {
   const [conf, setConf] = useState(false)
@@ -122,7 +134,7 @@ export function AppelsPoliceEnCours() {
     <div className="flex flex-col gap-1.5">
       {appels.map(a => (
         <div key={a.id} className="rounded-xl border-2 border-red-200 bg-red-50 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-[11px] font-bold rounded-full bg-red-700 text-white px-2 py-0.5">Appel police</span>
+          <span className="inline-flex items-center gap-1.5"><Gyrophare actif={a.status !== 'accepte'} /><span className="text-[11px] font-bold rounded-full bg-red-700 text-white px-2 py-0.5">Appel police</span></span>
           <span className="font-semibold text-stone-900 min-w-0 break-words">{a.address}</span>
           <span className="text-stone-800">{a.driver_name || '?'}</span>
           {a.status === 'accepte'

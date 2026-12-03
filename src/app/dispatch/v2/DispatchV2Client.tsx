@@ -9,7 +9,7 @@
 // autoroute). La fiche en volet arrive à l'étape 2 : en attendant, une mission
 // s'ouvre dans la fiche actuelle.
 
-import { AppelPoliceBouton, useAppelsPolice, etatAppel, AnnulerAppel } from '@/components/dispatch/AppelPolice'
+import { AppelPoliceBouton, useAppelsPolice, etatAppel, AnnulerAppel, Gyrophare } from '@/components/dispatch/AppelPolice'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@supabase/supabase-js'
@@ -787,7 +787,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                   {appelsVus.map(a => { const e = etatAppel(a); return (
                     <div key={'ap-' + a.id} className="rounded-xl border-2 border-red-200 bg-red-50 p-2.5 flex flex-col gap-1.5 min-w-0">
                       <div className="flex items-center justify-between gap-2"><b className="text-stone-900 text-[14px]">{a.driver_name || '?'}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${e.cls}`}>{e.txt}</span></div>
-                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap"><span className="px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-red-700 text-white">Appel police</span><span className="text-stone-800 text-[13px] break-words">{a.address}</span></div>
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap"><Gyrophare actif={a.status !== 'accepte'} /><span className="px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-red-700 text-white">Appel police</span><span className="text-stone-800 text-[13px] break-words">{a.address}</span></div>
                       <span className="text-[12.5px] text-stone-700">{e.detail}</span>
                       <AnnulerAppel onAnnuler={() => annulerAppel(a.id)} />
                     </div>) })}
@@ -811,7 +811,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                     {appelsVus.map(a => { const e = etatAppel(a); return (
                       <tr key={'ap-' + a.id} className="border-t border-stone-200 align-top bg-red-50/60">
                         <td className="px-2 py-2"><span className={`inline-block px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap ${e.cls}`}>{e.txt}</span></td>
-                        <td className="px-2 py-2"><span className="px-1.5 py-0.5 rounded-md text-[11.5px] font-bold bg-red-700 text-white">Appel police</span><div className="mt-1 text-[12.5px] text-stone-600">{e.detail}</div></td>
+                        <td className="px-2 py-2"><span className="inline-flex items-center gap-1.5"><Gyrophare actif={a.status !== 'accepte'} /><span className="px-1.5 py-0.5 rounded-md text-[11.5px] font-bold bg-red-700 text-white">Appel police</span></span><div className="mt-1 text-[12.5px] text-stone-600">{e.detail}</div></td>
                         <td className="px-2 py-2 text-stone-800 max-w-[420px]"><div className="break-words">{a.address}</div>{a.note && <div className="text-stone-600 text-[12.5px]">« {a.note} »</div>}<div className="mt-1"><AnnulerAppel onAnnuler={() => annulerAppel(a.id)} /></div></td>
                         <td className="px-2 py-2 text-stone-900">{a.driver_name || '—'}</td>
                       </tr>) })}
