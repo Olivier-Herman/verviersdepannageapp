@@ -47,7 +47,7 @@ export interface EnteteDossierV2 {
   fiche: { libelle: string; valeur: string }[]
   /** La personne qui regarde peut lever un blocage police (responsable de restitution). Posé par la page. */
   responsable?: boolean
-  /** Intervention du dossier en cours (à attribuer → chargé) : étape du chauffeur, montrée dans le bandeau
+  /** Intervention du dossier en cours (vue par les pilotes du drapeau bureau_v2 : Olivier Herman, Mobi, Jona, Momo, Matthieu) (à attribuer → chargé) : étape du chauffeur, montrée dans le bandeau
    *  à la place de « HORS DU PARC » (Olivier 03/12/2026, 10240828). */
   enCours?: EnCoursChauffeur | null
 }

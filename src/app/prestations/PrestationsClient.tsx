@@ -115,7 +115,7 @@ export default function PrestationsClient({ userRole, userName, userEmail, userM
   const signedDate = sheets[0]?.validated_at ? new Date(sheets[0].validated_at).toLocaleDateString('fr-BE') : ''
 
   const importMail = async () => {
-    if (!confirm('Importer les feuilles de présence depuis les mails EasyPay ?\n(les jours déjà édités ne sont pas écrasés)')) return
+    if (!confirm('Importer les feuilles de présence depuis les mails EasyPay ?\nTous les mois arrivés depuis le dernier mois présent ici sont repris.\n(les jours déjà édités ne sont pas écrasés)')) return
     setBusy('import')
     try {
       const r = await fetch('/api/prestations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'import' }) })
@@ -126,7 +126,7 @@ export default function PrestationsClient({ userRole, userName, userEmail, userM
       const updated = res.reduce((s: number, x: any) => s + (x.updated || 0), 0)
       const notes   = res.filter((x: any) => x.error || x.note).map((x: any) => `• ${x.mail || x.period || '?'} : ${x.error || x.note}`)
       await load(period)
-      alert(`Import terminé : ${stored} travailleur(s) ajouté(s), ${updated} mis à jour.` + (notes.length ? `\n\n${notes.join('\n')}` : (stored + updated === 0 ? '\n\nAucune feuille de présence trouvée dans le dernier ZIP.' : '')))
+      alert(`Import terminé : ${stored} travailleur(s) ajouté(s), ${updated} mis à jour.` + (notes.length ? `\n\n${notes.join('\n')}` : (stored + updated === 0 ? '\n\nAucune nouvelle feuille de présence dans les mails reçus.' : '')))
     } catch (e: any) {
       alert("L'import a échoué ou a expiré. Réessaie (la lecture de la feuille par l'IA peut prendre un moment).")
     } finally { setBusy('') }
