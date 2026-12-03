@@ -74,7 +74,13 @@ export async function GET(req: NextRequest) {
         return { ...vueAppel(a), lien: l.mode === 'manuel' && noms[l.par] ? `rattaché à la main par ${noms[l.par]}` : MODES[l.mode] }
       }).sort((a, b) => b.debut.localeCompare(a.debut))
       // Notes « En appel » : leur motif s'affiche sur la ligne de l'appel ; sans appel retrouvé, elles ont leur propre ligne.
-      const { data: notes } = await sb.from('appel_notes').select('id, at, user_id, motif, texte, numero, appel_id').in('mission_id', ids).order('at', { ascending: false })
+      let { data: notes } = await sb.from('appel_notes').select('id, at, user_id, motif, texte, numero, appel_id').in('mission_id', ids).order('at', { ascending: false })
+      // Une note suit son appel (Olivier 03/12/2026) : appel détaché (« pas lié ») ou rattaché à une autre fiche → sa note
+      // ne s'affiche plus ici. Elle n'est pas effacée : elle reste attachée à l'appel.
+      const appelsNotes = Array.from(new Set(((notes || []) as any[]).map(n => n.appel_id).filter(Boolean)))
+      const { data: liensNotes } = appelsNotes.length ? await sb.from('appel_fiches').select('appel_id, mission_id').in('appel_id', appelsNotes) : { data: [] }
+      const partis = new Set(((liensNotes || []) as any[]).filter(l => !l.mission_id || !ids.includes(l.mission_id)).map(l => l.appel_id))
+      if (partis.size) notes = ((notes || []) as any[]).filter(n => !n.appel_id || !partis.has(n.appel_id))
       const nNoms = await nomsUsers(sb, ((notes || []) as any[]).map(n => n.user_id))
       const motifNote = (n: any) => [n.motif, n.texte].filter(Boolean).join(' — ')
       // motif_choisi / texte : pour « Modifier le motif » (motif ajouté après coup sur un appel, Olivier 03/12/2026).
@@ -204,6 +210,8 @@ export async function POST(req: NextRequest) {
         numero = (a as any).numero || numero
         const { error } = await sb.from('appel_fiches').upsert({ appel_id: b.appel_id, mission_id: b.mission_id, mode: 'manuel', par: me, at: new Date().toISOString() }, { onConflict: 'appel_id' })
         if (error) throw new Error(error.message)
+        // La note prise pendant l'appel le suit sur sa nouvelle fiche.
+        await sb.from('appel_notes').update({ mission_id: b.mission_id }).eq('appel_id', b.appel_id)
       }
       if (numero && (b.retenir || !b.appel_id)) await retenirNumero(sb, numero, b.mission_id, me)
       return NextResponse.json({ ok: true })
@@ -248,8 +256,19 @@ export async function POST(req: NextRequest) {
     }
     if (b.action === 'detacher' && b.appel_id) {
       // Détaché = « pas lié » : sinon le passage suivant le rattacherait de nouveau tout seul.
+      const { data: avant } = await sb.from('appel_fiches').select('mission_id').eq('appel_id', b.appel_id).maybeSingle()
       const { error } = await sb.from('appel_fiches').upsert({ appel_id: b.appel_id, mission_id: null, mode: 'pas_lie', par: me, at: new Date().toISOString() }, { onConflict: 'appel_id' })
       if (error) throw new Error(error.message)
+      // Trace dans l'historique de la fiche quittée (Olivier 03/12/2026 : le détachement ne laissait aucune trace).
+      const quitte = (avant as any)?.mission_id
+      if (quitte) {
+        const { data: ap } = await sb.from('supervision_appels').select('*').eq('id', b.appel_id).maybeSingle()
+        const debut = (ap as any)?.debut || (ap as any)?.start_at || null
+        const quand = debut ? new Date(debut).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ').replace(':', ' h ') : null
+        const num = (ap as any)?.numero ? numeroLisible((ap as any).numero) : null
+        await sb.from('mission_logs').insert({ mission_id: quitte, actor_id: me, action: 'appel_detache',
+          notes: `📞 Appel${quand ? ` du ${quand}` : ''}${num ? ` (${num})` : ''} détaché de la fiche.`, metadata: { appel_id: b.appel_id } }).then(() => {}, () => {})
+      }
       return NextResponse.json({ ok: true })
     }
     if (b.action === 'reproposer' && b.numero8) {
