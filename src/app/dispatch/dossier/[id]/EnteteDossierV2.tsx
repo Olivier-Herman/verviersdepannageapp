@@ -42,13 +42,20 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
   /** Champs communs modifiables (véhicule, lieu, destination, assisté, relivraison) dans la carte du véhicule (Olivier 29/11). */
   commun?: React.ReactNode }) {
   const retenu = d.etat === 'retenu'
+  // Intervention en cours hors du parc : l'étape du chauffeur remplace « HORS DU PARC » (Olivier 03/12/2026). Au parc,
+  // le verdict RETENU / PEUT SORTIR garde la main et l'étape (une relivraison qui part) s'ajoute en dessous.
+  const ICO_ETAPE: Record<string, string> = { a_attribuer: '📋', attribuee: '👤', acceptee: '🤝', en_route: '🚚', sur_place: '📍', charge: '⬆️' }
+  const enCours = d.enCours || null
   const verdict = d.sorti
     ? { titre: 'SORTI DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: d.auParc ? 'Sortie ou restitution faite, mais le véhicule est encore noté au parc : à sortir du parc.' : 'Sortie ou restitution faite.' }
+    : !d.auParc && enCours
+    ? { titre: enCours.titre, fond: 'linear-gradient(100deg,#0b3d91,#1565c0)', ico: ICO_ETAPE[enCours.etape] || '🚚', texte: enCours.texte }
     : !d.auParc
     ? { titre: 'HORS DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: 'Le véhicule n’est pas au parc.' }
     : retenu
       ? { titre: 'RETENU', fond: 'linear-gradient(100deg,#8f0f1e,#c0182b)', ico: '🔒', texte: d.raison }
       : { titre: 'PEUT SORTIR', fond: 'linear-gradient(100deg,#0b5a2e,#11793f)', ico: '🔓', texte: d.raison }
+  const etapeDessous = d.auParc && !d.sorti && enCours ? `${enCours.titre.charAt(0)}${enCours.titre.slice(1).toLowerCase()} : ${enCours.texte}` : null
   const tampon: Record<string, string> = {
     assistance: 'border-sky-500 text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300', frais_justice: 'border-violet-500 text-violet-700 bg-violet-50 dark:bg-violet-500/10 dark:text-violet-300',
     parquet: 'border-indigo-500 text-indigo-700 bg-indigo-50 dark:bg-indigo-500/10 dark:text-indigo-300',
@@ -61,6 +68,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
         <div className="min-w-0">
           <p className="text-4xl lg:text-5xl leading-none tracking-wide" style={VICE}>{verdict.titre}</p>
           <p className="mt-1 opacity-95">{verdict.texte}</p>
+          {etapeDessous && <p className="mt-1.5 inline-block rounded-lg bg-white/15 px-2 py-0.5 text-sm font-semibold">🚚 {etapeDessous}</p>}
         </div>
         {(reference || plaque) && (
           <div className="col-span-2 md:col-span-1 md:text-right font-mono text-sm opacity-90">

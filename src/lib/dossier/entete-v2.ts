@@ -47,6 +47,48 @@ export interface EnteteDossierV2 {
   fiche: { libelle: string; valeur: string }[]
   /** La personne qui regarde peut lever un blocage police (responsable de restitution). Posé par la page. */
   responsable?: boolean
+  /** Intervention du dossier en cours (à attribuer → chargé) : étape du chauffeur, montrée dans le bandeau
+   *  à la place de « HORS DU PARC » (Olivier 03/12/2026, 10240828). */
+  enCours?: EnCoursChauffeur | null
+}
+
+export interface EnCoursChauffeur {
+  etape: 'a_attribuer' | 'attribuee' | 'acceptee' | 'en_route' | 'sur_place' | 'charge'
+  titre: string
+  texte: string
+}
+
+// Étapes actives d'une intervention (même liste que la vue chauffeur : le statut « en cours » couvre en route et sur
+// place, l'étape se lit donc sur les pointages).
+const ACTIVES = ['dispatching', 'assigned', 'accepted', 'on_way', 'on_site', 'in_progress', 'delivering']
+const heure = (iso: string) => new Date(iso).toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
+
+async function lireEnCours(sb: any, ids: string[], legs: DossierLeg[]): Promise<EnCoursChauffeur | null> {
+  const { data } = await sb.from('incoming_missions')
+    .select('id, status, assigned_to, accepted_at, on_way_at, on_site_at, loaded_at, incident_address, destination_name, destination_address')
+    .in('id', ids).eq('dossier_leg', false).in('status', ACTIVES).order('created_at', { ascending: false }).limit(1)
+  const c = (data as any[])?.[0]
+  if (!c) return null
+  const leg = legs.find(l => l.mission_id === c.id)
+  const quoi = leg ? `${LIBELLE_GROUPE[leg.kind] || 'Intervention'} ${leg.letter}` : 'Intervention'
+  let nom = ''
+  if (c.assigned_to) {
+    const { data: u } = await sb.from('users').select('name').eq('id', c.assigned_to).maybeSingle()
+    nom = (u as any)?.name || 'Chauffeur'
+  }
+  const dest = [c.destination_name, c.destination_address].filter(Boolean).join(', ')
+  const lieu = String(c.incident_address || '').trim()
+  if (c.loaded_at || c.status === 'delivering')
+    return { etape: 'charge', titre: 'VÉHICULE CHARGÉ', texte: `${quoi} · ${nom || 'Chauffeur'}${c.loaded_at ? `, chargé à ${heure(c.loaded_at)}` : ''}${dest ? ` · vers ${dest}` : ''}` }
+  if (c.on_site_at || c.status === 'on_site')
+    return { etape: 'sur_place', titre: 'SUR PLACE', texte: `${quoi} · ${nom || 'Chauffeur'}${c.on_site_at ? `, arrivé à ${heure(c.on_site_at)}` : ''}${lieu ? ` · ${lieu}` : ''}` }
+  if (c.on_way_at || c.status === 'on_way')
+    return { etape: 'en_route', titre: 'EN ROUTE', texte: `${quoi} · ${nom || 'Chauffeur'}${c.on_way_at ? `, parti à ${heure(c.on_way_at)}` : ''}${lieu ? ` · vers ${lieu}` : ''}` }
+  if (c.assigned_to && c.accepted_at)
+    return { etape: 'acceptee', titre: 'ACCEPTÉE', texte: `${quoi} · ${nom}, accepté à ${heure(c.accepted_at)}` }
+  if (c.assigned_to)
+    return { etape: 'attribuee', titre: 'ATTRIBUÉE', texte: `${quoi} · ${nom}, pas encore acceptée` }
+  return { etape: 'a_attribuer', titre: 'À ATTRIBUER', texte: `${quoi} · aucun chauffeur` }
 }
 
 const NOM_ASSISTANCE: Record<string, string> = { touring: 'Touring', vab: 'VAB', axa: 'AXA', allianz: 'Allianz', ima: 'IMA' }
@@ -217,5 +259,6 @@ export async function lireEnteteV2(sb: any, rootId: string, missionIds: string[]
     policeZone: m.police_zone || null,
     policier: m.officer_name || null,
   }
-  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche, reperes, factures }
+  const enCours = await lireEnCours(sb, ids, legs).catch(() => null)
+  return { auParc, sorti, etat: e.etat, raison: raisonFinale, conditions, remarques, paiement, photos, fiche, reperes, factures, enCours }
 }
