@@ -17,6 +17,7 @@ import { getMissionTypeLabel } from '@/lib/missions/mission-types'
 import { listParcZones } from '@/lib/parc/zones'
 import { searchAllMailboxes, isGraphConfigured, SEARCH_MAILBOXES } from '@/lib/graph-mail-search'
 import { odooSend } from '@/lib/odoo-transport'
+import { lienOuvrirMail } from '@/lib/mail-lien'
 
 export const dynamic     = 'force-dynamic'
 export const maxDuration = 15
@@ -649,7 +650,7 @@ export async function GET(req: Request) {
           title:        `📧 ${h.subject}`,
           subtitle:     `De : ${h.from}`,
           meta:         `${h.mailboxLabel} · ${fmtDateShort(h.receivedAt)}${h.bodyPreview ? ' · ' + h.bodyPreview.slice(0, 80) : ''}`,
-          href:         h.webLink,
+          href:         lienOuvrirMail({ internetMessageId: h.internetMessageId, id: h.id, boite: mailboxByCategory[h.category] }),
           external:     true,
           emailMailbox: mailboxByCategory[h.category],
         })

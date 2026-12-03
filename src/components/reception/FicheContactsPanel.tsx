@@ -8,6 +8,7 @@
 // Composant autonome (fetch via /api/missions/[id]/contacts). Olivier 2026-07-31.
 
 import { useEffect, useState, useCallback } from 'react'
+import { lienOuvrirMail } from '@/lib/mail-lien'
 import {
   User, Phone, PhoneIncoming, PhoneOutgoing, Mail, StickyNote, MapPin,
   Plus, Pencil, Trash2, X, Check,
@@ -21,7 +22,7 @@ interface Interaction {
   id: string; type: string; motif_label: string | null; note: string | null
   status: string; phone: string | null; email: string | null
   visitor_name: string | null; handler: string | null; created_at: string
-  mail_link?: string | null; mail_subject?: string | null; mail_box?: string | null; mail_match?: string | null
+  mail_id?: string | null; mail_link?: string | null; mail_subject?: string | null; mail_box?: string | null; mail_match?: string | null
 }
 
 const ROLES = ['client', 'assistance', 'courtier', 'ami', 'visiteur', 'autre']
@@ -205,8 +206,9 @@ export default function FicheContactsPanel({
                   </div>
                   {i.type === 'email' && i.mail_subject && (
                     <p className="text-sm text-ink mt-0.5 break-words">
-                      {i.mail_link
-                        ? <a href={i.mail_link} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted hover:text-brand">{i.mail_subject}</a>
+                      {/* Ouvreur : retrouve le mail même déplacé ou classé (Olivier 03/12/2026) ; le lien Outlook gardé ne vaut que tant que le mail n'a pas bougé. */}
+                      {(i.mail_id || i.mail_link)
+                        ? <a href={i.mail_id ? lienOuvrirMail({ internetMessageId: i.mail_id.includes('@') ? i.mail_id : null, id: i.mail_id.includes('@') ? null : i.mail_id, boite: i.mail_box }) : i.mail_link!} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted hover:text-brand">{i.mail_subject}</a>
                         : i.mail_subject}
                     </p>
                   )}
