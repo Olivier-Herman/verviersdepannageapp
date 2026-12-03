@@ -1140,9 +1140,12 @@ export async function fetchVabMissionDetail(
     nonCouvert.value = true
     nonCouvert.reason = `contrat ${contractProductCode || ''} : autoroute non couverte (mission sur autoroute)`.replace(/\s+:/, ' :')
   } else if (contractCoverage && contractCoverage.paiement === 'conducteur'
-             && contractCoverage.remorquage !== true && contractCoverage.depannage !== true) {
+             && contractCoverage.depannage === false && contractCoverage.remorquage !== true) {
+    // « Paiement : conducteur » seul ne prouve rien (Olivier 04/12/2026, 1SJJ310 / 1FOE791 / 2DQN192 : missions
+    // classiques, couvertes, passées en Siabis non couvert parce que dépannage et remorquage n'étaient pas lisibles
+    // sur la page Contrat — null, et pas « non »). Il faut que VAB REFUSE explicitement le dépannage.
     nonCouvert.value = true
-    nonCouvert.reason = 'paiement des frais par le conducteur sur place'
+    nonCouvert.reason = 'paiement des frais par le conducteur sur place, dépannage refusé par le contrat'
   }
 
   const detail: VabMissionDetail = {
