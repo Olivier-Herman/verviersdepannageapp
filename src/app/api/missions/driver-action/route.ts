@@ -210,7 +210,7 @@ export async function POST(req: Request) {
     if (await sourceHasTag(mission.source, 'rapport_facture')) {
       const photos = new Set([...(Array.isArray(mission.driver_photos) ? mission.driver_photos : []), ...(closing_data.photo_urls || [])])
       const missing: string[] = []
-      if (photos.size < 4) missing.push(`4 photos du véhicule (${photos.size} reçue${photos.size > 1 ? 's' : ''})`)
+      if (photos.size < 4) missing.push(`4 photos du véhicule (${photos.size} arrivée${photos.size > 1 ? 's' : ''} au bureau ; si ton écran en montre plus, les autres ne sont pas encore parties : attends la coche verte ✓ et réessaie)`)
       if (!closing_data.signature && !closing_data.signature_data && !closing_data.recipient_signature && !(mission as any).client_signature) missing.push('la signature')
       if (!String(closing_data.signer_last_name || '').trim()) missing.push('le nom du signataire')
       if (!String(closing_data.signer_first_name || '').trim()) missing.push('le prénom du signataire')

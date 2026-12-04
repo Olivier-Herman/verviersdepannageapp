@@ -2666,8 +2666,15 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       // Best-effort : ne bloque pas la clôture si le réseau échoue pile maintenant.
       // Les photos non envoyées restent dans le brouillon et repartent seules.
       let newUrls: string[] = []
-      try { newUrls = await uploadPhotos(photos) } catch { newUrls = [] }
+      let envoiRate = false
+      try { newUrls = await uploadPhotos(photos) } catch { newUrls = []; envoiRate = true }
       const allUrls = [...photoUrls, ...newUrls]
+      // Rapport client : les 4 photos doivent être ARRIVÉES, pas seulement prises. Une photo restée sur le téléphone
+      // (réseau) faisait répondre « 3 reçues » alors que l'écran en montrait 4 (Matthieu, 1DWI509, 04/12/2026).
+      if (reportNeeded && envoiRate && photos.length > 0 && allUrls.length < 4) {
+        setErr(t('close.photos_unsent', { n: photos.length }))
+        setLoading(false); bgFlush(); return
+      }
       // Garde-fou : au moins UNE photo prise (envoyée ou encore en file d'envoi).
       const capturedCount = photoUrls.length + photos.length
       if (closeType !== 'dpr' && capturedCount < 1) { setErr('Ajoutez au moins une photo'); setLoading(false); return }
@@ -3225,6 +3232,9 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
               lecture seule — on n'ajoute ici que celles de la relivraison. */}
           {parentPhotos.length > 0 && <ParentPhotosStrip urls={parentPhotos} className="mb-1" />}
           {/* Aperçu des photos déjà prises */}
+          {photos.length > 0 && (
+            <p className="text-sm font-medium text-amber-500">{t('close.photos_sent_of', { sent: photoUrls.length, total: photoUrls.length + photos.length })}</p>
+          )}
           {previews.length > 0 && (
             <div className="grid grid-cols-3 gap-2 mb-3">
               {photoUrls.map((url, i) => (
@@ -3942,6 +3952,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
                 <span className={`text-sm font-medium ${totPh >= minPh ? 'text-green-400' : closeType === 'dpr' ? 'text-ink-muted' : 'text-red-400'}`}>
                   {totPh} {totPh >= minPh ? '✓' : closeType === 'dpr' ? t('close.photos_opt') : reportNeeded ? t('close.report_photos_min') : t('close.photos_min')}
                 </span>
+                {photos.length > 0 && <span className="text-xs font-medium text-amber-500">{t('close.photos_pending', { n: photos.length })}</span>}
                 <span className="text-blue-400 text-xs">→</span>
               </span>
             </button>
