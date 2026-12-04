@@ -14,6 +14,11 @@ export interface AbandonLabelData {
   vin?:           string | null
   /** Date de l'abandon (ISO). */
   abandonAt:      string
+  /** Décision « Épave à décider » (Olivier 04/12/2026) : la mention écartée est barrée d'une croix, la bonne encadrée.
+   *  Absente : les deux mentions, à entourer au marqueur (ancienne étiquette). */
+  choix?:         'cpr' | 'axel' | null
+  /** « ÉPAVE » quand le véhicule est mis en épave sans abandon signé (défaut : « ABANDON »). */
+  titre?:         'ABANDON' | 'ÉPAVE'
 }
 
 // Neutralise les caractères de contrôle ZPL dans les données.
@@ -26,6 +31,14 @@ export function buildAbandonLabelZPL(d: AbandonLabelData): string {
   const vehicule = [d.brand, d.model].map(z).filter(Boolean).join(' ') || 'Véhicule'
   const vin      = z(d.vin).toUpperCase()
   const ref      = [d.missionNumber ? `Fiche #${d.missionNumber}` : '', z(d.plate)].filter(Boolean).join(' · ')
+  const titre    = d.titre || 'ABANDON'
+  const quand    = titre === 'ÉPAVE' ? 'Épave le' : 'Abandon le'
+  // Zones des deux mentions : CPR à gauche (x 0-348), AXEL à droite (x 351-700), y 430-534.
+  // Croix épaisse : chaque diagonale est tracée 5 fois, décalée vers le bas (une seule ^GD reste trop fine pour se lire de loin).
+  const barre = (x: number) => [0, 4, 8, 12, 16].map(dy =>
+    `^FO${x + 20},${424 + dy}^GD310,100,26,B,L^FS\n^FO${x + 20},${424 + dy}^GD310,100,26,B,R^FS`).join('\n')
+  const cadre = (x: number) => `^FO${x + 6},426^GB${338},${112},8^FS`
+  const marques = d.choix === 'cpr' ? `${cadre(0)}\n${barre(351)}` : d.choix === 'axel' ? `${barre(0)}\n${cadre(351)}` : ''
   const jour     = new Date(d.abandonAt).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' })
 
   return `^XA
@@ -42,7 +55,7 @@ ${LOGO_RECYCLAGE}^FS
 ^FO215,18
 ^A0N,104,96
 ^FB490,1,0,L,0
-^FDABANDON^FS
+^FD${titre}^FS
 
 ^FO215,122
 ^A0N,50,46
@@ -67,7 +80,7 @@ ${LOGO_RECYCLAGE}^FS
 ^FO0,350
 ^A0N,56,52
 ^FB700,1,0,L,0
-^FDAbandon le ${jour}^FS
+^FD${quand} ${jour}^FS
 
 ^FO0,416
 ^GB700,3,3^FS
@@ -84,6 +97,6 @@ ${LOGO_RECYCLAGE}^FS
 ^A0N,104,100
 ^FB350,1,0,C,0
 ^FDAXEL^FS
-
+${marques}
 ^XZ`
 }

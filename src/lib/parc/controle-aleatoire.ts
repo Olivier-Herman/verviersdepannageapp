@@ -530,6 +530,8 @@ export async function resoudre(sb: Sb, itemId: string, user: { id: string; name:
   } else if (r.choix === 'epave') {
     const { scratchMission } = await import('@/lib/missions/scratch')
     const s: any = await scratchMission(sb, it.mission_id, user.id, `contrôle aléatoire : parti chez un épaviste${memo}`)
+    // Épave à décider (Olivier 04/12/2026) : véhicule déjà parti → décision CPR / Axel demandée pour le suivi, sans étiquette.
+    if (s?.ok) await (await import('@/lib/epaves/decision')).demanderDecisionEpave(sb, it.mission_id, user.id, 'parti').catch(() => {})
     if (!s.ok) return { ok: false, error: s.error }
   } else {
     await sb.from('incoming_missions').update({ status: 'unlocated', unlocated_at: now, unlocated_zone: it.zone_attendue, updated_at: now }).eq('id', it.mission_id).eq('status', 'parked')

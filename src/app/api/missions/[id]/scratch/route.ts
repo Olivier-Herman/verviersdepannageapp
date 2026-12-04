@@ -17,6 +17,7 @@ import { getServerSession }  from 'next-auth'
 import { authOptions }       from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
 import { scratchMission }    from '@/lib/missions/scratch'
+import { demanderDecisionEpave, LIBELLE_CHOIX } from '@/lib/epaves/decision'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,9 +38,26 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const sb = createAdminClient()
   const { data: actor } = await sb.from('users').select('id').eq('email', user.email).maybeSingle()
 
-  const r = await scratchMission(sb, params.id, actor?.id || null, reason)
+  // Épave à décider (Olivier 04/12/2026) : au parc, « Mettre en épave » ne sort plus le véhicule. Axel décide CPR ou
+  // Axel, l'étiquette sort au parc, et le véhicule reste « Épave en attente » jusqu'à « Parti chez … » (partir: true).
+  const { data: cur } = await sb.from('incoming_missions').select('status, epave_demande_at, epave_decision').eq('id', params.id).maybeSingle()
+  if (!cur) return NextResponse.json({ error: 'Fiche introuvable' }, { status: 404 })
+  const decision = (cur as any).epave_decision as 'cpr' | 'axel' | null
+  if ((cur as any).status === 'parked' && !decision) {
+    if (body.partir) return NextResponse.json({ error: 'Pas encore de décision CPR ou Axel : le véhicule ne peut pas encore partir.' }, { status: 409 })
+    const d = await demanderDecisionEpave(sb, params.id, actor?.id || null, 'epave')
+    if (!d.ok) return NextResponse.json({ error: d.erreur || 'Demande impossible' }, { status: 500 })
+    return NextResponse.json({
+      ok: true, en_attente: true, mission_id: params.id,
+      message: d.deja ? 'Déjà en attente de la décision CPR ou Axel.' : 'Demande envoyée à Axel. Le véhicule reste au parc en « Épave en attente » ; l’étiquette sortira dès sa décision.',
+    })
+  }
+
+  const r = await scratchMission(sb, params.id, actor?.id || null, reason || (decision ? `parti chez ${LIBELLE_CHOIX[decision]}` : null))
   if (!r.ok) return NextResponse.json({ error: r.error, ...(r.exit_control_blocked ? { exit_control_blocked: true } : {}) }, { status: r.status })
   const { mission, odooUpdated, odooError } = r
+  // Véhicule déjà hors du parc : la décision est demandée pour le suivi, sans étiquette.
+  if (!decision) await demanderDecisionEpave(sb, params.id, actor?.id || null, 'parti').catch(() => {})
 
   return NextResponse.json({
     ok: true,

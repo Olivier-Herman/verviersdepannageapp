@@ -185,6 +185,8 @@ export default async function QrMissionPage({ params }: { params: { id: string }
         odoo_ticket_id:     mission.odoo_ticket_id || null,
         // Olivier 2026-06-08 : tampon ÉPAVE si scratched
         scratched_at:       mission.scratched_at || null,
+        epave_demande_at:   (mission as any).epave_demande_at || null,
+        epave_decision:     (mission as any).epave_decision || null,
         closing_notes:      mission.closing_notes || null,
         driver_photos_count: Array.isArray(mission.driver_photos) ? mission.driver_photos.length : 0,
       }}

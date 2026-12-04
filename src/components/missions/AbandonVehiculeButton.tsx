@@ -171,16 +171,20 @@ export default function AbandonVehiculeButton({
       // Abandon = sortie du parc + dépannage à facturer (Olivier 14/09/2026).
       // Si la sortie a été refusée (scénario SNC manquant, contrôle de sortie), on le dit.
       if (j?.exit_warning) window.alert(j.exit_warning)
-      // Étiquette « Abandon – recyclage » (Olivier 26/11/2026) : imprimée avec le document ; on ne dit rien si elle est sortie.
-      else if (j?.etiquette && !j.etiquette.ok) window.alert(j.etiquette.enFile
-        ? 'L’étiquette « Abandon » attend l’imprimante : elle sortira dès que l’imprimante répond.'
-        : `L’étiquette « Abandon » n’a pas pu être imprimée (${j.etiquette.erreur}). Utilisez « Réimprimer l’étiquette » sur la fiche.`)
+      // Épave à décider (Olivier 04/12/2026) : l'étiquette ne sort plus ici ; Axel choisit CPR ou Axel et elle sort au parc.
+      else if (j?.epave && !j.epave.ok) window.alert(`L’abandon est enregistré, mais la demande à Axel (CPR ou Axel) n’a pas pu partir : ${j.epave.erreur || 'erreur inconnue'}.`)
     } catch (e: any) {
       setErr(e?.message || 'Erreur')
     } finally { setBusy(false) }
   }
 
   const [etiquetteMsg, setEtiquetteMsg] = useState<string | null>(null)
+  // Décision « Épave à décider » (CPR ou Axel) : l'étiquette sort au parc dès qu'elle est prise.
+  const [epave, setEpave] = useState<null | { demande: { at: string } | null; decision: { libelle: string; par: string | null; at: string } | null }>(null)
+  useEffect(() => {
+    if (!abandonAt) return
+    fetch(`/api/epaves/${missionId}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) setEpave({ demande: j.demande, decision: j.decision }) }).catch(() => {})
+  }, [abandonAt, missionId])
   const reimprimer = async () => {
     setBusy(true); setErr(null); setEtiquetteMsg(null)
     try {
@@ -213,12 +217,18 @@ export default function AbandonVehiculeButton({
           Par {signedName || '—'} le {new Date(abandonAt).toLocaleDateString('fr-BE')}
           {abandonData?.waive_storage ? ' · gardiennage remis à zéro' : ''}
         </p>
+        {epave?.decision ? (
+          <p className="text-xs font-semibold text-ink">♻️ Part chez {epave.decision.libelle}{epave.decision.par ? ` — décidé par ${epave.decision.par}` : ''}</p>
+        ) : epave?.demande ? (
+          <p className="text-xs font-semibold text-ink">♻️ En attente de la décision CPR ou Axel · <a href={`/dispatch/epaves/${missionId}`} className="underline">voir la demande</a></p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <a href={docUrl} target="_blank" rel="noopener noreferrer"
             className="flex-1 py-2 text-center bg-surface hover:bg-surface-2 border border-app rounded-xl text-sm font-medium text-ink">
             🖨️ Rouvrir le document
           </a>
-          <button type="button" onClick={reimprimer} disabled={busy}
+          <button type="button" onClick={reimprimer} disabled={busy || (!!epave?.demande && !epave.decision)}
+            title={epave?.demande && !epave.decision ? 'L’étiquette sortira dès la décision CPR ou Axel' : undefined}
             className="flex-1 min-h-[44px] py-2 text-center bg-surface hover:bg-surface-2 border border-app rounded-xl text-sm font-medium text-ink disabled:opacity-50">
             🏷️ Réimprimer l&apos;étiquette
           </button>

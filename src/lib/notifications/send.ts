@@ -47,7 +47,8 @@ export interface SendNotificationResult {
 // Ce qui reste pendant une absence = le dispatch : catégories « dispatch » et « en service », plus les alertes
 // d'exploitation rangées ailleurs. Jamais : paiements, congés, courrier, fourrière, questions et annonces.
 const DISPATCH_HORS_CATEGORIE = new Set(['touring_cancelled', 'expert_access', 'expert_visit', 'verification_parc', 'message_bloquant', 'kaze_accept_manual', 'kaze_proposal_missing', 'vab_onsite_failed', 'vab_vr_a_cloturer', 'market_claimed', 'kaze_cancelled_after_start'])
-const PAS_DISPATCH = new Set(['payment_validated', 'mobia_draft', 'courrier_task', 'levee_saisie_alarme'])
+// epave_decision (04/12/2026) : Axel la reçoit même en mode chauffeur ; pendant une absence, le relais à Momo (48 h) prend le relais.
+const PAS_DISPATCH = new Set(['payment_validated', 'mobia_draft', 'courrier_task', 'levee_saisie_alarme', 'epave_decision'])
 function estDispatch(type: string): boolean {
   if (PAS_DISPATCH.has(type)) return false
   if (DISPATCH_HORS_CATEGORIE.has(type)) return true

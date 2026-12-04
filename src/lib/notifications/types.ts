@@ -31,6 +31,14 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
   },
   // ── Dispatcher (et admin/superadmin) ────────────────────────────────
   {
+    key:             'epave_decision',
+    label:           'Épave à décider (CPR ou Axel)',
+    description:     'Un véhicule a été abandonné ou mis en épave : choisir s’il part chez CPR ou chez Axel. L’étiquette sort au parc dès la décision.',
+    category:        'dispatcher',
+    applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
+  {
     key:             'garage_cancel_request',
     label:           'Annulation demandée par un garage',
     description:     'Un garage demande l’annulation d’une mission déjà acceptée : à décider dans Annulations garages.',

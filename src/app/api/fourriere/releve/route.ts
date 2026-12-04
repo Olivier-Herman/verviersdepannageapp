@@ -171,6 +171,8 @@ export async function POST(req: Request) {
   if (decision === 'scratch' && missionId) {
     const { scratchMission } = await import('@/lib/missions/scratch')
     const r = await scratchMission(sb, missionId, me.id, `Relevé de parc ${lieu?.label || rel.lieu}${b.remark ? ` — ${String(b.remark).slice(0, 200)}` : ''}`)
+    // Épave à décider (Olivier 04/12/2026) : véhicule déjà parti → décision CPR / Axel demandée pour le suivi, sans étiquette.
+    if (r?.ok) await (await import('@/lib/epaves/decision')).demanderDecisionEpave(sb, missionId, me.id, 'parti').catch(() => {})
     result.push(r.ok ? 'mis en épave (scratch), sorti du parc' : `scratch refusé : ${r.error}`)
   }
   if (decision === 'note') result.push('noté sans action')

@@ -80,6 +80,7 @@
  <tr><td>111</td><td>Envoyer un véhicule au Domaine</td><td>p. 9</td></tr>
  <tr><td>112</td><td>Mettre un véhicule en épave / Scratch</td><td>p. 10</td></tr>
  <tr><td>113</td><td>Imprimer / réimprimer une étiquette parc</td><td>p. 10</td></tr>
+ <tr><td>113c</td><td>Épaves à décider : CPR ou Axel</td><td>p. 10</td></tr>
  <tr><td>114</td><td>Voir l'historique d'un véhicule</td><td>p. 10</td></tr>
  <tr><td>115</td><td>Calculer le gardiennage cumulé</td><td>p. 10</td></tr>
  </table>
@@ -226,7 +227,7 @@
  <li><strong>C’est cette fiche, il est bien ici</strong> : la fiche est confirmée et rangée dans la zone du lieu ;</li>
  <li><strong>Garder au parc</strong> : si aucune fiche n’existe, elle est créée (type à choisir), et l’étiquette s’imprime à Pepinster ;</li>
 <li><strong>À Verviers</strong> : chaque étiquette imprimée reçoit une référence qui se suit (V100, V101, V102…). Elle s’affiche en grand à l’écran : écrivez-la à la craie sur le pare-brise. La même référence est imprimée en gros sur l’étiquette (« V100 ») : au retour avec les étiquettes, il suffit de faire correspondre la craie et l’étiquette, sans rechercher le véhicule. Elle figure aussi dans le listing et dans le fichier Excel ;</li>
- <li><strong>Scratch</strong> : le véhicule passe en épave et sort du parc (deux touches pour confirmer) ;</li>
+ <li><strong>Scratch</strong> : le véhicule passe en épave et sort du parc (deux touches pour confirmer). Axel est prévenu pour noter s'il est parti chez CPR ou chez lui, sans étiquette ;</li>
  <li><strong>Juste noter</strong> : rien ne change, le véhicule est seulement inscrit dans le relevé.</li>
  </ul></li>
  <li>En fin de relevé : « Terminer le relevé », puis « Télécharger (Excel) » pour le listing de chaque véhicule et de ce qui a été fait.</li>
@@ -412,12 +413,13 @@
 
 <div class="function">
  <h3><span class="num">112</span>Mettre un véhicule en épave / Scratch</h3>
- <p class="desc">Marquer un véhicule comme épave (destruction définitive, accord obtenu).</p>
+ <p class="desc">Marquer un véhicule comme épave (destruction définitive, accord obtenu). Depuis le 04/12/2026, c'est Axel qui décide s'il part chez <b>CPR</b> ou chez <b>Axel</b> (voir 113c).</p>
  <p class="label">Comment faire</p>
  <ol>
- <li>Hub QR → bouton rouge « ⚠️ Scratch / Mettre en épave »</li>
- <li>Une fenêtre d'avertissement s'affiche (action irréversible)</li>
- <li>Confirme</li>
+ <li>Hub QR → bouton rouge « ⚠️ Scratch / Mettre en épave », puis « Confirmer »</li>
+ <li>Le véhicule ne sort pas encore : il reste au parc avec le cadre jaune « Épave en attente de la décision ». Axel reçoit la demande</li>
+ <li>Dès qu'il a choisi, l'étiquette « ÉPAVE – RECYCLAGE » sort au parc, avec la mention écartée barrée. Le cadre devient vert : « Épave : part chez CPR » (ou Axel)</li>
+ <li>Quand le véhicule part réellement : Hub QR → bouton « Parti chez CPR » (ou « Parti chez Axel »), puis « Confirmer le départ ». Il sort alors du parc et la fiche est clôturée, sans frais</li>
  </ol>
  <div class="warn">⚠️ <strong>Action irréversible.</strong> Ne jamais utiliser si tu n'as pas les documents requis (accord Ville, AVP +60j, etc.).</div>
 </div>
@@ -440,6 +442,19 @@
 </div>
 
 <div class="function">
+ <h3><span class="num">113c</span>Épaves à décider : CPR ou Axel</h3>
+ <p class="desc">À chaque abandon volontaire et à chaque « Mettre en épave », Axel décide si le véhicule part chez CPR ou chez lui. Il reçoit une notification dans son app VD Soft et un mail, avec les photos et un lien vers la page de décision.</p>
+ <ol>
+ <li>La page montre toutes les photos du dossier (touche une photo pour l'agrandir, ✕ pour fermer), l'entrée au parc, le nombre de nuits et l'abandon signé.</li>
+ <li>Deux grands boutons : <b>CPR</b> ou <b>AXEL</b>, puis « Confirmer ».</li>
+ <li>L'étiquette sort aussitôt sur l'imprimante du parc, et Mobi est prévenu.</li>
+ <li>Sans réponse : rappel à Axel après 24 h ; après 48 h, Momo reçoit la même demande (le premier qui choisit décide) ; après 72 h, alerte à Mobi.</li>
+ <li>Fourrière → « Épaves à décider » : la liste des demandes en attente (depuis combien de temps, qui a été prévenu) et les décisions des 30 derniers jours.</li>
+ </ol>
+ <div class="tip">💡 Les personnes prévenues se règlent dans Réglages métier, rubrique Fourrière (« Épave à décider »).</div>
+</div>
+
+<div class="function">
  <h3><span class="num">113a</span>Imprimer des étiquettes « Scratch »</h3>
  <p class="desc">Des étiquettes avec seulement le mot SCRATCH, en très grand, à coller sur les véhicules qui partent en scratch. Elles ne sont liées à aucun véhicule : on en imprime une réserve.</p>
  <ol>
@@ -452,11 +467,11 @@
 
 <div class="function">
  <h3><span class="num">113b</span>Étiquette « Abandon – recyclage »</h3>
- <p class="desc">Quand un client abandonne son véhicule en échange des frais de gardiennage, une étiquette sort de la Zebra en même temps que le document à signer. Elle se lit de loin : logo de recyclage, ABANDON, marque et modèle, numéro de châssis, date de l'abandon.</p>
+ <p class="desc">Quand un client abandonne son véhicule en échange des frais de gardiennage, Axel reçoit la demande « Épave à décider » (voir 113c). Dès qu'il a choisi, l'étiquette sort de la Zebra du parc. Elle se lit de loin : logo de recyclage, ABANDON (ou ÉPAVE), marque et modèle, numéro de châssis, date. En bas, la bonne mention est encadrée et l'autre barrée d'une croix.</p>
  <ol>
  <li>Collez l'étiquette sur le véhicule.</li>
- <li>En bas, entourez au marqueur <b>CPR</b> ou <b>AXEL</b> : celui qui reprend le véhicule.</li>
- <li>Étiquette perdue ou abîmée : sur la fiche, cadre « Véhicule abandonné », bouton « 🏷️ Réimprimer l'étiquette ».</li>
+ <li>Tant qu'Axel n'a pas choisi, aucune étiquette ne sort. Le cadre « Véhicule abandonné » de la fiche affiche « En attente de la décision CPR ou Axel ».</li>
+ <li>Étiquette perdue ou abîmée : sur la fiche, cadre « Véhicule abandonné », bouton « 🏷️ Réimprimer l'étiquette » (disponible une fois la décision prise).</li>
  </ol>
  <div class="tip">💡 Si l'imprimante ne répond pas, l'étiquette attend et sort toute seule dès qu'elle répond.</div>
 </div>
