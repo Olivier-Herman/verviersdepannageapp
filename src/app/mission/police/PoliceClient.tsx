@@ -306,6 +306,9 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     setRemarks(r => (r ? `${r}\n${line}` : line))
   }
 
+  // Zone reprise d'une fiche en cours : la zone par défaut, chargée ensuite, ne l'écrase pas.
+  const zoneReprise = useRef(false)
+
   // Google Maps autocomplete — réinitialiser quand le formulaire apparaît
   // Olivier 2026-06-02 : zones de police dynamiques (gerees dans /admin/police-zones)
   useEffect(() => {
@@ -320,7 +323,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
           list.forEach((z: any) => { map[z.name] = z.odoo_company_id ?? null })
           setZoneCompanyMap(map)
           const def = list.find((z: any) => z.is_default)
-          if (def) setPoliceZone(def.name)
+          if (def && !zoneReprise.current) setPoliceZone(def.name)
         }
       })
       .catch(() => {/* fallback hardcode garde */})
@@ -556,6 +559,104 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
   }
 
 
+  // ── Fiche en cours gardée dans le téléphone (Olivier 04/12/2026, Fred Bovy) ──
+  // Siabis non couvert commencé, chauffeur parti faire son dépannage : au retour, l'iPhone avait rechargé la page et
+  // tout était à refaire. Textes et choix dans le petit stockage, photos (déjà réduites) dans le stockage des gros
+  // fichiers ; reprise à la réouverture avec « Fiche reprise · Tout effacer » ; effacée dès que la fiche est créée ou
+  // gardée hors ligne, et au-delà de 24 h. Rien ne part au serveur avant « Envoyer », comme pour l'encaissement.
+  const CLE_BROUILLON = 'vd_police_brouillon'
+  const FILE_PHOTOS = 'police-brouillon'
+  const brouillonPret = useRef(false)
+  const [brouillonAt, setBrouillonAt] = useState<number | null>(null)
+  const [brouillonRepris, setBrouillonRepris] = useState(false)
+  const effacerBrouillon = () => {
+    try { localStorage.removeItem(CLE_BROUILLON) } catch { /* stockage indisponible */ }
+    import('@/lib/photos/attente').then(m => m.remplacer(FILE_PHOTOS, [])).catch(() => {})
+  }
+  useEffect(() => {
+    (async () => {
+      try {
+        const b = JSON.parse(localStorage.getItem(CLE_BROUILLON) || 'null')
+        const plateParam = searchParams.get('plate')
+        const memeContexte = b && (b.appelId || null) === (appelId || null)
+          && (!plateParam || normalizePlate(plateParam) === b.v?.plate)
+        if (b && Date.now() - Number(b.at || 0) >= 24 * 3_600_000) effacerBrouillon()
+        else if (memeContexte && b.v?.selectedType) {
+          const v = b.v
+          if (v.date) setDate(v.date)
+          if (v.time) setTime(v.time)
+          if (v.plate) setPlate(v.plate)
+          if (v.vin) setVin(v.vin)
+          if (v.brand) setBrand(v.brand)
+          if (v.model) setModel(v.model)
+          if (v.selectedBrandId != null) setSelectedBrandId(v.selectedBrandId)
+          if (v.vehicleFromOdoo) setVehicleFromOdoo(true)
+          if (v.location) setLocation(v.location)
+          if (v.locationLat != null) { setLocationLat(v.locationLat); setLocationLng(v.locationLng ?? null) }
+          if (v.policeZone) { zoneReprise.current = true; setPoliceZone(v.policeZone) }
+          if (v.officerName) setOfficerName(v.officerName)
+          if (v.officerPartnerId != null) setOfficerPartnerId(v.officerPartnerId)
+          if (v.ownerFirstName) setOwnerFirstName(v.ownerFirstName)
+          if (v.ownerLastName) setOwnerLastName(v.ownerLastName)
+          if (v.ownerPhone) setOwnerPhone(v.ownerPhone)
+          if (v.remarks) setRemarks(v.remarks)
+          if (v.policeBlocked) setPoliceBlocked(true)
+          if (v.saisieMotifCode) setSaisieMotifCode(v.saisieMotifCode)
+          if (v.malGareeScenario) setMalGareeScenario(v.malGareeScenario)
+          if (v.sncRequiresBalisage) setSncRequiresBalisage(true)
+          if (v.sncScenario) setSncScenario(v.sncScenario)
+          if (v.scAssistanceName) setScAssistanceName(v.scAssistanceName)
+          if (v.siabisAuto) setSiabisAuto(true)
+          if (v.amountToCollect) setAmountToCollect(v.amountToCollect)
+          if (v.appelPriveType) setAppelPriveType(v.appelPriveType)
+          if (v.appelPriveDestination) setAppelPriveDestination(v.appelPriveDestination)
+          if (v.destination) setDestination(v.destination)
+          if (v.destinationLat != null) { setDestinationLat(v.destinationLat); setDestinationLng(v.destinationLng ?? null) }
+          if (appelId && v.appelEtape === 'formulaire') setAppelEtape('formulaire')
+          setSelectedType(v.selectedType)
+          setBrouillonAt(Number(b.at) || Date.now())
+          setBrouillonRepris(true)
+          const { lister } = await import('@/lib/photos/attente')
+          const gardees = await lister(FILE_PHOTOS)
+          if (gardees.length) {
+            const enUrl = (bl: Blob) => new Promise<string>(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result || '')); r.onerror = () => ok(''); r.readAsDataURL(bl) })
+            const urls = await Promise.all(gardees.map(p => enUrl(p.blob)))
+            setPhotos(gardees.map((p, i) => new File([p.blob], `police-${p.at}-${i}.jpg`, { type: 'image/jpeg' })))
+            setPreviews(urls)
+          }
+        } else if (!b) {
+          // Pas de brouillon : des photos restées d'une fiche abandonnée ne doivent pas revenir sur la suivante.
+          import('@/lib/photos/attente').then(m => m.remplacer(FILE_PHOTOS, [])).catch(() => {})
+        }
+      } catch { /* stockage indisponible : on continue sans brouillon */ }
+      brouillonPret.current = true
+    })()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!brouillonPret.current || done || gardee || !selectedType) return
+    const saisi = [plate, vin, location, officerName, ownerFirstName, ownerLastName, ownerPhone, remarks, destination, amountToCollect].some(s => s && String(s).trim()) || photos.length > 0
+    if (!saisi) return
+    const v = {
+      selectedType, date, time, plate, vin, brand, model, selectedBrandId, vehicleFromOdoo,
+      location, locationLat, locationLng, policeZone, officerName, officerPartnerId,
+      ownerFirstName, ownerLastName, ownerPhone, remarks, policeBlocked, saisieMotifCode, malGareeScenario,
+      sncRequiresBalisage, sncScenario, scAssistanceName, siabisAuto, amountToCollect,
+      appelPriveType, appelPriveDestination, destination, destinationLat, destinationLng, appelEtape,
+    }
+    const minuteur = setTimeout(() => { try { localStorage.setItem(CLE_BROUILLON, JSON.stringify({ at: brouillonAt || Date.now(), appelId: appelId || null, v })) } catch { /* plein ou indisponible */ } }, 400)
+    return () => clearTimeout(minuteur)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedType, date, time, plate, vin, brand, model, selectedBrandId, vehicleFromOdoo, location, locationLat, policeZone, officerName, officerPartnerId, ownerFirstName, ownerLastName, ownerPhone, remarks, policeBlocked, saisieMotifCode, malGareeScenario, sncRequiresBalisage, sncScenario, scAssistanceName, siabisAuto, amountToCollect, appelPriveType, appelPriveDestination, destination, destinationLat, appelEtape, photos.length])
+  // Photos : la file du téléphone suit la liste à l'écran (ajout, suppression).
+  useEffect(() => {
+    if (!brouillonPret.current || done || gardee || !selectedType) return
+    import('@/lib/photos/attente').then(m => m.remplacer(FILE_PHOTOS, photos)).catch(() => {})
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photos])
+  // Heure de début gardée d'un enregistrement à l'autre (affichée dans le bandeau de reprise).
+  useEffect(() => { if (brouillonPret.current && selectedType && brouillonAt == null && (plate || location || photos.length)) setBrouillonAt(Date.now()) }, [selectedType, plate, location, photos.length, brouillonAt])
+
   // ── Fiche gardée dans le téléphone quand le réseau manque (Olivier 12/11/2026) ──
   const [horsLigneDispo, setHorsLigneDispo] = useState(false)
   const [gardeEnCours, setGardeEnCours] = useState(false)
@@ -583,7 +684,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         },
         photos: photosB64,
       })
-      setGardee(true); setErr('')
+      setGardee(true); setErr(''); effacerBrouillon()
     } catch (e: any) {
       setErr(t('police_v2.offline_err', { m: e?.message || t('police_v2.unknown_error') }))
     } finally { setGardeEnCours(false) }
@@ -718,6 +819,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
       }
       // Redirection directe vers la fiche mission qui pilotera l encaissement
       await lierAppel(draftData.missionId || null)
+      effacerBrouillon()
       window.location.href = `/mission/${draftData.missionId}`
       return
     }
@@ -767,6 +869,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
 
     if (data.ok) {
       await lierAppel(data.missionId || null)
+      effacerBrouillon()
       // SNC : droit sur la fiche, où l'écran « Qu'est-ce qu'on fait ? » attend le
       // chauffeur (DSP / REM client / REM dépôt → encaissement ou parc). 24/09/2026.
       if (selectedType === 'snc' && data.missionId) { router.push(`/mission/${data.missionId}`); return }
@@ -1031,6 +1134,14 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         <button onClick={() => setSelectedType(null)} className="mb-3 text-white/80 text-sm">{t('police_v2.change_type')}</button>
         <h1 className="text-white text-xl font-bold">{cfg!.icon} {t(TYPE_LABEL_KEYS[selectedType])}</h1>
       </div>
+
+      {brouillonRepris && (
+        <div className="mx-4 mt-4 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 flex flex-wrap items-center gap-2">
+          <span className="flex-1 min-w-0">{t('police_v2.draft_restored', { h: new Date(brouillonAt || Date.now()).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') })}</span>
+          <button type="button" onClick={() => { try { localStorage.removeItem(CLE_BROUILLON) } catch { /* indisponible */ } ; window.location.reload() }}
+            className="min-h-[44px] px-3 rounded-lg border border-blue-300 bg-white text-blue-900 text-xs font-semibold">{t('police_v2.draft_clear')}</button>
+        </div>
+      )}
 
       <div className="px-4 py-5 space-y-4">
 

@@ -156,6 +156,53 @@ export default function NewDriverMissionClient() {
   const [errorId,    setErrorId]    = useState<string | null>(null)
   const [gpsLoading, setGpsLoading] = useState(false)
 
+  // ── Intervention en cours gardée dans le téléphone (Olivier 04/12/2026, Fred Bovy) ──
+  // Même protection que l'écran Police et l'encaissement : l'iPhone recharge parfois la page quand le chauffeur
+  // revient dans l'app ; tout est repris avec « Fiche reprise · Tout effacer ». Rien ne part avant « Créer ».
+  const CLE_BROUILLON = 'vd_intervention_brouillon'
+  const brouillonPret = useRef(false)
+  const [brouillonAt, setBrouillonAt] = useState<number | null>(null)
+  const [brouillonRepris, setBrouillonRepris] = useState(false)
+  useEffect(() => {
+    try {
+      const b = JSON.parse(localStorage.getItem(CLE_BROUILLON) || 'null')
+      if (b && Date.now() - Number(b.at || 0) < 24 * 3_600_000 && b.v?.source && b.v.step > 1) {
+        const v = b.v
+        setSource(v.source)
+        if (v.missionType) setMissionType(v.missionType)
+        if (v.address) setAddress(v.address)
+        if (v.addrLat != null) { setAddrLat(v.addrLat); setAddrLng(v.addrLng ?? null) }
+        if (v.addrCity) setAddrCity(v.addrCity)
+        if (v.addrBorneKm) setAddrBorneKm(v.addrBorneKm)
+        if (v.addrSens) setAddrSens(v.addrSens)
+        if (v.plateQuery) setPlateQuery(v.plateQuery)
+        if (v.vehicleFound) setVehicleFound(v.vehicleFound)
+        if (v.vehicleState) setVehicleState(v.vehicleState)
+        if (v.manualBrand) setManualBrand(v.manualBrand)
+        if (v.manualBrandId != null) setManualBrandId(v.manualBrandId)
+        if (v.manualModel) setManualModel(v.manualModel)
+        if (Array.isArray(v.vehHints)) setVehHints(v.vehHints)
+        if (v.manualPlate) setManualPlate(v.manualPlate)
+        if (v.manualVin) setManualVin(v.manualVin)
+        if (v.note) setNote(v.note)
+        setStep(v.step)
+        setBrouillonAt(Number(b.at) || Date.now())
+        setBrouillonRepris(true)
+      } else if (b) localStorage.removeItem(CLE_BROUILLON)
+    } catch { /* stockage indisponible : on continue sans brouillon */ }
+    brouillonPret.current = true
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!brouillonPret.current || !source || step < 2) return
+    const at = brouillonAt || Date.now()
+    if (!brouillonAt) setBrouillonAt(at)
+    const v = { step, source, missionType, address, addrLat, addrLng, addrCity, addrBorneKm, addrSens, plateQuery, vehicleFound, vehicleState, manualBrand, manualBrandId, manualModel, vehHints, manualPlate, manualVin, note }
+    const minuteur = setTimeout(() => { try { localStorage.setItem(CLE_BROUILLON, JSON.stringify({ at, v })) } catch { /* plein ou indisponible */ } }, 400)
+    return () => clearTimeout(minuteur)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, source, missionType, address, addrLat, addrCity, addrBorneKm, addrSens, plateQuery, vehicleFound, vehicleState, manualBrand, manualBrandId, manualModel, vehHints, manualPlate, manualVin, note])
+
   // ── Charger marques au montage ────────────────────────────────────────────
 
   // Olivier 08/09/2026 : liste Odoo (au-dessus du clavier), plus de texte libre ;
@@ -285,6 +332,7 @@ export default function NewDriverMissionClient() {
       })
       const data = await r.json()
       if (!r.ok) { setError(data.error || 'Erreur'); setErrorId(data.error_id || null); return }
+      try { localStorage.removeItem(CLE_BROUILLON) } catch { /* indisponible */ }
       router.push(`/mission/${data.mission.id}`)
     } catch {
       setError('Erreur réseau, réessaye')
@@ -330,6 +378,14 @@ export default function NewDriverMissionClient() {
             <div className="h-full bg-brand rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
           </div>
         </div>
+
+        {brouillonRepris && (
+          <div className="mx-4 mt-4 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 flex flex-wrap items-center gap-2">
+            <span className="flex-1 min-w-0"><T k="police_v2.draft_restored" params={{ h: new Date(brouillonAt || Date.now()).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') }} /></span>
+            <button type="button" onClick={() => { try { localStorage.removeItem(CLE_BROUILLON) } catch { /* indisponible */ } ; window.location.reload() }}
+              className="min-h-[44px] px-3 rounded-lg border border-blue-300 bg-white text-blue-900 text-xs font-semibold"><T k="police_v2.draft_clear" /></button>
+          </div>
+        )}
 
         <div className="px-4 mt-6 space-y-4">
 

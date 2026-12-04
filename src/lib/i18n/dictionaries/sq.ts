@@ -1576,6 +1576,8 @@ export const sq: Dictionary = {
     saving: 'Duke ruajtur…',
     offline_keep: '📵 Ruaje fletën në telefon',
     offline_kept: '✅ Fleta u ruajt në telefon. Do të dërgohet sapo kthehet rrjeti.',
+    draft_restored: 'Fleta u rimor aty ku e kishe lënë (filluar në {h}). Asgjë nuk është dërguar ende: kontrolloje dhe përfundoje.',
+    draft_clear: 'Fshi gjithçka',
     back_home: 'Kthehu në ballinë',
     collect_btn: '💳 Arkëto',
     payment_footer: '⚠️ Arkëtimi është i detyrueshëm — ridrejtim automatik te faqja e pagesës pas krijimit',

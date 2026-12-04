@@ -1592,6 +1592,8 @@ export const fr = {
     saving: 'Enregistrement…',
     offline_keep: '📵 Garder la fiche dans le téléphone',
     offline_kept: '✅ Fiche gardée dans le téléphone. Elle sera envoyée dès que le réseau revient.',
+    draft_restored: 'Fiche reprise là où tu l’avais laissée (commencée à {h}). Rien n’est encore envoyé : vérifie et termine-la.',
+    draft_clear: 'Tout effacer',
     back_home: 'Retour à l’accueil',
     collect_btn: '💳 Encaisser',
     payment_footer: '⚠️ Encaissement obligatoire — redirection automatique vers la page paiement après création',
