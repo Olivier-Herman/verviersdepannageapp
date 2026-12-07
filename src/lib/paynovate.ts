@@ -361,6 +361,12 @@ export async function fetchTransactions(
     throw new Error(`Paynovate : export CSV illisible pour le compte ${customerId}`)
   }
 
+  return parsePaynovateCsv(text, customerId)
+}
+
+
+/** Lignes de l'export CSV du portail → transactions (partagé avec le relevé par navigateur, 07/12/2026). */
+export function parsePaynovateCsv(text: string, customerId: number): PaynovateTx[] {
   return parseCsv(text).map(r => ({
     paymentId:      Number(r['Payment ID']),
     paymentDate:    toIso(r['Payment Date']) ?? '',
@@ -383,10 +389,19 @@ export async function fetchTransactions(
 
 /** Les transactions de TOUS les terminaux sur une période. */
 export async function fetchAllTransactions(from: Date, to: Date): Promise<PaynovateTx[]> {
-  const customers = await listCustomers()
-  const out: PaynovateTx[] = []
-  for (const c of customers) out.push(...(await fetchTransactions(c.id, from, to)))
-  return out
+  try {
+    const customers = await listCustomers()
+    const out: PaynovateTx[] = []
+    for (const c of customers) out.push(...(await fetchTransactions(c.id, from, to)))
+    return out
+  } catch (e: any) {
+    // Portail derrière AWS WAF (depuis le 16/11/2026) : on lit le relevé du navigateur du worker (paynovate-browser.ts).
+    const { dernierRelevePaynovate } = await import('@/lib/paynovate-browser')
+    const r = await dernierRelevePaynovate()
+    const f = from.toISOString().slice(0, 10), t = to.toISOString().slice(0, 10)
+    if (!r || Date.now() - new Date(r.at).getTime() > 36 * 3600e3) throw new Error(`${e?.message || e} — et pas de relevé récent du navigateur (worker)`)
+    return r.txs.filter(x => (x.paymentDate || '') >= f && (x.paymentDate || '') <= t)
+  }
 }
 
 /**

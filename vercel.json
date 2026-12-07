@@ -74,6 +74,7 @@
     { "path": "/api/cron/circuit-fiches",            "schedule": "40 8 * * *"     },
     { "path": "/api/cron/releves-assistances",       "schedule": "30 8 * * 3"     },
     { "path": "/api/cron/rapprochement-avis",        "schedule": "15 8,12 * * *"  },
+    { "path": "/api/cron/paynovate-releve",          "schedule": "30 7,11,15 * * *" },
     { "path": "/api/cron/alertes-parc",              "schedule": "0 8 * * 1-5"    },
     { "path": "/api/cron/tri-mails-info",            "schedule": "25 * * * *"     },
     { "path": "/api/cron/comptes-achats",            "schedule": "20 8 * * *"     },
