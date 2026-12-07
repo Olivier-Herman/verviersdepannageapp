@@ -393,6 +393,10 @@ export async function regleBanqueAutonome(company: number, line: any, parts: any
   }
   // Frais de carte de la banque : décompte de frais Mastercard, en frais bancaires.
   if (seul?.compte && amount < 0 && /^6572/.test(String(seul.compte)) && /d[ée]compte de frais.*master ?card/i.test(ref)) return 'frais de carte de la banque'
+  // Mensualité du crédit ING qui finance les versements anticipés d'impôts (« Remboursement Financement VAI - revolving »,
+  // contrat 07-578600-87) : toute la mensualité sur l'emprunt (430000), sans TVA (Olivier 07/12/2026 ; pas de tableau
+  // d'amortissement, et la comptabilité est tenue chez Maureen).
+  if (seul?.compte && amount < 0 && /^430/.test(String(seul.compte)) && !seul.tva21 && /financement\s+VAI/i.test(ref)) return 'mensualité du crédit VAI, toute sur l’emprunt, sans TVA'
   // Dépôt d'espèces : transfert de fonds, avec la ligne opposée du même montant dans l'autre journal à 3 jours près.
   if (seul?.compte && /^58/.test(String(seul.compte)) && (/d[ée]p[ôo]t d.esp[èe]ces/i.test(ref) || /CB\/CABA\/versement/i.test(ref))) {
     const d = new Date(line.date).getTime(), lo = new Date(d - 3 * 864e5).toISOString().slice(0, 10), hi = new Date(d + 3 * 864e5).toISOString().slice(0, 10)
