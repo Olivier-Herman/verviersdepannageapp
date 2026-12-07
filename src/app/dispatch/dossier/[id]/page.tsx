@@ -19,6 +19,7 @@ import { loadMissionFiche }  from '@/lib/missions/load-fiche-props'
 import AppShell              from '@/components/layout/AppShell'
 import DossierGroups         from './DossierGroups'
 import { lireEnteteV2 }      from '@/lib/dossier/entete-v2'
+import { lireMentionEpave }  from '@/lib/epaves/mention'
 
 export const dynamic    = 'force-dynamic'
 export const revalidate = 0
@@ -78,6 +79,8 @@ export default async function DossierPage({ params, searchParams }: { params: { 
     : null
   // Lever un blocage police = responsables seulement (règle du 28/09/2026) : le dossier montre le bon bouton.
   if (entete) entete.responsable = !!(meRow as any)?.restitution_responsable
+  // Abandon ou épave (CPR / Axel) : bandeau à part, pour tout le monde (Olivier 07/12/2026).
+  const epave = await lireMentionEpave(sb, dossier.legs.map(l => l.mission_id)).catch(() => null)
   const vehicule = [dossier.vehicle?.brand, dossier.vehicle?.model].filter(Boolean).join(' ') || null
 
   // ?open=<mission_id> (QR étiquette → gardiennage en cours) ; sinon le dernier groupe.
@@ -88,7 +91,7 @@ export default async function DossierPage({ params, searchParams }: { params: { 
     <AppShell title={`Dossier ${dossier.ref}`} userName={u.name || ''} userEmail={u.email || undefined} userId={u.id} userRole={role} userModules={u.modules || []}>
       {/* La largeur du dossier ne pousse plus la page (téléphone : tout débordait à droite, en-tête compris). */}
       <div className="w-full min-w-0 max-w-full overflow-x-hidden [contain:inline-size]">
-      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2}
+      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2} epave={epave}
         enteteV2={entete ? { d: entete, plaque: dossier.vehicle?.plate || null, vehicule, reference: dossier.ref } : null} />
       </div>
     </AppShell>

@@ -8,6 +8,8 @@ import { Fragment } from 'react'
 import { KeyTag } from '@/components/missions/KeyInfoCard'
 import { PhotoPrincipale, Vignettes } from './PhotosDossier'
 import type { EnteteDossierV2 as Donnees } from '@/lib/dossier/entete-v2'
+import type { MentionEpave } from '@/lib/epaves/mention'
+import BandeauEpave from './BandeauEpave'
 
 const VICE = { fontFamily: 'var(--font-vice-titre), var(--font-display), sans-serif' }
 const fmtQuand = (iso: string) => new Date(iso).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -37,8 +39,10 @@ function resoudre(id: string, rootId?: string, responsable?: boolean) {
   if (id === 'levee') setTimeout(() => (el.querySelector('[data-action="levee"]') as HTMLButtonElement | null)?.click(), 450)
 }
 
-export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun, rootId }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null
+export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun, rootId, epave }: { d: Donnees; plaque: string | null; vehicule: string | null; reference?: string | null
   rootId?: string
+  /** Abandon ou épave : bandeau à part sous le verdict, qui reste intact (Olivier 07/12/2026). */
+  epave?: MentionEpave | null
   /** Champs communs modifiables (véhicule, lieu, destination, assisté, relivraison) dans la carte du véhicule (Olivier 29/11). */
   commun?: React.ReactNode }) {
   const retenu = d.etat === 'retenu'
@@ -77,6 +81,7 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
           </div>
         )}
       </div>
+      {epave && <BandeauEpave m={epave} />}
 
       {d.remarques.length > 0 && (
         <div className="flex gap-3 items-start rounded-2xl border-2 border-orange-400 bg-orange-50 dark:bg-orange-500/10 px-4 py-3">

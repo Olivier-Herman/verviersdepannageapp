@@ -24,6 +24,8 @@ import { onMissionChanged } from '@/lib/missions/changed-event'
 import CommunDossier from './CommunDossier'
 import EnteteDossierV2 from './EnteteDossierV2'
 import type { EnteteDossierV2 as EnteteDonnees } from '@/lib/dossier/entete-v2'
+import type { MentionEpave } from '@/lib/epaves/mention'
+import BandeauEpave from './BandeauEpave'
 import NotifyDriverButton from '@/app/dispatch/NotifyDriverButton'
 import { isHighwayAddress } from '@/lib/highways/parse'
 
@@ -88,13 +90,15 @@ const TONE = {
   muted: 'bg-surface-2 text-ink-muted border',
 } as const
 
-export default function DossierGroups({ initial, fiches, shared, isSuperadmin, openMissionId, compact = false, mobile = false, startCollapsed = false, restitutionV2 = false, bureauV2 = false, enteteV2 = null }: {
+export default function DossierGroups({ initial, fiches, shared, isSuperadmin, openMissionId, compact = false, mobile = false, startCollapsed = false, restitutionV2 = false, bureauV2 = false, enteteV2 = null, epave = null }: {
   initial: Dossier; fiches: Record<string, any>; shared: any; isSuperadmin: boolean; openMissionId: string
   // Bureau revu (préversion bureau_v2, Olivier 29/11/2026) : le commun (véhicule, client, assisté, relivraison) remonte au
   // niveau du dossier ; chaque bloc A, B, C ne le répète que s'il diffère.
   bureauV2?: boolean
   /** En-tête revu (verdict, véhicule, paiement, repères), placé SOUS la barre du dossier (Olivier 29/11 : « ce bandeau doit aller juste au-dessus du bandeau Retenu »). */
   enteteV2?: { d: EnteteDonnees; plaque: string | null; vehicule: string | null; reference?: string | null } | null
+  /** Abandon ou épave (CPR / Axel) : bandeau sous le bandeau principal et mention dans la pastille « Était en zone » (Olivier 07/12/2026). */
+  epave?: MentionEpave | null
   // Restitution unifiée (pilote, Olivier 28/09/2026) : la restitution se fait depuis le dossier et le clôt entier.
   restitutionV2?: boolean
   // compact : rendu dans une ligne dépliée de la liste dispatch — pas de
@@ -247,7 +251,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
               <span className={`text-xs font-bold rounded-lg px-2.5 py-0.5 shadow-sm ${d.cancelled ? TONE.bad : d.state.open ? TONE.live : TONE.ok}`}>{d.cancelled ? 'Annulé' : d.state.open ? `En cours · ${d.state.reason}` : 'Terminé'}</span>
               {!d.state.open && d.last_parc && (
                 <span className="text-xs font-semibold rounded-lg px-2.5 py-0.5 bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/40" title={`Groupe ${d.last_parc.letter}${d.last_parc.reason ? ' · motif : ' + d.last_parc.reason.replace(/_/g, ' ') : ''}`}>
-                  🅿 Était en zone {d.last_parc.zone || '?'}{d.last_parc.exited_at ? ` · sorti le ${fmt(d.last_parc.exited_at)}` : ''}
+                  🅿 Était en zone {d.last_parc.zone || '?'}{d.last_parc.exited_at ? ` · sorti le ${fmt(d.last_parc.exited_at)}` : ''}{epave ? ` · ${epave.genre === 'abandon' ? 'Abandon' : 'Épave'}${epave.libelleChoix ? ` · ${epave.libelleChoix}` : epave.enAttente ? ' · en attente CPR / Axel' : ''}` : ''}
                 </span>
               )}
             </h1>
@@ -339,7 +343,8 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
         </div>
       </div>
 
-      {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} rootId={d.root_id} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
+      {!enteteV2 && epave && !compact && <BandeauEpave m={epave} />}
+      {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} epave={epave} rootId={d.root_id} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
       {bureauV2 && fiches[d.root_id] && (
         <CommunDossier fiche={fiches[d.root_id]} gardCible={(() => { const g = d.legs.find(l => l.kind === 'gard' && l.open) || d.legs.find(l => l.kind === 'gard'); const id = g?.mission_id || d.root_id; return { id, waived: !!fiches[id]?.mission?.storage_waived } })()} responsable={!!enteteV2?.d?.responsable} cleManque={!!enteteV2?.d?.reperes?.cleManque} dansLeParc={enteteV2?.d ? (!!enteteV2.d.auParc && !enteteV2.d.sorti) : undefined} idsDossier={d.legs.map(l => l.mission_id)} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
           logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
