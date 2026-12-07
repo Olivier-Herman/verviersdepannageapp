@@ -181,6 +181,7 @@ export async function tickControleParc(sb: Sb, opts: { force?: boolean } = {}): 
   const now = new Date(), b = bxl(now)
   const rattrapes = await rattraperControlesSautes(sb, b).catch((e: any) => { console.error('[controle-parc] rattrapage :', e?.message); return [] as string[] })
   if (rattrapes.length) console.log('[controle-parc] rattrapages :', rattrapes.join(' ; '))
+  await refermerRetrouves(sb).catch((e: any) => console.error('[controle-parc] retrouvés :', e?.message))
   // Jours supplémentaires (réglage controle_parc_jours_supplementaires, dates AAAA-MM-JJ) : le contrôle tourne aussi ces
   // jours-là, avec la plage du samedi le samedi et celle de la semaine sinon (Olivier 21/11/2026 : « envoie-lui un contrôle
   // tous les jours » la semaine du 23/11, Jona ayant repoussé ceux du 19 et du 21/11).
@@ -539,4 +540,22 @@ export async function resoudre(sb: Sb, itemId: string, user: { id: string; name:
   }
   await sb.from('parc_aleatoire_items').update({ resolution: r.choix, resolution_note: note || null, resolu_at: now, resolu_by: user.id }).eq('id', itemId)
   return { ok: true }
+}
+
+/** Un véhicule « pas trouvé » puis scanné présent ailleurs (relevé, autre contrôle, fiche) est retrouvé : la recherche se
+ *  referme seule, dans la zone où il a été vu (Olivier 07/12/2026 : 5 véhicules scannés le jour même restaient « à rechercher »). */
+export async function refermerRetrouves(sb: Sb): Promise<string[]> {
+  const { data: it } = await sb.from('parc_aleatoire_items').select('id, mission_id, repondu_at').eq('resultat', 'absent').is('resolu_at', null)
+  if (!it?.length) return []
+  const { data: ms } = await sb.from('incoming_missions').select('id, vehicle_plate, parc_zone_key, parc_verified_at, parc_verified_present, status').in('id', it.map((x: any) => x.mission_id))
+  const faits: string[] = []
+  for (const x of it as any[]) {
+    const m: any = (ms || []).find((y: any) => y.id === x.mission_id)
+    if (!m || m.status !== 'parked' || !m.parc_verified_present || !m.parc_verified_at || !x.repondu_at || m.parc_verified_at <= x.repondu_at || !m.parc_zone_key) continue
+    const now = new Date().toISOString()
+    await sb.from('parc_aleatoire_items').update({ resolution: 'retrouve', resolution_note: `scanné présent le ${new Date(m.parc_verified_at).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', dateStyle: 'short', timeStyle: 'short' })} en zone ${m.parc_zone_key}`, resolu_at: now }).eq('id', x.id)
+    await sb.from('mission_logs').insert({ mission_id: m.id, action: 'parc_transfer', notes: `Retrouvé en zone ${m.parc_zone_key} : scanné présent après le contrôle aléatoire où il n’avait pas été trouvé.` }).then(() => {}, () => {})
+    faits.push(m.vehicle_plate)
+  }
+  return faits
 }
