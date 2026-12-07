@@ -75,6 +75,16 @@ async function handleStatut(sb: any, msg: GraphMessage, ref: string, out: Saisie
   const { data: ef } = await sb.from('saisie_etats_frais')
     .select('id, numero, dossier_id, status, justinvoice_ref').eq('justinvoice_ref', ref).maybeSingle()
   if (!ef) {
+    // Ancienne facture Parquet déposée à la main (enveloppes du 12/11/2026) : à la liquidation, référence
+    // ROJ-FJGK13 JINV<n°> + envoi Peppol, comme pour nos états de frais (Olivier 07/12/2026).
+    if (/liquidation/i.test(statut)) {
+      const { appliquerRojEtEnvoyer, factureDuDossier } = await import('@/lib/justinvoice/roj-legacy')
+      const auto = await getAutoMode(sb)
+      const r = auto ? await appliquerRojEtEnvoyer(ref).catch((e: any) => ({ ok: false as const, raison: String(e?.message || e).slice(0, 200) }))
+        : { ok: false as const, raison: `mode envoi coupé — facture ${(await factureDuDossier(ref).catch(() => null))?.name || '?'} à envoyer à la main` }
+      await recordEvent(sb, msg, 'liquidation', ref, r.ok ? `facture ${r.facture} : ROJ + Peppol (${r.peppol})` : `ancienne facture non envoyée : ${r.raison}`)
+      if (r.ok) { await filed(msg); out.ignored++; return }
+    }
     // Dossier inconnu de VD Soft (ancien système) → on note, sans alerter.
     await recordEvent(sb, msg, 'statut', ref, `inconnu : ${statut}`)
     if (/correction soumise/i.test(statut)) await filed(msg)
