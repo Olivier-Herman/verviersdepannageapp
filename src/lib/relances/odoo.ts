@@ -87,13 +87,14 @@ async function rpc<T = any>(model: string, method: string, args: any[] = [], kwa
  *
  * Retourne un Buffer du PDF.
  */
-export async function fetchInvoicePdfFromOdoo(invoiceId: number): Promise<Buffer> {
+export async function fetchInvoicePdfFromOdoo(invoiceId: number, opts: { frais?: boolean } = {}): Promise<Buffer> {
+  // frais : rendu à neuf par le serveur (facture modifiée : le PDF stocké est l'ancienne version) — 07/12/2026.
   // ── Strategy 0 : lire account.move.invoice_pdf_report_id ──
   // Sur Odoo 18+, account.move expose 2 champs lies au PDF :
   //   - invoice_pdf_report_id : Many2One vers ir.attachment (PDF officiel)
   //   - invoice_pdf_report_file : Binary (computed, parfois vide)
   // C est la voie la plus directe et publique.
-  try {
+  if (!opts.frais) try {
     const moves = await rpc<any[]>(
       'account.move',
       'read',
@@ -124,7 +125,7 @@ export async function fetchInvoicePdfFromOdoo(invoiceId: number): Promise<Buffer
   // Recherche elargie : mimetype 'like' %pdf% OU name ilike %.pdf
   // (certains attachments PDF ont mimetype octet-stream ou inconnu).
   // On essaie d abord la recherche stricte, puis un fallback.
-  try {
+  if (!opts.frais) try {
     const tryQueries = [
       // Query 1 : strict mimetype application/pdf
       [
