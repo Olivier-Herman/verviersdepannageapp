@@ -9,6 +9,7 @@
 //   - POST /print      : flow LEGACY, le PC compose le ZPL depuis des champs
 //                        métier (qrUrl, motif, date, note, plate, vin, brand,
 //                        model). Utilisé par lib/print/zebra.ts dans VD Soft.
+//   - GET  /status     : état de l'imprimante lu par Windows et par l'imprimante (07/12/2026).
 //   - POST /print-raw  : flow NOUVEAU, le PC reçoit du ZPL déjà composé par
 //                        VD Soft. Utilisé par lib/print/zebra-raw.ts.
 //                        Permet N designs côté VD Soft sans modifier ce serveur.
@@ -178,6 +179,142 @@ Write-Output "OK"
 }
 
 // ─────────────────────────────────────────────────────────────────────
+// ÉTAT DE L'IMPRIMANTE (Olivier 07/12/2026) : après la coupure du samedi 05/12, l'imprimante était en erreur mais
+// le PC acceptait les étiquettes : VD Soft les notait « imprimées », aucune alerte n'est partie et 22 étiquettes ont
+// été perdues jusqu'au lundi. Désormais le PC lit l'état avant d'imprimer et REFUSE l'étiquette si l'imprimante est
+// en erreur : VD Soft la met en file d'attente (réessai automatique) et l'alerte Telegram part.
+// Deux sources, chacune facultative :
+//   1. Windows (Win32_Printer + file du spouleur) : imprimante hors ligne, étiquettes bloquées dans Windows ;
+//   2. l'imprimante elle-même (commande ~HS lue par le câble USB) : plus d'étiquettes, pause, capot ouvert, ruban…
+// Si rien n'est lisible, l'état est « inconnu » et l'impression continue comme avant (jamais de blocage à tort).
+// ─────────────────────────────────────────────────────────────────────
+const HS_DOC = "VDSOFT-ETAT";
+
+function runPs(script, timeoutMs) {
+  return new Promise((resolve) => {
+    const psFile = path.join(os.tmpdir(), `etat_${Date.now()}_${Math.random().toString(36).slice(2)}.ps1`);
+    fs.writeFileSync(psFile, script, "utf8");
+    exec(`powershell -ExecutionPolicy Bypass -File "${psFile}"`, { timeout: timeoutMs, windowsHide: true }, (err, stdout) => {
+      try { fs.unlinkSync(psFile); } catch (_) {}
+      resolve(err ? null : String(stdout || "").trim());
+    });
+  });
+}
+
+async function etatWindows() {
+  const out = await runPs(`
+$ErrorActionPreference = "SilentlyContinue"
+$n = "${PRINTER_NAME}"
+$p = Get-CimInstance Win32_Printer -Filter "Name='$n'"
+$j = @(Get-PrintJob -PrinterName $n | Where-Object { $_.DocumentName -ne "${HS_DOC}" })
+$oldest = 0
+if ($j.Count -gt 0) { $oldest = [int]((Get-Date) - (($j | Sort-Object SubmittedTime | Select-Object -First 1).SubmittedTime)).TotalSeconds }
+[pscustomobject]@{ found = [bool]$p; status = [int]$p.PrinterStatus; error = [int]$p.DetectedErrorState; offline = [bool]$p.WorkOffline; jobs = $j.Count; oldest = $oldest } | ConvertTo-Json -Compress
+`, 8000);
+  try { return out ? JSON.parse(out.split(/\r?\n/).pop()) : null; } catch (_) { return null; }
+}
+
+// ~HS : l'imprimante répond 3 lignes <STX>…<ETX>. Lecture par le même canal USB (ReadPrinter), au mieux en 2 s.
+async function etatImprimante() {
+  const out = await runPs(`
+$printerName = "${PRINTER_NAME}"
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class RawEtat {
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    public struct DOCINFO {
+        [MarshalAs(UnmanagedType.LPWStr)] public string pDocName;
+        [MarshalAs(UnmanagedType.LPWStr)] public string pOutputFile;
+        [MarshalAs(UnmanagedType.LPWStr)] public string pDataType;
+    }
+    [DllImport("winspool.drv", CharSet=CharSet.Unicode)] public static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+    [DllImport("winspool.drv", CharSet=CharSet.Unicode)] public static extern bool ClosePrinter(IntPtr h);
+    [DllImport("winspool.drv", CharSet=CharSet.Unicode)] public static extern int StartDocPrinter(IntPtr h, int l, ref DOCINFO d);
+    [DllImport("winspool.drv", CharSet=CharSet.Unicode)] public static extern bool EndDocPrinter(IntPtr h);
+    [DllImport("winspool.drv", CharSet=CharSet.Unicode)] public static extern bool WritePrinter(IntPtr h, IntPtr b, int c, out int w);
+    [DllImport("winspool.drv", CharSet=CharSet.Unicode)] public static extern bool ReadPrinter(IntPtr h, IntPtr b, int c, out int r);
+}
+"@
+$h = [IntPtr]::Zero
+if (-not [RawEtat]::OpenPrinter($printerName, [ref]$h, [IntPtr]::Zero)) { exit 0 }
+$di = New-Object RawEtat+DOCINFO
+$di.pDocName = "${HS_DOC}"
+$di.pDataType = "RAW"
+[RawEtat]::StartDocPrinter($h, 1, [ref]$di) | Out-Null
+$bytes = [System.Text.Encoding]::ASCII.GetBytes("~HS")
+$ptr = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($bytes.Length)
+[System.Runtime.InteropServices.Marshal]::Copy($bytes, 0, $ptr, $bytes.Length)
+$w = 0
+[RawEtat]::WritePrinter($h, $ptr, $bytes.Length, [ref]$w) | Out-Null
+[System.Runtime.InteropServices.Marshal]::FreeHGlobal($ptr)
+[RawEtat]::EndDocPrinter($h) | Out-Null
+$buf = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(1024)
+$txt = ""
+for ($i = 0; $i -lt 10; $i++) {
+  Start-Sleep -Milliseconds 200
+  $r = 0
+  if ([RawEtat]::ReadPrinter($h, $buf, 1024, [ref]$r) -and $r -gt 0) {
+    $b = New-Object byte[] $r
+    [System.Runtime.InteropServices.Marshal]::Copy($buf, $b, 0, $r)
+    $txt += [System.Text.Encoding]::ASCII.GetString($b)
+    if (([regex]::Matches($txt, [char]3)).Count -ge 3) { break }
+  }
+}
+[System.Runtime.InteropServices.Marshal]::FreeHGlobal($buf)
+[RawEtat]::ClosePrinter($h) | Out-Null
+Write-Output (($txt -replace [char]2, "<") -replace [char]3, ">")
+`, 6000);
+  if (!out || !out.includes("<")) return null;
+  const lignes = [...out.matchAll(/<([^>]*)>/g)].map((m) => m[1].split(","));
+  if (lignes.length < 2) return null;
+  const [l1, l2] = lignes;
+  const flag = (v) => String(v || "").trim() === "1";
+  const causes = [];
+  if (flag(l1[1])) causes.push("plus d'étiquettes ou capteur d'étiquettes déréglé");
+  if (flag(l1[2])) causes.push("imprimante en pause");
+  if (flag(l1[5])) causes.push("mémoire de réception pleine");
+  if (flag(l1[9])) causes.push("mémoire corrompue");
+  if (flag(l1[10])) causes.push("tête d'impression trop froide");
+  if (flag(l1[11])) causes.push("tête d'impression trop chaude");
+  if (flag(l2[2])) causes.push("capot ouvert");
+  if (flag(l2[3])) causes.push("ruban terminé ou mal engagé");
+  return { causes, brut: out.slice(0, 300) };
+}
+
+let cacheEtat = null; // { at, etat }
+async function lireEtat(maxAgeMs = 15000) {
+  if (cacheEtat && Date.now() - cacheEtat.at < maxAgeMs) return cacheEtat.etat;
+  const win = await etatWindows();
+  const causes = [];
+  if (win) {
+    if (!win.found) causes.push("imprimante introuvable dans Windows");
+    if (win.offline || win.status === 7 || win.error === 9) causes.push("imprimante hors ligne pour Windows (câble USB, courant)");
+    if ([4, 7, 8, 10].includes(win.error)) causes.push({ 4: "plus d'étiquettes", 7: "capot ouvert", 8: "bourrage", 10: "intervention demandée" }[win.error]);
+    if (win.jobs > 0 && win.oldest > 120) causes.push(`${win.jobs} étiquette(s) bloquée(s) dans Windows depuis ${Math.round(win.oldest / 60)} min`);
+  }
+  // L'imprimante n'est interrogée que si Windows ne la dit pas déjà injoignable (sinon la question resterait en file).
+  const hs = causes.length ? null : await etatImprimante();
+  if (hs) causes.push(...hs.causes);
+  const lisible = !!win || !!hs;
+  const etat = {
+    pret: causes.length ? false : (hs ? true : null), // null = inconnu : on imprime comme avant
+    causes,
+    source: hs ? "imprimante" : win ? "windows" : null,
+    windows: win,
+    lisible,
+    lu_a: new Date().toISOString(),
+  };
+  cacheEtat = { at: Date.now(), etat };
+  return etat;
+}
+
+app.get("/status", async (req, res) => {
+  const etat = await lireEtat(Number(req.query.fresh) ? 0 : 15000);
+  res.json({ ok: true, printer: PRINTER_NAME, ...etat });
+});
+
+// ─────────────────────────────────────────────────────────────────────
 // Healthcheck
 // ─────────────────────────────────────────────────────────────────────
 app.get("/health", (req, res) => res.json({ ok: true }));
@@ -190,6 +327,7 @@ app.get("/", (req, res) => {
       "GET  /health     - healthcheck",
       "POST /print      - legacy, body { qrUrl, motif, date, note, plate, vin, brand, model }",
       "POST /print-raw  - body { zpl }",
+      "GET  /status     - état de l'imprimante (?fresh=1 pour relire)",
     ],
     printer: PRINTER_NAME,
   });
@@ -231,6 +369,16 @@ app.post("/print-raw", async (req, res) => {
     return res.status(400).json({ ok: false, error: "zpl manquant ou invalide (doit contenir ^XA)" });
   }
   console.log(`[PRINT-RAW] ${new Date().toLocaleTimeString()} - ${zpl.length} chars`);
+  // Imprimante en erreur : refus explicite. VD Soft garde l'étiquette en file et la renvoie seul (07/12/2026).
+  // Une commande de réglage (~ seul, sans étiquette) passe toujours : c'est ce qui sert à débloquer à distance.
+  const estEtiquette = /\^XA[\s\S]*\^F[DO]/.test(zpl);
+  if (estEtiquette) {
+    const etat = await lireEtat();
+    if (etat.pret === false) {
+      console.error(`[REFUS] imprimante en erreur : ${etat.causes.join(", ")}`);
+      return res.status(503).json({ ok: false, error: `Imprimante en erreur : ${etat.causes.join(", ")}`, etat });
+    }
+  }
   try {
     await printZpl(zpl);
     console.log("[OK] Imprime (raw)");

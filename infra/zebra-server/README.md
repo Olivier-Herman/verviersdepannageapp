@@ -17,6 +17,14 @@ VD Soft (Vercel) ───── ngrok HTTPS ─────► PC Windows ─�
 - **Imprimante** : Zebra ZD421, 203 dpi (8 dots/mm), 4×3 pouces (101.6 × 76.2 mm)
 - **Driver Windows** : `ZDesigner ZD421-203dpi ZPL` (mode passthrough/raw)
 
+## État de l'imprimante (07/12/2026)
+
+Avant chaque étiquette, `/print-raw` lit l'état (cache 15 s) : Windows (hors ligne, étiquettes bloquées dans le
+spouleur depuis plus de 2 min) puis l'imprimante elle-même (`~HS` lu par USB : plus d'étiquettes, pause, capot ouvert,
+ruban, température). Imprimante en erreur → réponse 503 : VD Soft garde l'étiquette en file (réessai jusqu'à ~4 jours)
+et l'alerte Telegram part après 10 min. État illisible → impression comme avant (jamais de blocage à tort).
+Les commandes sans étiquette (réglages `~JC`, `^JUS`…) passent toujours.
+
 ## Endpoints
 
 | Méthode | Path | Body | Usage |
@@ -24,6 +32,7 @@ VD Soft (Vercel) ───── ngrok HTTPS ─────► PC Windows ─�
 | GET | `/` | — | Healthcheck |
 | POST | `/print` | `{ qrUrl, motif, date, note }` | **Legacy** — le PC compose le ZPL |
 | POST | `/print-raw` | `{ zpl: "^XA...^XZ" }` | **Nouveau** — VD Soft compose le ZPL, le PC forwarde |
+| GET | `/status` | — | État de l'imprimante (Windows + réponse `~HS` de l'imprimante) ; `?fresh=1` pour relire |
 
 Header obligatoire pour les POST : `ngrok-skip-browser-warning: true`
 (sinon ngrok gratuit affiche une page d'avertissement à la place de la réponse).
