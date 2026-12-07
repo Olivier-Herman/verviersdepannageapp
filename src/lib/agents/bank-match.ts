@@ -154,4 +154,30 @@ export async function postBankParts(company: number, lineId: number, parts: Bank
   }
   const after = await odooRpcCompany<any[]>(company, 'account.bank.statement.line', 'read', [[lineId]], { fields: ['is_reconciled'] })
   if (!after?.[0]?.is_reconciled) throw new Error('Ventilation écrite, mais la ligne ne se marque pas rapprochée : à vérifier dans l’ERP.')
+  await lettrerVirementsInternes(company, moveId)
+}
+
+// Virement interne (comptes 580…) : les deux côtés se lettrent ensemble (Olivier 07/12/2026, dépôt d'espèces de 6 000 €
+// du 02/12 passé en virement interne côté caisse ET côté ING, resté sans lettrage). Après chaque rapprochement, la ligne
+// 580 de la pièce est lettrée avec SA contrepartie : même compte, montant opposé au centime, 7 jours d'écart au plus,
+// une seule candidate. Sinon rien (l'autre côté sera lettré quand il passera à son tour). Jamais bloquant.
+export async function lettrerVirementsInternes(company: number, moveId: number): Promise<string[]> {
+  const faits: string[] = []
+  try {
+    const lignes: any[] = await odooRpcCompany(company, 'account.move.line', 'search_read', [[['move_id', '=', moveId], ['account_id.code', '=like', '580%'], ['reconciled', '=', false]]], { fields: ['id', 'account_id', 'balance', 'date'] })
+    for (const l of lignes) {
+      if (!Number(l.balance)) continue
+      const d = new Date(l.date + 'T12:00:00Z')
+      const jour = (n: number) => new Date(d.getTime() + n * 864e5).toISOString().slice(0, 10)
+      const cand: any[] = await odooRpcCompany(company, 'account.move.line', 'search_read', [[
+        ['account_id', '=', l.account_id[0]], ['reconciled', '=', false], ['parent_state', '=', 'posted'], ['move_id', '!=', moveId],
+        ['company_id', '=', company], ['date', '>=', jour(-7)], ['date', '<=', jour(7)],
+      ]], { fields: ['id', 'balance', 'move_id'] })
+      const bons = cand.filter(c => Math.abs(Number(c.balance) + Number(l.balance)) < 0.005)
+      if (bons.length !== 1) continue
+      await odooRpcCompany(company, 'account.move.line', 'reconcile', [[l.id, bons[0].id]])
+      faits.push(String(bons[0].move_id?.[1] || bons[0].id))
+    }
+  } catch (e: any) { console.error('[lettrerVirementsInternes]', e?.message) }
+  return faits
 }
