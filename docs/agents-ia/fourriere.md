@@ -443,6 +443,16 @@ Onglets : **Sortie AVP**, **Dossiers de destruction**, **Domaine** (selon droits
 
 ---
 
+## 7 bis. Règles ajoutées au bureau du 08/12/2026
+
+- **Véhicule saisi gardé pour les Douanes** (SPF Finances, Douanes et Accises, succursale de Grâce-Hollogne) : une **convention de gardiennage** (« dépôt n° … ») arrive par mail. Tout est facturé **aux Douanes** (client « Douanes » de l'ERP), **jamais d'état de frais au Parquet**. Tarif = **tarif saisie** (majoré si l'enlèvement a eu lieu la nuit ou le week-end), gardiennage saisie par nuit, pas de frais administratifs. **Deux factures** : une pour le transport, une pour le gardiennage, chacune avec **son n° de dossier de la convention** dans la référence. Envoi **par mail** à l'adresse de facturation indiquée dans la convention, gestionnaire en copie, **convention en annexe** (la convention le demande ; exception à « client Peppol = Peppol seul »). Exemple : Citroën C4 Picasso, factures 2026/12/137 et 138.
+- **Le Parquet demande « les factures » d'un ancien dossier** sans état de frais établi dans les 6 mois : réponse « hors délai, aucun état de frais ne sera envoyé, dossier clôturable de notre côté ». « Rendu finshop » dans leurs mails = **remis au Domaine** (Finances) : vérifier la vente d'épaves et la facture trimestrielle du Domaine avant de conclure.
+- **Dépôt de Verviers** : certains véhicules y ont été déposés mais notés en zone J ou Transit dans VD Soft. Le contrôle du parc (fait à Pepinster) les déclare alors « introuvables ». Les photos d'arrivée (cour bétonnée entre des murs) aident à les reconnaître. La zone « Verviers » est exclue des contrôles aléatoires.
+- **Levée de saisie par mail** : un mail qui **parle** de la levée sans la donner (« je vois avec la personne qui a fait la levée et reviens vers vous ») **n'est pas une levée**. Seule une phrase qui autorise la restitution ou lève la saisie, ou un document, en est une.
+- **Après une levée**, la police demande souvent d'être informée de la restitution (identité de la personne + copie de la facture acquittée) : le proposer au bureau, jamais l'envoyer seul.
+
+---
+
 ## 8. Points « à confirmer » (liste de travail)
 
 1. Ouverture du parcours unique de restitution à tous les utilisateurs et retrait des anciens boutons (pilote au 28/09/2026).
@@ -452,7 +462,7 @@ Onglets : **Sortie AVP**, **Dossiers de destruction**, **Domaine** (selon droits
 5. Facturation d'un **rodéo** au Parquet (levée obligatoire, mais circuit Parquet non tranché).
 6. Point de départ des 60 jours de la Sortie AVP pour une mal garée requalifiée AVP.
 7. Mise à jour du mode d'emploi (fonction 115 en jours au lieu de nuits ; fonctions 120-124).
-8. Existence d'une « convention de garde » dans VD Soft (non trouvée).
+8. Existence d'une « convention de garde » dans VD Soft (non trouvée) — **tranché le 08/12/2026 pour les Douanes, voir 7 bis**.
 9. Zone « I » comme zone Domaine (citée par le mode d'emploi, non vérifiée dans la liste des zones en base).
 10. Requalification des fiches legacy (proposition du 21/09/2026 en attente).
 11. Valeurs tarifaires : celles de ce document datent d'août-septembre 2026 ; la grille en base fait foi.
