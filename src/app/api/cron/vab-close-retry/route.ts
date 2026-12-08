@@ -165,6 +165,8 @@ async function handleGET(req: Request) {
     const aLaMain = new Set<string>()
     for (const l of (essais || []) as any[]) {
       if (l.metadata?.trajetVideRemorquage) aLaMain.add(l.mission_id)
+      // Formulaire de remorquage refusé par VAB : le rejouer donne le même refus, le dispatch le crée dans Comet (08/12/2026).
+      if (l.metadata?.remorquageALaMain) aLaMain.add(l.mission_id)
       if (!dernierEssai.has(l.mission_id)) {
         dernierEssai.set(l.mission_id, l.created_at)
         if (l.action === 'vab_close_failed' && typeof l.metadata?.adresseIllisible === 'string') adresseRefusée.set(l.mission_id, l.metadata.adresseIllisible)

@@ -234,8 +234,8 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
     b.set('__EVENTTARGET', toName(createId)); b.set('__EVENTARGUMENT', ''); b.set('__AJAX', `1400,1314,${createId},1124,40,2,0,0,2,`)
     b.delete('__AJAXEVENT')
     const r = await post(cookie, ajaxUrl(), b, url)
-    const refus = /There was an error processing/.test(r)
-    steps.push(refus ? 'remorquage refusé' : 'formulaire de remorquage envoyé')
+    const refus = refusRemorquage(r)
+    steps.push(refus || 'formulaire de remorquage envoyé')
     return !refus
   }
 
@@ -298,9 +298,31 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
   // VAB peut répondre « There is a problem retrieving the data from the VAB back-end application! » alors que la
   // mission est bien créée (JJJ53X, 29/11/2026) : la preuve est la mission de remorquage dans leur liste,
   // vérifiée après la clôture (runVabTowClose).
-  const refus = /There was an error processing/.test(r)
-  steps.push(refus ? 'remorquage refusé' : 'formulaire de remorquage envoyé')
+  const refus = refusRemorquage(r)
+  steps.push(refus || 'formulaire de remorquage envoyé')
   return !refus
+}
+
+/** Début de l'étape qui marque un formulaire de remorquage refusé par VAB (lu par la clôture et le filet). */
+export const REMORQUAGE_REFUSE = 'VAB refuse le remorquage'
+
+/**
+ * Réponse de VAB au « Créer » : un refus, et lequel, ou '' si rien ne l'indique.
+ * VAB ne renvoie pas d'erreur visible quand un champ obligatoire manque : il marque le champ `Not_Valid` et
+ * ne crée rien. Avant le 08/12/2026, seule l'erreur générale était lue, et l'app annonçait « formulaire de
+ * remorquage envoyé » alors que VAB avait refusé (2EKA949, 1YXQ564 : garage de destination absent de leur liste).
+ */
+function refusRemorquage(r: string): string {
+  if (/There was an error processing/.test(r)) return `${REMORQUAGE_REFUSE} (erreur de leur côté)`
+  const champs = [...r.matchAll(/wtContent_(?:wt\d+_)?wt(?:ComboBox|Input)_([A-Za-z_]+?)(?:_NoAutoFill)?\\?"[^>]{0,400}?class=\\?"[^"\\]*Not_Valid/g)].map(m => m[1])
+  if (!champs.length && !/Not_Valid/.test(r)) return ''
+  const libellé: Record<string, string> = {
+    Destination_Name: 'garage de destination à choisir dans leur liste', Destination_Country: 'pays',
+    Destination_ZipCode: 'code postal', Destination_City: 'ville', Destination_Street: 'rue',
+    Destination_HouseNumber: 'numéro', KeyLocation: 'clés', NumberOfPeople: 'nombre de personnes',
+  }
+  const quoi = [...new Set(champs)].map(c => libellé[c] || c).join(', ')
+  return `${REMORQUAGE_REFUSE}${quoi ? ` : ${quoi}` : ' (champ obligatoire manquant)'}`
 }
 
 export async function closeVabCodeScreen(input: VabCodeInput): Promise<VabCodeResult> {
@@ -492,7 +514,7 @@ export async function closeVabCodeScreen(input: VabCodeInput): Promise<VabCodeRe
     if (input.tow) {
       steps.push(await popPost('wtLink_ClickTow', '58,49,0,0,139,67,', 'END') ? 'demande de remorquage' : 'remorquage refusé')
       const rem = await createTowAssignment(cookie, input, steps)
-      if (!rem) return { ok: false, steps, error: 'formulaire de remorquage refusé' }
+      if (!rem) return { ok: false, steps, error: steps.find(x => x.startsWith(REMORQUAGE_REFUSE)) || 'formulaire de remorquage refusé' }
       steps.push(await popPost('wtLink_Ok', '173,200,0,0,239,181,', 'TOW') ? 'validation remorquage' : 'validation refusée')
     } else {
       steps.push(await popPost('wtLink_ClickEnd', '58,49,0,0,139,67,', 'END') ? 'fin sur place' : 'fin refusée')
