@@ -1,5 +1,6 @@
 // src/lib/missions/processor.ts
 
+import { sansInterdits } from '@/lib/text/caracteres-interdits'
 import { createAdminClient }            from '@/lib/supabase'
 import { detectSource, extractContent } from './extractor'
 import { parseMissionContent }          from './parser'
@@ -768,7 +769,8 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
     }
 
     console.log(`[Processor] step=extract_content messageId=${msgIdShort}`)
-    const content = await extractContent(message, attachments, source)
+    // Caractères refusés par la base (caractère nul…) retirés dès la lecture : sinon la fiche ne s'enregistre pas (05-08/12/2026).
+    const content = sansInterdits(await extractContent(message, attachments, source))
     console.log(`[Processor] step=extract_content messageId=${msgIdShort} format=${content.sourceFormat} length=${content.textContent.length}`)
 
     // Source inconnue → stocker + notifier
@@ -990,7 +992,7 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
     console.log(`[Processor] step=parse_mission messageId=${msgIdShort} contentBytes=${content.pdfBase64?.length || content.textContent.length}`)
     let parsed
     try {
-      parsed = await parseMissionContent(source, content, subject)
+      parsed = sansInterdits(await parseMissionContent(source, content, subject))
     } catch (parseErr: any) {
       console.error(`[Processor] Erreur parsing:`, parseErr.message)
       if (placeholderId) {
