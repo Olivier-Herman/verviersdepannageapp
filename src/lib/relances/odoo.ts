@@ -125,6 +125,8 @@ export async function fetchInvoicePdfFromOdoo(invoiceId: number, opts: { frais?:
   // Recherche elargie : mimetype 'like' %pdf% OU name ilike %.pdf
   // (certains attachments PDF ont mimetype octet-stream ou inconnu).
   // On essaie d abord la recherche stricte, puis un fallback.
+  let nomFacture = ''
+  try { const [mv] = await rpc<any[]>('account.move', 'read', [[invoiceId]], { fields: ['name'] }); nomFacture = String(mv?.name || '') } catch {}
   if (!opts.frais) try {
     const tryQueries = [
       // Query 1 : strict mimetype application/pdf
@@ -155,10 +157,13 @@ export async function fetchInvoicePdfFromOdoo(invoiceId: number, opts: { frais?:
       if (attachments.length === 0) continue
       // Filtre cote Node : on cherche le 1er attachment dont datas est non-vide
       // ET (mimetype pdf OU name.endsWith('.pdf'))
+      // Seulement le PDF DE LA FACTURE (nom = n° de facture, « 2026_12_137.pdf ») : le 08/12/2026, la convention des
+      // Douanes jointe à 2026/12/137 et 138 est partie à la place des factures (bb.788@minfin.fed.be).
       const pdfAtt = attachments.find(a =>
         a.datas
         && (a.mimetype === 'application/pdf'
             || (typeof a.name === 'string' && a.name.toLowerCase().endsWith('.pdf')))
+        && estPdfDeLaFacture(String(a.name || ''), nomFacture)
       )
       if (pdfAtt) {
         console.info(`[relances/odoo] PDF facture ${invoiceId} trouve via ir.attachment id=${pdfAtt.id} (${pdfAtt.name}, ${pdfAtt.mimetype})`)
@@ -175,6 +180,24 @@ export async function fetchInvoicePdfFromOdoo(invoiceId: number, opts: { frais?:
   // et 1). Le rendu à la volée ne reste possible qu'avec ODOO_API=jsonrpc
   // (ou l'interrupteur odoo_api = "jsonrpc").
   if (await odooApiMode() === 'json2') {
+    // Aucun PDF rangé : on le fait générer par l'assistant d'envoi, AUCUN mode d'envoi coché (= impression seule,
+    // rien ne part). Le PDF est alors rangé dans invoice_pdf_report_id (08/12/2026, factures Douanes).
+    try {
+      const ctx = { context: { active_model: 'account.move', active_ids: [invoiceId], active_id: invoiceId } }
+      const wiz = await rpc<number>('account.move.send.wizard', 'create', [{ move_id: invoiceId }], ctx)
+      const [w] = await rpc<any[]>('account.move.send.wizard', 'read', [[wiz]], { fields: ['sending_method_checkboxes'], ...ctx })
+      const aucun = Object.fromEntries(Object.entries<any>(w?.sending_method_checkboxes || {}).map(([m, v]) => [m, { ...v, checked: false }]))
+      await rpc('account.move.send.wizard', 'write', [[wiz], { sending_method_checkboxes: aucun, sending_methods: [] }], ctx)
+      await rpc('account.move.send.wizard', 'action_send_and_print', [[wiz]], ctx)
+      const [mv] = await rpc<any[]>('account.move', 'read', [[invoiceId]], { fields: ['invoice_pdf_report_id'] })
+      const attId = Array.isArray(mv?.invoice_pdf_report_id) ? mv.invoice_pdf_report_id[0] : null
+      if (attId) {
+        const [att] = await rpc<any[]>('ir.attachment', 'read', [[attId]], { fields: ['datas'] })
+        if (att?.datas) { console.info(`[relances/odoo] PDF facture ${invoiceId} généré par l'assistant (impression seule)`); return Buffer.from(att.datas, 'base64') }
+      }
+    } catch (e: any) {
+      console.warn(`[relances/odoo] génération du PDF ${invoiceId} par l'assistant KO :`, e?.message)
+    }
     throw new Error(
       `Impossible de recuperer le PDF de la facture ${invoiceId} : aucun PDF rangé dans Odoo (pièce jointe absente). Ouvrir la facture dans Odoo pour l'imprimer une fois, puis réessayer.`
     )
@@ -620,4 +643,11 @@ export async function getOverdueInvoicesGroupedByPartner(): Promise<OverdueResul
   console.info(`[relances/odoo] ${result.length} partner(s) avec factures echues (apres filtre tag exclusion: ${excludedPartnerIds.size})`)
 
   return { groups: result, truncated, fetched: moves.length }
+}
+
+/** Une pièce jointe est le PDF de la facture si son nom porte le n° de la facture (« 2026/12/137 » → « 2026_12_137 »). */
+function estPdfDeLaFacture(nomPiece: string, nomFacture: string): boolean {
+  if (!nomFacture || nomFacture === '/') return false
+  const n = nomPiece.toLowerCase(), f = nomFacture.toLowerCase()
+  return n.includes(f.replace(/\//g, '_')) || n.includes(f)
 }
