@@ -17,6 +17,7 @@
 import { buildParcLabelZPL,  type ParcLabelData  } from './parc-label'
 import { buildRelLabelZPL,   type RelLabelData   } from './rel'
 import { buildScratchLabelZPL } from './scratch-label'
+import { buildAxelLabelZPL } from './axel-label'
 
 export type LabelCategory = 'mission' | 'fixe' | 'societe'
 export type LabelDataSource = 'odoo_ticket' | 'mission' | 'static'
@@ -58,6 +59,15 @@ export const LABEL_TEMPLATES: LabelTemplate[] = [
     description: 'Le mot SCRATCH en très grand, sur toute l’étiquette, à coller sur les véhicules qui partent en scratch.',
     data_source: 'static',
     build:       () => buildScratchLabelZPL(),
+  },
+  {
+    key:         'axel',
+    name:        'AXEL',
+    icon:        '🏷️',
+    category:    'fixe',
+    description: 'Le mot AXEL en très grand, sur toute l’étiquette, à coller sur les véhicules repris par Axel.',
+    data_source: 'static',
+    build:       () => buildAxelLabelZPL(),
   },
   // Ajouter ici les futurs templates : DOM, épave société X, restitution client, etc.
 ]
