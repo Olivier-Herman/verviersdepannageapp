@@ -528,6 +528,9 @@ export async function resoudre(sb: Sb, itemId: string, user: { id: string; name:
     }
     await sb.from('incoming_missions').update({ completed_at: date }).eq('id', it.mission_id)
     await sb.from('incoming_missions').update({ parc_exit_at: date }).eq('parent_mission_id', it.mission_id).eq('dossier_leg', true).not('parc_exit_at', 'is', null)
+    // Déjà facturé ET payé au bureau avant le départ (Olivier 08/12/2026, Jumper 2026/11/578 payé à la fourrière le
+    // 26/11) : la fiche est terminée, pas renvoyée dans « à facturer ».
+    await sb.from('incoming_missions').update({ status: 'completed', updated_at: now }).eq('id', it.mission_id).eq('status', 'to_invoice').not('invoice_odoo_id', 'is', null).eq('payment_state_odoo', 'paid')
   } else if (r.choix === 'epave') {
     const { scratchMission } = await import('@/lib/missions/scratch')
     const s: any = await scratchMission(sb, it.mission_id, user.id, `contrôle aléatoire : parti chez un épaviste${memo}`)

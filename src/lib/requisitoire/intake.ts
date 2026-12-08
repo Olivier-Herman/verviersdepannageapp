@@ -45,6 +45,19 @@ function stripHtml(html: string): string {
     .trim()
 }
 
+// Réponse à un mail (Re:/RE:/AW:/Antw:) : seul ce que l'expéditeur a écrit compte, pas l'historique cité dessous.
+// Olivier 08/12/2026, Jumper VF7ZBRMNB17728340 : « je vois avec la personne qui a fait la levée et reviens vers vous »
+// a été rattaché comme levée, la lecture ayant pris notre propre demande de levée citée sous la réponse.
+// Un transfert (TR:/FW:) reste lu en entier : la levée est souvent dans le mail transféré.
+const HISTORIQUE = /(?:^|\s)(?:-{2,}\s*(?:Original Message|Message d'origine|Ursprüngliche Nachricht|Oorspronkelijk bericht)\s*-{2,}|(?:From|De|Van|Von)\s?:\s.{0,300}?(?:Sent|Envoyé|Verzonden|Gesendet|Date)\s?:|Le .{4,120}? a écrit\s?:|On .{4,120}? wrote\s?:|Op .{4,120}? schreef\s?:|Am .{4,120}? schrieb\s?:)/i
+export function sansHistorique(subject: string | null | undefined, text: string): string {
+  if (!/^\s*(?:re|aw|antw|wg)\s*:/i.test(subject || '')) return text
+  const m = HISTORIQUE.exec(text)
+  if (!m) return text
+  const propre = text.slice(0, m.index).trim()
+  return propre.length >= 10 ? propre : text
+}
+
 // Convertit un corps HTML de mail en TEXTE lisible (sans balises/styles/disclaimer).
 function htmlToReadableText(html: string): string {
   return html
@@ -214,7 +227,7 @@ async function processMessage(
     } else {
       // Levée probable sans document → lire le corps + annexer une capture HTML.
       const body = await getMessageBody(mailbox, msg.id)
-      const text = body.contentType === 'html' ? stripHtml(body.content) : body.content
+      const text = sansHistorique(body.subject, body.contentType === 'html' ? stripHtml(body.content) : body.content)
       ex = await extractRequisitoireFromText(`Objet: ${body.subject}\n\n${text}`)
       docPath  = `_intake/${intakeId}/mail.html`
       fileName = 'mail.html'

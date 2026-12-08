@@ -100,6 +100,11 @@ CLASSIFICATION (doc_type) — PRIORITÉ À LA LEVÉE :
   Ce n'est JAMAIS un réquisitoire, même s'il cite la saisie et son motif.
 - 'requisitoire' si le document ORDONNE l'enlèvement / la saisie / la mise en
   fourrière / le gardiennage (MISE EN PLACE de la saisie).
+- MAIL SANS DÉCISION → 'autre' : un mail qui PARLE de la levée sans la donner n'est pas une levée.
+  Exemples : « je vois avec la personne qui a fait la levée et reviens vers vous », « je me renseigne »,
+  « la levée suivra », « pouvez-vous me rappeler ? », un simple accusé de réception, ou une
+  demande de levée (c'est NOUS qui la demandons). L'objet du mail (« Levée de saisie — … ») ne compte
+  pas : seule une phrase qui AUTORISE la restitution ou LÈVE la saisie fait une levée.
 - 'autre' uniquement si ce n'est NI un réquisitoire NI une levée (facture, courrier divers).
 Retourne UNIQUEMENT le JSON.`
 
