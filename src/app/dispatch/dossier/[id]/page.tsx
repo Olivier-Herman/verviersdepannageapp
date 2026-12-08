@@ -81,6 +81,14 @@ export default async function DossierPage({ params, searchParams }: { params: { 
   if (entete) entete.responsable = !!(meRow as any)?.restitution_responsable
   // Abandon ou épave (CPR / Axel) : bandeau à part, pour tout le monde (Olivier 07/12/2026).
   const epave = await lireMentionEpave(sb, dossier.legs.map(l => l.mission_id)).catch(() => null)
+  // Relivraison pas encore attribuée : attente du paiement du client, ou bouton pour l'y mettre (Olivier 08/12/2026).
+  const legsRel = dossier.legs.filter(l => l.kind === 'rel')
+  const { data: relLibres } = legsRel.length
+    ? await sb.from('incoming_missions').select('id, attente_paiement_at, paid_at, payment_state_odoo').in('id', legsRel.map(l => l.mission_id)).in('status', ['new', 'dispatching']).is('assigned_to', null)
+    : { data: [] as any[] }
+  const relAttente = ((relLibres || []) as any[])
+    .filter(r => r.attente_paiement_at || !(r.paid_at || ['paid', 'in_payment'].includes(String(r.payment_state_odoo || ''))))
+    .map(r => ({ missionId: r.id as string, lettre: legsRel.find(l => l.mission_id === r.id)?.letter || '', depuisIso: (r.attente_paiement_at as string | null) || null }))
   const vehicule = [dossier.vehicle?.brand, dossier.vehicle?.model].filter(Boolean).join(' ') || null
 
   // ?open=<mission_id> (QR étiquette → gardiennage en cours) ; sinon le dernier groupe.
@@ -91,7 +99,7 @@ export default async function DossierPage({ params, searchParams }: { params: { 
     <AppShell title={`Dossier ${dossier.ref}`} userName={u.name || ''} userEmail={u.email || undefined} userId={u.id} userRole={role} userModules={u.modules || []}>
       {/* La largeur du dossier ne pousse plus la page (téléphone : tout débordait à droite, en-tête compris). */}
       <div className="w-full min-w-0 max-w-full overflow-x-hidden [contain:inline-size]">
-      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2} epave={epave}
+      <DossierGroups initial={dossier} fiches={fiches} shared={shared} isSuperadmin={role === 'superadmin'} openMissionId={startCollapsed ? params.id : openId} startCollapsed={startCollapsed} restitutionV2={restitutionV2} bureauV2={bureauV2} epave={epave} relAttente={relAttente}
         enteteV2={entete ? { d: entete, plaque: dossier.vehicle?.plate || null, vehicule, reference: dossier.ref } : null} />
       </div>
     </AppShell>
