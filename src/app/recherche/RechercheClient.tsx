@@ -5,8 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import AppShell from '@/components/layout/AppShell'
 import { T } from '@/lib/i18n/T'
+import { useT } from '@/lib/i18n/I18nProvider'
 import { useSheetStack } from '@/components/sheets/SheetStackProvider'
 import ScanButton from '@/components/ScanButton'
+import { useSourceCatalog } from '@/lib/missions/source-tags-client'
+import { useNavRecherche } from '@/components/layout/nav-recherche-context'
+import { buildNavTree } from '@/components/layout/nav-tree'
 import { Search, Loader2, Sparkles, Clock, X, ExternalLink, FileText, ArrowRight } from 'lucide-react'
 
 interface SearchResult {
@@ -64,6 +68,23 @@ interface Props {
   userModules:  string[]
 }
 
+// Recherche approfondie (Olivier 30/11/2026 : « marque + période, marque + rue, etc. ») : chaque champ rempli s'ajoute.
+type Criteres = { marque: string; modele: string; plaque: string; vin: string; lieu: string; personne: string; police: string; dossier: string; texte: string; source: string; type: string; etat: string; du: string; au: string }
+const CRIT_VIDES: Criteres = { marque: '', modele: '', plaque: '', vin: '', lieu: '', personne: '', police: '', dossier: '', texte: '', source: '', type: '', etat: '', du: '', au: '' }
+const CHAMPS_TEXTE: { k: keyof Criteres; label: string; ph: string }[] = [
+  { k: 'marque',   label: 'Marque',                ph: 'ex. Volkswagen' },
+  { k: 'modele',   label: 'Modèle',                ph: 'ex. Golf' },
+  { k: 'plaque',   label: 'Plaque (ou un morceau)', ph: 'ex. 1ABC ou 123' },
+  { k: 'vin',      label: 'N° de châssis (ou la fin)', ph: 'ex. 218817' },
+  { k: 'lieu',     label: 'Rue, commune ou adresse', ph: 'ex. rue de Liège, Pepinster' },
+  { k: 'personne', label: 'Client, assisté ou téléphone', ph: 'ex. Dupont, 0475…' },
+  { k: 'police',   label: 'Policier, zone ou n° de PV', ph: 'ex. Vesdre, LI.12…' },
+  { k: 'dossier',  label: 'N° de dossier ou de fiche', ph: 'ex. 2026BE46…' },
+  { k: 'texte',    label: 'Dans les remarques',    ph: 'ex. clé chez le garage' },
+]
+const TYPES_AV: [string, string][] = [['', 'Tous les types'], ['remorquage', 'Remorquage'], ['depannage', 'Dépannage sur place'], ['relivraison', 'Relivraison'], ['trajet_vide', 'Trajet à vide'], ['transport', 'Transport'], ['gardiennage', 'Gardiennage (assistance, saisie, Siabis)'], ['autre', 'Autre']]
+const ETATS_AV: [string, string][] = [['', 'Tous (sauf annulées)'], ['parc', 'Au parc maintenant'], ['gardiennage', 'Gardiennage'], ['en_cours', 'En cours'], ['terminees', 'Terminées'], ['annulees', 'Annulées']]
+
 function getRecent(): string[] {
   if (typeof window === 'undefined') return []
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') } catch { return [] }
@@ -85,6 +106,7 @@ function clearRecent() {
 
 export default function RechercheClient({ initialQuery, userRole, userName, userEmail, userId, userModules }: Props) {
   const router = useRouter()
+  const { t } = useT()
   const searchParams = useSearchParams()
   const { openVehicle, openInvoice, openEmail } = useSheetStack()
   const { data: session } = useSession()
@@ -111,6 +133,36 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     return new Set(['mission'])
   })
   const [recent,        setRecent]        = useState<string[]>([])
+  const [crit,          setCrit]          = useState<Criteres>(() => {
+    const c = { ...CRIT_VIDES }
+    for (const k of Object.keys(c) as (keyof Criteres)[]) c[k] = searchParams?.get(`av_${k}`) || ''
+    return c
+  })
+  const [plafond,       setPlafond]       = useState(false)
+  const sourcesCat = useSourceCatalog()
+  const critParams = new URLSearchParams(Object.entries(crit).filter(([, v]) => v.trim()) as [string, string][]).toString()
+  const nbCrit = Object.values(crit).filter(v => v.trim()).length
+  // Module unique (Olivier 30/11/2026) : dès qu'un champ approfondi est rempli, la barre et les champs se combinent.
+  const avancee = nbCrit > 0
+  const navR = useNavRecherche()
+  const ecrans = (() => {
+    const term = query.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    if (!navR || term.length < 2 || avancee) return [] as { href: string; titre: string; dans: string | null; icon: string }[]
+    const fold = (x: string) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const out: { href: string; titre: string; dans: string | null; icon: string }[] = []
+    for (const mo of buildNavTree(navR.items, navR.userRole, navR.userModules, navR.espaces, navR.flags)) {
+      if (mo.href && fold(mo.label).includes(term)) out.push({ href: mo.href, titre: mo.label, dans: null, icon: String(mo.icon || '📂') })
+      for (const se of mo.visibleSections) if (se.href !== mo.href && (fold(se.label).includes(term) || fold(mo.label).includes(term) && fold(se.label).includes(term))) out.push({ href: se.href, titre: se.label, dans: mo.label, icon: String(mo.icon || '📂') })
+    }
+    return out.filter((x, i, a) => a.findIndex(y => y.href === x.href) === i).slice(0, 8)
+  })()
+
+  // Ctrl K pressé alors qu'on est déjà ici : le champ reprend la main.
+  useEffect(() => {
+    const f = () => { inputRef.current?.focus(); inputRef.current?.select() }
+    window.addEventListener('vd-recherche-focus', f)
+    return () => window.removeEventListener('vd-recherche-focus', f)
+  }, [])
   const debounceRef = useRef<any>(null)
   const abortRef    = useRef<AbortController | null>(null)
   const inputRef    = useRef<HTMLInputElement>(null)
@@ -140,6 +192,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     clearTimeout(debounceRef.current)
     abortRef.current?.abort()
 
+    if (avancee) return
     const trimmed = query.trim()
     if (trimmed.length < MIN_LENGTH) {
       setResults({}); setTotal(0); setError(null); setLoading(false)
@@ -153,19 +206,51 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
       try {
         const catsParam = activeCats.size > 0 ? `&cats=${Array.from(activeCats).join(',')}` : ''
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}&full=1${catsParam}`, { signal: ctl.signal })
-        if (!res.ok) { setError('Erreur recherche'); setResults({}); setTotal(0); return }
+        if (!res.ok) { setError(t('recherche.err_search')); setResults({}); setTotal(0); return }
         const j = await res.json()
         setResults(j.categories || {})
         setTotal(j.total || 0)
         pushRecent(trimmed)
         setRecent(getRecent())
       } catch (e: any) {
-        if (e.name !== 'AbortError') setError(e.message || 'Erreur réseau')
+        if (e.name !== 'AbortError') setError(e.message || t('recherche.err_net'))
       } finally {
         setLoading(false)
       }
     }, DEBOUNCE_MS)
-  }, [query, activeCats])
+  }, [query, activeCats, avancee])
+
+  // Recherche approfondie : relancée à chaque changement de critère ou de la barre (après une courte pause de frappe).
+  const qAv = avancee ? query.trim() : ''
+  useEffect(() => {
+    if (!avancee) {
+      const url = new URL(window.location.href)
+      for (const k of Object.keys(CRIT_VIDES)) url.searchParams.delete(`av_${k}`)
+      url.searchParams.delete('avancee')
+      window.history.replaceState({}, '', url.toString())
+      return
+    }
+    clearTimeout(debounceRef.current)
+    abortRef.current?.abort()
+    const url = new URL(window.location.href)
+    for (const k of Object.keys(CRIT_VIDES)) url.searchParams.delete(`av_${k}`)
+    for (const [k, v] of Object.entries(crit)) if (v.trim()) url.searchParams.set(`av_${k}`, v.trim())
+    window.history.replaceState({}, '', url.toString())
+    if (!critParams) { setResults({}); setTotal(0); setError(null); setLoading(false); setPlafond(false); return }
+    setLoading(true); setError(null)
+    debounceRef.current = setTimeout(async () => {
+      const ctl = new AbortController()
+      abortRef.current = ctl
+      try {
+        const res = await fetch(`/api/search/avancee?${critParams}${qAv.length >= 2 ? `&q=${encodeURIComponent(qAv)}` : ''}`, { signal: ctl.signal, cache: 'no-store' })
+        const j = await res.json().catch(() => ({}))
+        if (!res.ok) { setError(j.error || 'La recherche a échoué, réessayez.'); setResults({}); setTotal(0); return }
+        setResults(j.categories || {}); setTotal(j.total || 0); setPlafond(!!j.plafond)
+      } catch (e: any) {
+        if (e.name !== 'AbortError') setError(e.message || 'Connexion perdue, réessayez.')
+      } finally { setLoading(false) }
+    }, DEBOUNCE_MS)
+  }, [avancee, critParams, qAv])
 
   function toggleCat(cat: string) {
     setActiveCats(prev => {
@@ -230,13 +315,13 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
     setRecent([])
   }
 
-  const hasQuery   = query.trim().length >= MIN_LENGTH
-  const noResults  = hasQuery && !loading && total === 0 && !error
-  const showWelcome = !hasQuery
+  const hasQuery   = avancee ? nbCrit > 0 : query.trim().length >= MIN_LENGTH
+  const noResults  = hasQuery && !loading && total === 0 && !error && ecrans.length === 0
+  const showWelcome = !hasQuery && !avancee
 
   return (
     <AppShell
-      title="Recherche"
+      title={t('search.title')}
       userRole={userRole}
       userName={userName}
       userEmail={userEmail || undefined}
@@ -290,14 +375,14 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     ref={inputRef}
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    placeholder="Plaque, VIN, client, adresse, n° facture, date..."
+                    placeholder={t('recherche.ph')}
                     className="flex-1 bg-transparent text-ink text-base lg:text-lg font-medium focus:outline-none placeholder:text-ink-faint placeholder:font-normal"
                   />
                   {query && (
                     <button
                       onClick={() => { setQuery(''); inputRef.current?.focus() }}
                       className="p-1.5 text-ink-muted hover:text-critical hover:rotate-90 transition-all duration-200 flex-shrink-0"
-                      title="Effacer"
+                      title={t('recherche.clear')}
                     >
                       <X size={18} />
                     </button>
@@ -314,13 +399,68 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
             </div>
           </div>
 
+          {/* Recherche approfondie : plusieurs champs qui s'additionnent */}
+          <div className="rs-card-enter -mt-2 space-y-3">
+            {(
+              <div className={`bg-surface border-2 rounded-2xl p-4 space-y-3 ${avancee ? 'border-brand/60' : 'border-brand/25'}`}>
+                <p className="text-sm text-ink-secondary"><b className="text-ink">Recherche approfondie</b> : remplissez un ou plusieurs champs, ils s’additionnent entre eux et avec la barre du haut (par exemple marque + période, ou marque + rue). Barre seule : on cherche partout (fiches, écrans, factures, mails…).</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {CHAMPS_TEXTE.map(c => (
+                    <label key={c.k} className="block">
+                      <span className="block text-xs font-medium text-ink-secondary mb-1">{c.label}</span>
+                      <input value={crit[c.k]} onChange={e => setCrit(x => ({ ...x, [c.k]: e.target.value }))} placeholder={c.ph}
+                        className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand" />
+                    </label>
+                  ))}
+                  <label className="block">
+                    <span className="block text-xs font-medium text-ink-secondary mb-1">Source</span>
+                    <select value={crit.source} onChange={e => setCrit(x => ({ ...x, source: e.target.value }))}
+                      className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand">
+                      <option value="">Toutes les sources</option>
+                      {(sourcesCat || []).slice().sort((a, b) => a.label.localeCompare(b.label, 'fr')).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="block text-xs font-medium text-ink-secondary mb-1">Type d’intervention</span>
+                    <select value={crit.type} onChange={e => setCrit(x => ({ ...x, type: e.target.value }))}
+                      className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand">
+                      {TYPES_AV.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="block text-xs font-medium text-ink-secondary mb-1">État</span>
+                    <select value={crit.etat} onChange={e => setCrit(x => ({ ...x, etat: e.target.value }))}
+                      className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand">
+                      {ETATS_AV.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                  </label>
+                  <div className="sm:col-span-2 lg:col-span-2 grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="block text-xs font-medium text-ink-secondary mb-1">Période : du</span>
+                      <input type="date" value={crit.du} onChange={e => setCrit(x => ({ ...x, du: e.target.value }))}
+                        className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand" />
+                    </label>
+                    <label className="block">
+                      <span className="block text-xs font-medium text-ink-secondary mb-1">au</span>
+                      <input type="date" value={crit.au} onChange={e => setCrit(x => ({ ...x, au: e.target.value }))}
+                        className="w-full h-11 rounded-xl border border-strong bg-surface-2 px-3 text-sm text-ink outline-none focus:border-brand" />
+                    </label>
+                  </div>
+                </div>
+                {nbCrit > 0 && (
+                  <button type="button" onClick={() => setCrit({ ...CRIT_VIDES })} className="min-h-[44px] px-3 text-sm text-ink-muted hover:text-critical">✕ Tout effacer</button>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Layout 2 col desktop, stack mobile */}
           <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6">
 
             {/* Sidebar filtres (sticky desktop) */}
             <aside className="lg:sticky lg:top-4 lg:self-start space-y-4">
               <div className="bg-surface border rounded-2xl p-4 space-y-3">
-                <p className="text-ink-muted text-xs uppercase tracking-wide font-semibold">Catégories</p>
+                <p className="text-ink-muted text-xs uppercase tracking-wide font-semibold">{t('recherche.categories')}</p>
                 <div className="space-y-1.5">
                   {CATEGORY_ORDER.map(cat => {
                     const meta   = CATEGORY_META[cat]
@@ -338,7 +478,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                       >
                         <span className="flex items-center gap-2">
                           <span>{meta.emoji}</span>
-                          <span className="text-xs lg:text-sm">{meta.label}</span>
+                          <span className="text-xs lg:text-sm">{t(`recherche.cat_${cat}`)}</span>
                         </span>
                         {count > 0 && (
                           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
@@ -354,7 +494,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     onClick={() => setActiveCats(new Set())}
                     className="w-full text-xs text-ink-muted hover:text-critical transition pt-1"
                   >
-                    ✕ Tout effacer
+                    {t('recherche.clear_all')}
                   </button>
                 )}
               </div>
@@ -364,13 +504,13 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                 <div className="bg-surface border rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <p className="text-ink-muted text-xs uppercase tracking-wide font-semibold flex items-center gap-1.5">
-                      <Clock size={12} /> Récentes
+                      <Clock size={12} /> {t('recherche.recent')}
                     </p>
                     <button
                       onClick={handleClearRecent}
                       className="text-[10px] text-ink-faint hover:text-critical transition"
                     >
-                      effacer
+                      {t('recherche.clear_lc')}
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -405,14 +545,14 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                   </div>
                   <div>
                     <h2 className="text-ink text-xl lg:text-2xl font-bold"><T k="search.title" /></h2>
-                    <p className="text-ink-muted text-sm mt-1">Tape au moins {MIN_LENGTH} caractères pour explorer toute l'app.</p>
+                    <p className="text-ink-muted text-sm mt-1">{t('recherche.type_min', { n: MIN_LENGTH })}</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto pt-3 text-left">
                     {[
-                      { icon: '🚗', label: 'Plaque tolérante',   ex: '1ABC123 = 1-abc-123' },
-                      { icon: '🔧', label: 'VIN partiel',         ex: 'WBA, 123XYZ' },
-                      { icon: '📅', label: 'Date',                 ex: '12/05, 2026-05-12' },
-                      { icon: '👤', label: 'Client, plaque, n°',  ex: 'Touring INV/2026/...' },
+                      { icon: '🚗', label: t('recherche.tip_plate'),   ex: '1ABC123 = 1-abc-123' },
+                      { icon: '🔧', label: t('recherche.tip_vin'),         ex: 'WBA, 123XYZ' },
+                      { icon: '📅', label: t('recherche.tip_date'),                 ex: '12/05, 2026-05-12' },
+                      { icon: '👤', label: t('recherche.tip_client'),  ex: 'Touring INV/2026/...' },
                     ].map((tip, i) => (
                       <div key={tip.label} className={`flex items-start gap-3 p-3 bg-surface-2 border rounded-xl rs-card-enter rs-stagger-${(i % 4) + 1}`}>
                         <span className="text-2xl flex-shrink-0">{tip.icon}</span>
@@ -433,8 +573,10 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                     🔍
                   </div>
                   <p className="text-ink font-semibold text-lg"><T k="search.no_results" /></p>
-                  <p className="text-ink-muted text-sm">pour <span className="font-mono bg-surface-2 px-2 py-0.5 rounded">{query}</span></p>
-                  <p className="text-ink-faint text-xs">Vérifie l'orthographe ou élargis la recherche en retirant des filtres.</p>
+                  {avancee
+                    ? <p className="text-ink-muted text-sm">Aucune fiche ne réunit tous ces critères : retirez-en un pour élargir.</p>
+                    : <p className="text-ink-muted text-sm">{t('recherche.for')} <span className="font-mono bg-surface-2 px-2 py-0.5 rounded">{query}</span></p>}
+                  <p className="text-ink-faint text-xs">{t('recherche.check_spelling')}</p>
                 </div>
               )}
 
@@ -442,8 +584,10 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
               {hasQuery && !loading && total > 0 && (
                 <div className="flex items-center justify-between text-sm">
                   <p className="text-ink-muted">
-                    <span className="text-ink font-semibold">{total}</span> résultat{total > 1 ? 's' : ''} pour
-                    <span className="font-mono bg-surface-2 px-1.5 py-0.5 rounded ml-1">{query}</span>
+                    <span className="text-ink font-semibold">{total}</span> {t(total > 1 ? 'recherche.results_n' : 'recherche.results_1')}
+                    {avancee
+                      ? <span className="ml-1">pour {nbCrit} critère{nbCrit > 1 ? 's' : ''}{plafond ? ' · les 200 plus récents seulement : ajoutez un critère pour affiner' : ''}</span>
+                      : <span className="font-mono bg-surface-2 px-1.5 py-0.5 rounded ml-1">{query}</span>}
                   </p>
                 </div>
               )}
@@ -461,6 +605,26 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                 </div>
               )}
 
+              {/* Écrans de l'app (remplace la palette « Aller à ») */}
+              {ecrans.length > 0 && (
+                <section className="rs-card-enter">
+                  <div className="flex items-center gap-2 px-1 mb-2">
+                    <span className="text-lg">🧭</span>
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-ink">Écrans</h3>
+                    <div className="flex-1 h-px bg-border ml-2" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {ecrans.map(e => (
+                      <button key={e.href} type="button" onClick={() => router.push(e.href)}
+                        className="min-h-[48px] bg-surface hover:bg-surface-hover border hover:border-brand/40 rounded-2xl px-3.5 py-2.5 text-left flex items-center gap-3">
+                        <span className="text-lg" aria-hidden>{e.icon}</span>
+                        <span className="min-w-0"><span className="block text-ink text-sm font-semibold truncate">{e.titre}</span>{e.dans && <span className="block text-ink-muted text-xs truncate">dans {e.dans}</span>}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* Résultats par catégorie */}
               {CATEGORY_ORDER.map(cat => {
                 const items = results[cat]
@@ -470,7 +634,7 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                   <section key={cat} className="rs-card-enter">
                     <div className={`flex items-center gap-2 px-1 mb-2`}>
                       <span className="text-lg">{meta.emoji}</span>
-                      <h3 className={`text-sm font-bold uppercase tracking-wide ${meta.text}`}>{meta.label}</h3>
+                      <h3 className={`text-sm font-bold uppercase tracking-wide ${meta.text}`}>{t(`recherche.cat_${cat}`)}</h3>
                       <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${meta.accent} font-medium border`}>{items.length}</span>
                       <div className="flex-1 h-px bg-border ml-2" />
                     </div>
@@ -528,15 +692,15 @@ export default function RechercheClient({ initialQuery, userRole, userName, user
                                     onClick={e => e.stopPropagation()}
                                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-surface-2 hover:bg-surface text-ink-secondary hover:text-ink border rounded-md transition"
                                   >
-                                    <FileText size={11} /> Fiche parc
+                                    <FileText size={11} /> {t('recherche.fiche_parc')}
                                   </a>
                                 )}
                                 <button
                                   onClick={e => { e.stopPropagation(); restituer(r) }}
                                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-gradient-to-r from-success to-emerald-500 hover:opacity-90 text-white rounded-md transition shadow-sm font-medium"
-                                  title="Ouvrir l'encaissement pour restituer ce véhicule"
+                                  title={t('recherche.restore_title')}
                                 >
-                                  🚗 Restituer
+                                  {t('recherche.restore')}
                                 </button>
                               </div>
                             )}

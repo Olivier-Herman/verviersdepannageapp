@@ -63,7 +63,7 @@ export function contratAxa(m: any): AssistanceContrat | null {
   const plafond = num(q.coverLimitAmountInclTax?.value), preaut = num(q.preAuthorizedAmountInclTax?.value ?? q.acceptedCoveredAmountInclTax?.value)
   const franchise = num(q.excessAmountInclTax?.value)
   const consignes: string[] = []
-  if (plafond) consignes.push(`Plafond ${plafond.toFixed(2).replace('.', ',')} € TVAC : au-delà, accord d'AXA à demander avant.`)
+  if (plafond) consignes.push(`Plafond ${plafond.toFixed(2).replace('.', ',')} € TVAC : au-delà, on facture quand même à AXA, sans demander d'accord.`)   // Olivier 01/12/2026
   if (franchise) consignes.push(`Franchise de ${franchise.toFixed(2).replace('.', ',')} € à charge du client.`)
   return {
     assistance: 'axa', nom: titre(txt(m.policy?.partnerName)) || txt(m.policy?.policyType) || null, assureur: titre(txt(m.policy?.partnerName)),

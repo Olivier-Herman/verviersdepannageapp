@@ -441,6 +441,14 @@
  </li>
  <li>Clique une mission pour ouvrir sa fiche</li>
  </ol>
+ <p class="desc"><strong>Nouvelle présentation (en essai chez quelques chauffeurs).</strong> Chaque carte montre en un coup d’œil :</p>
+ <ul>
+ <li>l’étape où tu en es (À accepter, Acceptée, En cours, En livraison) et une petite barre d’avancement en bas ;</li>
+ <li>le type de mission (Remorquage, Dépannage, Relivraison) et l’assistance, avec sa couleur sur le bord gauche ;</li>
+ <li>une fois la mission acceptée : le client, la marque, le modèle, la plaque, la panne et l’adresse ;</li>
+ <li>« 📝 instruction du dispatch » quand le dispatch t’a laissé un message pas encore lu, et « ⚠️ Message du chauffeur précédent » quand le collègue qui a enlevé le véhicule a laissé une remarque.</li>
+ </ul>
+ <p class="desc">Avant « Accepter », la carte reste verrouillée comme avant : seulement le type, l’assistance et la commune. Avec la nouvelle présentation, l’app s’ouvre directement sur « Mes missions » ; le tableau de bord reste dans le menu. Quand tu n’as aucune mission, une photo d’un de nos plateaux remplace la liste (de jour en mode clair, de nuit en mode Vice).</p>
  <div class="tip">💡 Le numéro affiché en haut de chaque carte est le <code>#10000XXX</code> — c'est ton numéro de référence à utiliser au téléphone.</div>
 </div>
 
@@ -504,11 +512,25 @@
  <li><strong>Spécifique selon type</strong> : scénario, montant à encaisser, balisage, etc.</li>
  <li><strong>Remarques</strong> : observations libres</li>
  <li><strong>Photos</strong> : minimum 3. Sur l'app, « Prendre les photos » enchaîne les clichés sans revenir au formulaire : appuie sur <strong>Annuler</strong> dans l'appareil photo quand toutes les photos sont prises. Le bouton galerie à côté fait pareil depuis tes photos</li>
+ <li><strong>Pas de réseau ?</strong> Tes photos restent gardées dans le téléphone, même si tu continues la mission (« Véhicule chargé »…), si tu fermes l'app ou si le téléphone redémarre. Un bandeau orange te dit combien attendent : elles partent toutes seules dès que le réseau revient. Si le bandeau devient rouge, les photos n'ont pas pu être gardées : ne ferme pas l'app et préviens le dispatch.</li>
+<li><strong>Réseau lent ?</strong> Si une page ne se charge pas après une vingtaine de secondes (par exemple « Qu'est-ce qu'on fait ? », la liste des motifs ou des garages), un message rouge « Connexion lente » apparaît avec un bouton <strong>« ↻ Réessayer »</strong> : touche-le dès que le réseau revient, inutile de quitter la mission. Pour les photos, après une minute sans réponse, le message s'affiche et les photos repartent toutes seules au retour du réseau.</li>
  </ul>
  </li>
  <li>Vérifie tout puis clique « Créer la mission » en bas (ou « 💳 Créer et encaisser » selon scénario)</li>
  </ol>
  <div class="warn">⚠️ Pour Mal Garée Déplacement payé et Appel Privé direct, le bouton submit lance directement l'encaissement obligatoire. Le client doit payer avant de partir.</div>
+</div>
+
+<div class="function">
+ <h3><span class="num">13b</span>Appel police envoyé par le dispatch</h3>
+ <p class="desc">Le dispatch peut t'envoyer sur un appel police : tu reçois une notification « 🚓 Appel police » avec l'adresse.</p>
+ <ol>
+ <li>Ouvre la notification : tu vois l'adresse et, s'il y en a un, le mot du dispatch.</li>
+ <li>« J'accepte, j'y vais » : le dispatch voit que tu as accepté.</li>
+ <li>Lance le guidage (Waze ou Google Maps) et va sur place.</li>
+ <li>Sur place : « Je suis sur place : choisir le motif ». Tu retrouves ton formulaire habituel (point 13), l'adresse est déjà remplie. Choisis le motif et complète comme d'habitude.</li>
+ </ol>
+ <div class="tip">💡 Tu as fermé l'écran en route ? L'appel t'attend en haut de ton accueil : « Ouvrir l'appel ». Tu peux toujours créer une mission police toi-même, sans le dispatch (point 13). Si la police annule l'appel, tu reçois une notification « 🚓 Appel police annulé » : tu n'as plus à y aller.</div>
 </div>
 
 <div class="function">
@@ -560,7 +582,7 @@
  <h3><span class="num">15b</span>EBAC et Centracar — rapport client obligatoire</h3>
  <p class="desc">Pour ces clients, un rapport d’intervention part avec chaque facture. À la clôture, l’encadré jaune « Rapport pour … : obligatoire » apparaît et tu ne peux pas clôturer tant qu’il manque :</p>
  <ol>
- <li><strong>4 photos</strong> du véhicule (au lieu de 3).</li>
+ <li><strong>4 photos</strong> du véhicule (au lieu de 3), <strong>arrivées au bureau</strong> : chaque photo porte la coche verte ✓. Une photo marquée « ⏳ envoi… » est encore sur ton téléphone ; l’écran de clôture affiche « ⏳ 1 en attente d’envoi ». Sans réseau, « Terminer » te le dit : attends la coche verte, puis touche à nouveau « Terminer », l’envoi repart tout seul.</li>
  <li><strong>Nom et prénom</strong> : de la personne dépannée (DSP), ou du réceptionnaire à la livraison (REM, relivraison).</li>
  <li><strong>Sa signature</strong> (« Signature de la personne dépannée » ou « du réceptionnaire »).</li>
  <li>REM ou relivraison : l’<strong>adresse de livraison</strong> doit être sur la fiche.</li>
@@ -572,7 +594,8 @@
 
 <div class="function">
  <h3><span class="num">15c</span>Remorquage mis en parc</h3>
- <p class="desc">Quand tu as déjà choisi « Remorquage » (la panne est connue) et que le véhicule part au parc au lieu du garage, « Mise en parc » ouvre <strong>directement l’écran de mise en parc</strong> (dépôt, zone, roulant, clé). Pas d’écran de livraison : le véhicule n’est pas encore au garage. L’assistance est prévenue automatiquement.</p>
+ <p class="desc">Quand tu as déjà choisi « Remorquage » (la panne est connue) et que le véhicule part au parc au lieu du garage, « Mise en parc » ouvre <strong>directement l’écran de mise en parc</strong> (dépôt, zone, roulant, clé). <strong>Où est la clé : rien n’est coché d’office, tu dois toucher ton choix</strong> (Dans le véhicule, Bureau ou Digibox Rent A Car, Digibox Dépannage, Pas de clé), sinon la mise en parc ne se valide pas. Pas d’écran de livraison : le véhicule n’est pas encore au garage. L’assistance est prévenue automatiquement.</p>
+ <p class="desc"><strong>Destination = notre dépôt</strong> (par exemple Rue Lefin 12, 18 ou 20 à Pepinster) : en touchant « Arrivé à destination », l'app te demande ce que devient le véhicule. « 🅿️ Mise en parc » : il reste chez nous, il entre au parc et le gardiennage commence (même suite que le bouton « Mise en parc »). « 🏁 Destination finale » : la mission se termine ici, véhicule livré, sans passer au parc. Le ✕ referme sans rien faire.</p>
 </div>
 
 <div class="function">
@@ -695,9 +718,10 @@
  <ol>
  <li>Clique dans le champ « Adresse »</li>
  <li>Commence à taper les premiers caractères (rue, ville, ou nom d'établissement)</li>
- <li>Des propositions apparaissent en dessous</li>
- <li>Clique sur la bonne proposition → l'adresse complète est insérée (avec coordonnées GPS)</li>
+ <li>Des propositions apparaissent en dessous, en gros boutons bleus 📍</li>
+ <li>Touche la bonne proposition → l'adresse complète est insérée (avec coordonnées GPS) et les boutons disparaissent</li>
  </ol>
+ <div class="tip">💡 Tant que tu n'as pas touché une proposition, l'adresse n'a pas de position : le prix au kilomètre reste à 0 (appel privé, Siabis…). Touche toujours un bouton 📍.</div>
  <div class="tip">💡 L'autocomplete fonctionne pour : Belgique, France, Pays-Bas, Luxembourg, Allemagne. Tu peux taper aussi des établissements (ex: « Garage Untel » ou « McDonald's Verviers »).</div>
  <div class="warn">⚠️ Vérifie toujours visuellement que l'adresse proposée correspond bien à ce que tu cherchais. Google peut proposer une rue homonyme dans une autre ville.</div>
 </div>
@@ -727,6 +751,7 @@
  <li>Si aucun match → tu choisis la marque puis le modèle dans la liste (elle s'affiche au-dessus du clavier, tape quelques lettres pour filtrer)</li>
  <li>Marque ou modèle absent de la liste → appuie sur « Autre ». Tu ne crées jamais de marque ni de modèle : le bureau crée le véhicule, et ce que tu avais tapé lui est transmis dans les remarques</li>
  </ol>
+ <div class="tip">💾 Ta fiche en cours est gardée sur ton téléphone pendant que tu la remplis (appel police, Siabis, appel privé, nouvelle intervention), photos comprises. Si tu quittes l'app pour faire ton dépannage et que la page se recharge à ton retour, rouvre « Créer une fiche » : tout revient là où tu l'avais laissé, avec le message « Fiche reprise ». Rien n'est envoyé avant que tu appuies sur le bouton d'envoi. « Tout effacer » repart de zéro. La fiche gardée s'efface dès qu'elle est envoyée, ou après 24 h.</div>
 </div>
 
 <div class="function">
@@ -1006,6 +1031,7 @@
  <li>Retour fiche mission → badge « ✅ Payée »</li>
  </ol>
  <div class="warn">⚠️ Encaisser ne clôture PAS la mission. Tu dois ENSUITE cliquer « 🏁 Terminer » pour passer en facturation. (Workflow en 2 étapes distinctes voulu).</div>
+ <div class="tip">💾 Si tu fermes l’encaissement avant de valider (appel, écran éteint, retour en arrière), ta saisie est gardée sur ton téléphone : en le rouvrant pour la même mission, tu retrouves le client, l’adresse, le motif et le montant, avec le message « Saisie reprise ». Rien n’est enregistré avant « Valider ». « Tout effacer » repart de zéro. La saisie gardée s’efface à la validation, ou après 24 h.</div>
 </div>
 
 <div class="function">
@@ -1188,6 +1214,43 @@
  <li>La question ne se ferme pas sans réponse : la mission continue dès que le camion est choisi</li>
  </ol>
  <p class="desc">Les missions que tu crées toi-même prennent automatiquement ton camion du moment.</p>
+
+ <h3><span class="num">50b</span>La fiche revue : étapes, « Pour toi », « Mission réussie »</h3>
+ <p class="desc">Nouvelle présentation, en essai chez quelques chauffeurs. Les boutons et l’ordre des étapes ne changent pas.</p>
+ <ul>
+ <li><strong>Barre d’étapes</strong> en haut de la fiche : « Étape 3 sur 6 » et le nom de l’étape en cours (En route, Sur place, Chargé…). Les étapes faites sont en vert.</li>
+ <li><strong>« Pour toi »</strong>, juste en dessous : les instructions du dispatch restent affichées toute la mission (« Nouveau » tant que tu ne les as pas lues, « Lu » ensuite), ainsi que les remarques envoyées par l’assistance. Le message du chauffeur qui a enlevé le véhicule garde son grand bandeau en haut.</li>
+ <li><strong>« Mission réussie »</strong> après « Terminer » : la clôture est-elle partie chez l’assistance (ou, si elle n’est pas partie, un avertissement : le dispatch est prévenu), combien de photos sont arrivées au bureau et combien attendent encore le réseau, le montant encaissé, et ta combientième mission du jour. Pour quitter cet écran : la croix ✕ en haut à droite ou le bouton « Retour » en bas.</li>
+ </ul>
+
+ <h3><span class="num">50c</span>Le menu du bas</h3>
+ <p class="desc">Nouvelle présentation, en essai chez quelques chauffeurs. En bas de l’écran, quatre boutons toujours à portée du pouce :</p>
+ <ul>
+ <li><strong>Missions</strong> : ta liste « Mes missions » ;</li>
+ <li><strong>Encaisser</strong> : encaisser un client (si tu as ce droit) ;</li>
+ <li><strong>Momo Market</strong> : les missions que tu peux prendre (si tu as ce droit) ;</li>
+ <li><strong>Plus</strong> : ouvre le menu complet (tableau de bord, caisse, check véhicule, ma paie, aide, mode Clair ou Vice…).</li>
+ </ul>
+ <p class="desc">Si tu n’as pas le droit d’encaisser ou d’utiliser le Momo Market, le bouton n’apparaît pas.</p>
+
+ <h3><span class="num">50d</span>Le tableau de bord : « Où vas-tu ? »</h3>
+ <p class="desc">Nouvelle présentation, en essai chez quelques chauffeurs. À l’ouverture, l’app arrive sur le tableau de bord, présenté comme le menu d’un jeu :</p>
+ <ul>
+ <li><strong>En haut</strong> : ton prénom, ton camion du moment, les espèces que tu as en poche, et tes étoiles du jour : une demi-étoile par mission réussie, cinq étoiles pleines à 10 missions, l’objectif de la journée.</li>
+ <li><strong>Tes missions</strong> : toutes les missions qui te sont attribuées, la plus avancée en premier, celles à accepter ensuite (en rouge, verrouillées comme avant : type, assistance et commune). Sous chaque barre, le nom des étapes, l’étape en cours en clair et la suivante (« Étape 3 sur 6 · Sur place — ensuite : Chargé »).</li>
+ <li><strong>Le gros bouton de chaque mission</strong> fait l’étape suivante : « Accepter » et « Sur place » s’enregistrent tout de suite ; « En route » ouvre la fiche directement sur le choix du GPS ; « Véhicule chargé », « Arrivé à destination » et « Terminer » ouvrent la fiche (photos, adresse, clôture). S’il y a un message du client à lire avant d’accepter, la fiche s’ouvre pour te le montrer.</li>
+ <li><strong>Où vas-tu ?</strong> : une tuile par écran (Mes missions, Encaisser, Appel police, Momo Market, Check, Caisse, Avance, Ma paie, TGR, Matthieu, Aide). Tu ne vois que les tuiles auxquelles tu as droit. Les pastilles disent ce qui attend : missions à accepter, missions libres, espèces à remettre.</li>
+ <li><strong>Le bouton aux trois lignes</strong>, en haut à gauche de chaque écran, te ramène à ce tableau de bord. Sur le tableau de bord lui-même, il ouvre le menu complet.</li>
+ </ul>
+
+ <h3><span class="num">51</span>Clair ou Sombre : l’allure de l’app</h3>
+ <p class="desc">L’app a l’allure « Vice » (titres en caractères de jeu, touches roses et turquoise, photos de nos plateaux) dans ses deux modes. Le mode Clair, sur fond clair, se lit bien en plein soleil. Le mode Sombre, sur fond violet foncé, est plus doux pour les yeux la nuit.</p>
+ <ol>
+ <li>Touche « Plus » en bas de l’écran pour ouvrir le menu complet</li>
+ <li>En bas du menu, touche « Sombre » pour passer en mode sombre, ou « Clair » pour revenir au mode clair</li>
+ <li>Le téléphone retient ton choix, même après une fermeture de l’app</li>
+ </ol>
+ <p class="desc">Les informations sont les mêmes dans les deux modes : seules les couleurs changent.</p>
 </div>
 
 <!-- ─────────────────────────────────────────────────────── -->
@@ -1196,7 +1259,7 @@
 <hr style="border: none; border-top: 1pt solid #d1d5db; margin: 24pt 0 12pt 0;">
 
 <div style="text-align: center; font-size: 9pt; color: #9ca3af; padding: 8pt;">
- <p style="margin: 0;">Mode d'emploi VD Soft — Profil Chauffeur · Version du 09/11/2026</p>
+ <p style="margin: 0;">Mode d'emploi VD Soft — Profil Chauffeur · Version du 29/11/2026</p>
  <p style="margin: 4pt 0 0 0;">En cas de bug ou suggestion, contacte le dispatcher de garde.</p>
 </div>
 

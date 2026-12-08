@@ -15,6 +15,8 @@ import MissionsDuJourEasterEgg from '@/components/mission/MissionsDuJourEasterEg
 import { isPreviewOn } from '@/lib/feature-flags'
 import LiveActivityCleanup from '@/components/mission/LiveActivityCleanup'
 import PointagesAttente from '@/components/missions/PointagesAttente'
+import CarteMission, { type MissionCarte } from '@/components/chauffeur/CarteMission'
+import { T } from '@/lib/i18n/T'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,12 +24,12 @@ export const dynamic = 'force-dynamic'
 // « du jour » du chauffeur (easter egg). Robuste été/hiver via l'offset courant.
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  assigned:    { label: 'À accepter',  color: 'text-blue-400'   },
-  accepted:    { label: 'Acceptée',    color: 'text-indigo-400' },
-  in_progress: { label: 'En cours',    color: 'text-orange-400' },
-  delivering:  { label: 'En livraison',color: 'text-amber-400'  },
-  parked:      { label: 'En dépôt',    color: 'text-purple-400' },
-  completed:   { label: 'Terminée',    color: 'text-ink-muted'   },
+  assigned:    { label: 'mission_page.st_assigned',    color: 'text-blue-400'   },
+  accepted:    { label: 'mission_page.st_accepted',    color: 'text-indigo-400' },
+  in_progress: { label: 'mission_page.st_in_progress', color: 'text-orange-400' },
+  delivering:  { label: 'mission_page.st_delivering',  color: 'text-amber-400'  },
+  parked:      { label: 'mission_page.st_parked',      color: 'text-purple-400' },
+  completed:   { label: 'mission_page.st_completed',   color: 'text-ink-muted'   },
 }
 
 export default async function MissionListPage() {
@@ -51,7 +53,7 @@ export default async function MissionListPage() {
 
   const { data: missions } = await supabase
     .from('incoming_missions')
-    .select('id, mission_number, external_id, dossier_number, source, mission_type, status, client_name, vehicle_plate, vehicle_brand, vehicle_model, incident_address, incident_city, received_at, assigned_at, completed_at, parked_at, awaiting_payment, amount_to_collect, payment_amount, paused_at, pause_until')
+    .select('id, mission_number, external_id, dossier_number, source, mission_type, incident_type, incident_description, parent_mission_id, status, client_name, vehicle_plate, vehicle_brand, vehicle_model, incident_address, incident_city, received_at, assigned_at, completed_at, parked_at, awaiting_payment, amount_to_collect, payment_amount, paused_at, pause_until')
     .eq('assigned_to', user.id)
     // Olivier 2026-06-17 : une mission 'parked' est en parc (fourrière) → elle
     // sort de la liste active du chauffeur. On garde le cas awaiting_payment
@@ -76,6 +78,27 @@ export default async function MissionListPage() {
     .gte('updated_at', new Date(Date.now() - 2 * 864e5).toISOString()).limit(30)
   // Assistant vocal (Olivier 20/09/2026) — pilote Franck via le flag voice_assistant.
   const voiceOn = await isPreviewOn('voice_assistant', String((session.user as any).role || ''), user.id)
+
+  // Espace chauffeur revu (Olivier 29/11/2026, chantier « Vice ») : nouvelles cartes pour les pilotes
+  // de `chauffeur_v2` (Franck, Olivier Herman, Mobi). Les autres gardent l'ancienne carte.
+  const nouveautes = await isPreviewOn('chauffeur_v2', String((session.user as any).role || ''), user.id)
+  let sources: { key: string; label: string; display_color_hex: string | null }[] = []
+  const instrParMission = new Map<string, number>()
+  const parentsAvecMessage = new Set<string>()
+  if (nouveautes && active.length) {
+    const ids = active.map(m => m.id)
+    const parents = Array.from(new Set(active.map(m => (m as any).parent_mission_id).filter(Boolean))) as string[]
+    const [cat, instr, par] = await Promise.all([
+      supabase.from('mission_source_catalog').select('key, label, display_color_hex'),
+      // Instructions du dispatch pas encore lues par le chauffeur.
+      supabase.from('mission_driver_instructions').select('mission_id').in('mission_id', ids).is('acknowledged_at', null),
+      // Message laissé à la clôture par le chauffeur de l'enlèvement (affiché en grand sur la fiche de relivraison).
+      parents.length ? supabase.from('incoming_missions').select('id, closing_notes').in('id', parents) : Promise.resolve({ data: [] as any[] }),
+    ])
+    sources = (cat.data || []) as any
+    for (const r of (instr.data || []) as any[]) instrParMission.set(r.mission_id, (instrParMission.get(r.mission_id) || 0) + 1)
+    for (const r of (par.data || []) as any[]) if (String(r.closing_notes || '').trim()) parentsAvecMessage.add(r.id)
+  }
 
   // Easter egg : missions du chauffeur AUJOURD'HUI + RECORD PERSO (meilleure journée).
   // On récupère les dates d'assignation (léger : timestamps only), on groupe par
@@ -122,40 +145,60 @@ export default async function MissionListPage() {
 
           <MissionsDuJourEasterEgg count={todayCount} record={record} newRecord={newRecord} firstName={(user.name || '').split(' ')[0]} />
           {voiceOn && (
-            <Link href="/mission/vocal" className="block w-full rounded-2xl bg-brand text-white text-center font-bold py-4 shadow-md active:scale-[0.98]">🎙️ Dicter une fiche ou un pointage</Link>
+            <Link href="/mission/vocal" className="block w-full rounded-2xl bg-brand text-white text-center font-bold py-4 shadow-md active:scale-[0.98]"><T k="mission_page.dictate" /></Link>
           )}
 
           {active.length === 0 && (
             <div className="text-center py-16 text-ink-faint">
-              <p className="text-4xl mb-4">🚗</p>
-              <p className="font-medium text-ink mb-1">Aucune mission assignée</p>
-              <p className="text-sm mb-6">Les missions te seront notifiées automatiquement.</p>
+              {nouveautes ? (
+                // Espace chauffeur revu (Olivier 29/11/2026) : photo d'un plateau Verviers Dépannage au lieu de l'emoji.
+                <div aria-hidden className="mx-auto mb-5 w-full max-w-xs aspect-square overflow-hidden rounded-3xl shadow-card border">
+                  <img src="/chauffeur/vide-jour.webp" alt="" className="w-full h-full object-cover dark:hidden" />
+                  <img src="/chauffeur/vide-nuit.webp" alt="" className="w-full h-full object-cover hidden dark:block" />
+                </div>
+              ) : <p className="text-4xl mb-4">🚗</p>}
+              <p className="font-medium text-ink mb-1"><T k="mission_page.none_title" /></p>
+              <p className="text-sm mb-6"><T k="mission_page.none_hint" /></p>
               <NewInterventionButton variant="cta" />
             </div>
           )}
 
           {active.length > 0 && (
             <div>
-              <h2 className="text-ink-muted text-xs font-semibold uppercase tracking-widest mb-3">En cours</h2>
+              <h2 className="text-ink-muted text-xs font-semibold uppercase tracking-widest mb-3"><T k="driver_list.in_progress" /></h2>
+              {nouveautes ? (
+                <div className="space-y-3">
+                  {active.map(m => {
+                    const src = sources.find(x => x.key === m.source)
+                    return (
+                      <CarteMission key={m.id} m={m as unknown as MissionCarte}
+                        source={src?.label || String(m.source || '').replace(/_/g, ' ')}
+                        couleur={src?.display_color_hex || 'rgb(var(--brand-rgb))'}
+                        instructions={instrParMission.get(m.id) || 0}
+                        messageChauffeur={!!(m as any).parent_mission_id && parentsAvecMessage.has((m as any).parent_mission_id)} />
+                    )
+                  })}
+                </div>
+              ) : (
               <div className="space-y-2">
                 {active.map(m => {
-                  const st = STATUS_LABELS[m.status] || { label: m.status, color: 'text-ink-secondary' }
+                  const st = STATUS_LABELS[m.status] || { label: '', color: 'text-ink-secondary' }
                   return (
                     <Link key={m.id} href={`/mission/${m.id}`}
                       className={`block bg-surface hover:border-brand/50 rounded-2xl p-4 transition-all ${(m as any).paused_at ? 'border-2 border-orange-500 ring-2 ring-orange-400/60' : 'border'}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-ink-secondary text-xs font-mono">{(m as any).mission_number != null ? `#${(m as any).mission_number}` : (m.dossier_number || m.external_id)}</span>
-                        <span className={`text-xs font-semibold ${st.color}`}>{st.label}</span>
+                        <span className={`text-xs font-semibold ${st.color}`}>{st.label ? <T k={st.label} /> : m.status}</span>
                       </div>
                       {m.status === 'assigned' ? (
                         // Pas encore acceptée = verrouillée : la commune seulement (Olivier 14/10/2026).
                         <>
-                          <p className="text-ink font-semibold">{m.incident_city || 'Nouvelle mission'}</p>
-                          <p className="text-ink-secondary text-sm">🔒 Client et adresse visibles après « Accepter »</p>
+                          <p className="text-ink font-semibold">{m.incident_city || <T k="mission_page.new_mission" />}</p>
+                          <p className="text-ink-secondary text-sm"><T k="mission_page.locked" /></p>
                         </>
                       ) : (
                         <>
-                          <p className="text-ink font-semibold">{m.client_name || 'Client inconnu'}</p>
+                          <p className="text-ink font-semibold">{m.client_name || <T k="mission_page.unknown_client" />}</p>
                           <p className="text-ink-secondary text-sm">{m.vehicle_brand} {m.vehicle_model} — {m.vehicle_plate}</p>
                           <p className="text-ink-muted text-xs mt-1">{m.incident_address}{m.incident_city ? `, ${m.incident_city}` : ''}</p>
                         </>
@@ -165,6 +208,7 @@ export default async function MissionListPage() {
                   )
                 })}
               </div>
+              )}
             </div>
           )}
 

@@ -97,9 +97,9 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
   // facturer » (sans frais), sur les groupes cochés.
   const mark = async (action: 'already_billed' | 'no_charge' | 'auto_billed') => {
     const value = action === 'already_billed'
-      ? window.prompt(`Numéro de la facture Odoo qui couvre ${chosen.map(l => l.letter).join(' ')} :`, '')
+      ? window.prompt(`Numéro de la facture qui couvre ${chosen.map(l => l.letter).join(' ')} :`, '')
       : action === 'auto_billed'
-        ? (window.confirm(`Marquer ${chosen.map(l => l.letter).join(' ')} comme autofacturé ?\n\nÀ utiliser quand la mission a été validée par nous dans COMEX : Touring s'autofacture, aucune facture Odoo n'est créée.`) ? 'auto' : null)
+        ? (window.confirm(`Marquer ${chosen.map(l => l.letter).join(' ')} comme autofacturé ?\n\nÀ utiliser quand la mission a été validée par nous dans COMEX : Touring s'autofacture, aucune facture n'est créée.`) ? 'auto' : null)
         : window.prompt(`Ne rien facturer pour ${chosen.map(l => l.letter).join(' ')} — motif :`, '')
     if (value === null || !value.trim()) return
     setBusy(true); setError(null)
@@ -107,7 +107,7 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
       const r = await fetch(`/api/dossier/${d.root_id}/mark`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, mission_ids: chosen.map(l => l.mission_id), invoice_number: action === 'already_billed' ? value.trim() : undefined, period_to: action === 'already_billed' ? periodTo : undefined, reason: action === 'no_charge' ? value.trim() : undefined }) })
       const j = await r.json()
       if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`)
-      setResult({ invoices: [], warnings: [action === 'auto_billed' ? `Groupes ${j.covers.join(' ')} marqués autofacturés (validé COMEX).` : action === 'already_billed' ? `Groupes ${j.covers.join(' ')} marqués facturés sur ${value.trim()}${j.invoice ? ' (facture Odoo retrouvée)' : ' (numéro non retrouvé dans Odoo, à vérifier)'}.` : `Groupes ${j.covers.join(' ')} marqués sans frais : ${value.trim()}.`] })
+      setResult({ invoices: [], warnings: [action === 'auto_billed' ? `Groupes ${j.covers.join(' ')} marqués autofacturés (validé COMEX).` : action === 'already_billed' ? `Groupes ${j.covers.join(' ')} marqués facturés sur ${value.trim()}${j.invoice ? ' (facture retrouvée)' : ' (numéro non retrouvé dans l’ERP, à vérifier)'}.` : `Groupes ${j.covers.join(' ')} marqués sans frais : ${value.trim()}.`] })
       await onDone()
     } catch (e: any) { setError(String(e.message || e)) } finally { setBusy(false) }
   }
@@ -153,14 +153,14 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-ink font-bold text-base">Facturer le dossier {d.ref} · {d.vehicle.plate}</h3>
-            <p className="text-ink-muted text-xs mt-0.5">Tout coché = facture totale. Décoche ce qui attend = facture partielle. Une facture Odoo par client, créée directement en brouillon, sans devis.</p>
+            <p className="text-ink-muted text-xs mt-0.5">Tout coché = facture totale. Décoche ce qui attend = facture partielle. Une facture par client, créée directement en brouillon, sans devis.</p>
           </div>
           <button onClick={onClose} className="text-ink-faint hover:text-ink text-lg leading-none">✕</button>
         </div>
 
         {!result && preview && (
           <div className="space-y-3">
-            <p className="text-xs text-ink-muted">Vérifie les lignes qui partiront dans Odoo. Le prix unitaire accepte une formule, par exemple <span className="font-mono">952/1,21</span>.</p>
+            <p className="text-xs text-ink-muted">Vérifie les lignes qui partiront dans l’ERP. Le prix unitaire accepte une formule, par exemple <span className="font-mono">952/1,21</span>.</p>
             {preview.invoices.map(inv => (
               <div key={inv.client_id} className="border rounded-xl px-3 py-2 space-y-2">
                 <div className="flex justify-between text-sm font-semibold text-ink"><span>Facture → {inv.client_name} <span className="text-ink-muted font-normal">· {inv.covers.join(' ')}</span></span>
@@ -196,7 +196,7 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
               </span>
               <span className="flex items-center gap-1.5">
                 <button disabled={busy || savingDraft} onClick={saveDrafts} title="Garde ces lignes pour plus tard sans créer la facture" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-surface text-ink-secondary hover:text-ink">{savingDraft ? '⏳…' : '💾 Sauver en brouillon'}</button>
-                {!closeMode && <button disabled={busy} onClick={() => submit(false, true)} title="Un devis Odoo par client, sans rien marquer facturé ; la facture partira du devis dans Odoo ou d'ici plus tard" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-surface text-ink-secondary hover:text-ink">📄 Devis</button>}
+                {!closeMode && <button disabled={busy} onClick={() => submit(false, true)} title="Un devis par client, sans rien marquer facturé ; la facture partira du devis dans l’ERP ou d'ici plus tard" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-surface text-ink-secondary hover:text-ink">📄 Devis</button>}
                 {valider && !closeMode && (() => {
                   const tot = (inv: PInvoice) => (inv.sections || []).reduce((s, sec) => s + ((sec.mission_id && edited[sec.mission_id]) || sec.lines).reduce((x, l) => x + Number(l.qty) * Number(l.price_unit), 0), 0)
                   const ok = !!band && preview.invoices.length > 0 && preview.invoices.every(inv => inv.client_id && tot(inv) >= band.min && tot(inv) <= band.max)
@@ -213,7 +213,7 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
           const ch = legs.filter(l => sel.has(l.mission_id)); const sum = ch.reduce((s, l) => s + resteHt(l), 0)
           return (
             <div key={client} className="border rounded-xl px-3 py-2">
-              <div className="flex justify-between text-sm font-semibold text-ink"><span>{ch.length ? 'Facture → ' : <span className="text-ink-muted">Rien pour </span>}{client}{/parquet|justice/i.test(client) && <span className={`ml-2 text-[10.5px] rounded-full px-2 py-0.5 ${TONE.warn}`}>Parquet : passe par l'état de frais, pas par Odoo</span>}</span><span className="tabular-nums text-right">{ch.length ? <>{eur(sum)} HTVA<span className="block text-xs font-normal text-ink-muted">{tvac(sum)} TVAC</span></> : ''}</span></div>
+              <div className="flex justify-between text-sm font-semibold text-ink"><span>{ch.length ? 'Facture → ' : <span className="text-ink-muted">Rien pour </span>}{client}{/parquet|justice/i.test(client) && <span className={`ml-2 text-[10.5px] rounded-full px-2 py-0.5 ${TONE.warn}`}>Parquet : passe par l'état de frais, pas par l’ERP</span>}</span><span className="tabular-nums text-right">{ch.length ? <>{eur(sum)} HTVA<span className="block text-xs font-normal text-ink-muted">{tvac(sum)} TVAC</span></> : ''}</span></div>
               {legs.map(l => {
                 const pick = canPickLeg(l)
                 return (
@@ -252,6 +252,14 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
         {!result && !preview && (
           <>
             {missingClient && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.bad}`}>Un groupe coché n'a pas de client de facturation. Renseigne-le sur le groupe (ligne « Facturer à ») avant de facturer.</div>}
+            {/* Gardiennage en cours absent de la facture : dire pourquoi au lieu de l'omettre en silence (Olivier 03/12/2026, 2DXV402). */}
+            {/* Une période qui vient de s'ouvrir (0 nuit) n'est pas signalée : rien à facturer, c'est normal. */}
+            {d.legs.filter(l => l.kind === 'gard' && l.open && !canPickLeg(l) && !isLegBilled(l) && (!!l.nothing_to_bill || l.amount_htva > 0)).map(l => (
+              <div key={`np-${l.mission_id}`} className={`rounded-lg px-3 py-2 text-xs ${TONE.bad}`}>
+                Gardiennage {l.letter} non proposé : {l.nothing_to_bill || 'réglé par un autre circuit (Parquet, frais de justice)'}.
+                {String(l.nothing_to_bill || '').startsWith('pas de gardiennage') ? ' Décochez « Pas de gardiennage » dans l’encadré « Au parc » pour le facturer.' : ''}
+              </div>
+            ))}
             {runningChosen && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.warn}`}>Un gardiennage en cours est coché : sa période s'arrête à la date choisie (aujourd'hui par défaut, ou plus tard pour facturer d'avance) et un nouveau groupe s'ouvre sur la suite.</div>}
             {!preview && d.state.open && /relivraison/i.test(String(d.state.reason || '')) && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.warn}`}>⚠ Relivraison en cours : la facturer maintenant, c'est facturer avant la livraison.</div>}
             {d.state.open && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.live}`}>Dossier en cours ({d.state.reason}) : facturation manuelle autorisée. L'automatique attendra la sortie du véhicule.</div>}
@@ -259,10 +267,10 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
             <div className="flex items-center justify-between gap-3 text-xs flex-wrap">
               <span className="text-ink-muted">{chosen.length ? <><b className="text-ink">{chosen.length === allPickable.length ? 'Facture totale' : 'Facture partielle'}</b> · {nInv} facture{nInv > 1 ? 's' : ''} · {eur(total)} HTVA · <b className="text-ink">{tvac(total)} TVAC</b> · référence « {d.number} {chosen.map(l => l.letter).join(' ')} »</> : 'Rien de coché'}</span>
               <span className="flex items-center gap-1.5">
-                <button disabled={busy || !chosen.length} onClick={() => mark('already_billed')} title="Une facture a été faite à la main dans Odoo : donne son numéro, les groupes cochés sont reliés" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border text-ink-secondary hover:text-ink disabled:opacity-40">Déjà facturé…</button>
+                <button disabled={busy || !chosen.length} onClick={() => mark('already_billed')} title="Une facture a été faite à la main dans l’ERP : donne son numéro, les groupes cochés sont reliés" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border text-ink-secondary hover:text-ink disabled:opacity-40">Déjà facturé…</button>
                 {/* Visible partout (Olivier 08/09 : « je ne vois pas le bouton ») — la confirmation rappelle le cas d'usage COMEX. */}
                 {(
-                  <button disabled={busy || !chosen.length} onClick={() => mark('auto_billed')} title="Mission validée par nous dans COMEX : Touring s'autofacture, pas de facture Odoo" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-surface text-ink-secondary hover:text-ink">⚡ Autofacturé</button>
+                  <button disabled={busy || !chosen.length} onClick={() => mark('auto_billed')} title="Mission validée par nous dans COMEX : Touring s'autofacture, pas de facture" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-surface text-ink-secondary hover:text-ink">⚡ Autofacturé</button>
                 )}
                 <button disabled={busy || !chosen.length} onClick={() => mark('no_charge')} title="Intervention sans frais pour les groupes cochés (motif demandé)" className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border text-ink-secondary hover:text-ink disabled:opacity-40">Ne rien facturer</button>
                 {canCloseAndBill && (
@@ -300,9 +308,9 @@ export default function BillingModal({ d, onClose, onDone, initialSelection, val
         {result && (
           <div className="space-y-2">
             {(result as any).valides?.length > 0 && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.ok}`}>✓ Validée{(result as any).valides.length > 1 ? 's' : ''} : {(result as any).valides.map((v: any) => v.name || v.odoo_id).join(', ')}. Le numéro est déjà sur le dossier.</div>}
-            {(result as any).nonValides?.length > 0 && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.warn}`}>Restée{(result as any).nonValides.length > 1 ? 's' : ''} en brouillon : {(result as any).nonValides.map((v: any) => v.raison).join(' ; ')}. À valider dans Odoo.</div>}
+            {(result as any).nonValides?.length > 0 && <div className={`rounded-lg px-3 py-2 text-xs ${TONE.warn}`}>Restée{(result as any).nonValides.length > 1 ? 's' : ''} en brouillon : {(result as any).nonValides.map((v: any) => v.raison).join(' ; ')}. À valider dans l’ERP.</div>}
             {result.invoices.length > 0 && !((result as any).valides?.length)
-              ? <div className={`rounded-lg px-3 py-2 text-xs ${TONE.ok}`}>✓ {result.invoices.length} facture{result.invoices.length > 1 ? 's' : ''} Odoo créée{result.invoices.length > 1 ? 's' : ''} en brouillon et ouverte{result.invoices.length > 1 ? 's' : ''} dans un nouvel onglet. Les groupes couverts sont reliés ; le numéro définitif arrivera quand la facture sera postée dans Odoo.</div>
+              ? <div className={`rounded-lg px-3 py-2 text-xs ${TONE.ok}`}>✓ {result.invoices.length} facture{result.invoices.length > 1 ? 's' : ''} ERP créée{result.invoices.length > 1 ? 's' : ''} en brouillon et ouverte{result.invoices.length > 1 ? 's' : ''} dans un nouvel onglet. Les groupes couverts sont reliés ; le numéro définitif arrivera quand la facture sera postée dans l’ERP.</div>
               : <div className={`rounded-lg px-3 py-2 text-xs ${TONE.ok}`}>✓ Enregistré.</div>}
             {result.invoices.map((i: any) => (
               <div key={i.odoo_id} className="border rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-3">

@@ -93,9 +93,9 @@ export async function GET(req: Request) {
     cParc, cTerminees, cFacturees,
   ] = await Promise.all([
     countBy(q => q.eq('status', 'new').neq('source', VHU_SOURCE)),                       // En commande
-    countBy(q => exclFuture(q.eq('status', 'dispatching')).neq('source', VHU_SOURCE)),   // En attente
-    countBy(q => exclFuture(q.in('status', ['assigned', 'accepted']))),                  // Assignées
-    countBy(q => exclFuture(q.in('status', ['in_progress', 'delivering']))),             // En cours
+    countBy(q => exclFuture(q.eq('status', 'dispatching')).neq('source', VHU_SOURCE).is('attente_paiement_at', null)),   // En attente
+    countBy(q => q.in('status', ['assigned', 'accepted'])),                              // Assignées (toutes dates, Olivier 02/12)
+    countBy(q => q.in('status', ['in_progress', 'delivering'])),                         // En cours (toutes dates)
     countBy(q => q.eq('status', 'to_invoice')),                                          // À facturer
     // Parc physique (aligné fourrière : parked + zone).
     sb.from('incoming_missions').select('*', { count: 'exact', head: true })
@@ -295,7 +295,7 @@ export async function GET(req: Request) {
   // Missions actives (assignées / en cours) détaillées, avec le point de départ
   // du compteur (assignation).
   const { data: active } = await sb.from('incoming_missions')
-    .select('id, mission_number, assigned_to, vehicle_plate, vehicle_brand, vehicle_model, mission_type, incident_city, assigned_at, accepted_at, status, on_way_at, on_site_at, loaded_at, delivering_at, parked_at, source, paused_at, pause_until')
+    .select('id, mission_number, assigned_to, vehicle_plate, vehicle_brand, vehicle_model, mission_type, incident_city, incident_address, destination_name, destination_address, assigned_at, accepted_at, status, on_way_at, on_site_at, loaded_at, delivering_at, parked_at, source, paused_at, pause_until')
     .in('status', ['assigned', 'accepted', 'in_progress', 'delivering'])
     .order('assigned_at', { ascending: true })
     .limit(200)
@@ -439,6 +439,13 @@ export async function GET(req: Request) {
     if (best) return { label: best[0], at: best[1] }
     return { label: STATUS_LBL[m.status] || m.status, at: null }
   }
+  const capOf = (m: any): { vers: 'lieu' | 'destination'; adresse: string } | null => {
+    const charge = !!(m.loaded_at || m.delivering_at)
+    const adresse = charge
+      ? [String(m.destination_name || '').replace(/^[A-Z]\d{4,}\s+/, ''), m.destination_address].filter(Boolean).filter((v: string, i: number, a: string[]) => i === 0 || !a[0].includes(v)).join(' — ')
+      : String(m.incident_address || m.incident_city || '')
+    return adresse.trim() ? { vers: charge ? 'destination' : 'lieu', adresse: adresse.trim() } : null
+  }
   const enCoursDetail = (active || []).map((m: any) => {
     const step = stepOf(m)
     const c = catMap.get(m.source)
@@ -447,6 +454,9 @@ export async function GET(req: Request) {
       plate: m.vehicle_plate || '', vehicle: [m.vehicle_brand, m.vehicle_model].filter(Boolean).join(' '),
       category: catOf(m.mission_type), city: m.incident_city || '',
       statusLabel: step.label,
+      // Adresse vers laquelle le chauffeur roule au moment T (Olivier 01/12/2026) : le lieu d'intervention jusqu'au
+      // chargement (sur place : là où il est), puis la destination. Une adresse inconnue reste vide.
+      cap: capOf(m),
       stepAt: step.at,
       since: m.assigned_at || m.accepted_at || null,
       // Pause chauffeur (Olivier 18/10/2026) : « EN PAUSE » + heure de reprise à la place du chrono.

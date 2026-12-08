@@ -323,7 +323,7 @@ export default function SettingsClient({
             </div>
           ))}
 
-          <div className="sticky bottom-0 z-10 -mx-4 px-4 py-3 bg-surface/95 backdrop-blur border-t border-strong space-y-2">
+          <div className="sticky bottom-0 z-10 -mx-4 px-4 py-3 bg-surface backdrop-blur border-t border-strong space-y-2">
             {paramsError && <p className="text-red-700 text-sm">{paramsError}</p>}
             <button
               onClick={saveParams}

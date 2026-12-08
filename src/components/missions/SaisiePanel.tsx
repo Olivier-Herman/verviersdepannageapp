@@ -12,7 +12,7 @@
 // Le document annexé est aussi visible dans la section Remarques de la fiche.
 
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Loader2, Paperclip, CheckCircle2, Unlock, Wrench, Warehouse, Landmark } from 'lucide-react'
+import { FileText, Loader2, Paperclip, CheckCircle2, Unlock, Wrench, Warehouse, Landmark, Eye, X, ExternalLink } from 'lucide-react'
 import ScanToFicheButton from '@/components/missions/ScanToFicheButton'
 import { useSourcesWithTag } from '@/lib/missions/source-tags-client'
 import { useGardiennageRegimes } from '@/lib/tarifs/gardiennage-labels-client'
@@ -45,6 +45,7 @@ export interface SaisieMission {
   levee_saisie_type?:     string | null
   levee_saisie_payer?:    string | null
   levee_saisie_note?:     string | null
+  levee_saisie_doc_path?: string | null
   police_levee_saisie_ok?: boolean | null
   temp_garage_out_at?:    string | null
   temp_returned_at?:      string | null
@@ -165,6 +166,7 @@ function RequisitoireSection({ mission, onDone }: { mission: SaisieMission; onDo
   const [error,   setError]   = useState<string | null>(null)
   const [scanned, setScanned] = useState<File[]>([])
   const [ocr, setOcr] = useState<any>(null)
+  const [voir, setVoir] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function submit() {
@@ -197,17 +199,21 @@ function RequisitoireSection({ mission, onDone }: { mission: SaisieMission; onDo
   return (
     <div className="space-y-2">
       {mission.requisitoire_at ? (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-          <div className="flex items-center gap-2 text-emerald-800 text-sm font-medium">
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/40 rounded-xl p-3">
+          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 text-sm font-medium">
             <CheckCircle2 size={16} /> Réquisitoire reçu le {fmtDate(mission.requisitoire_at)}
           </div>
           {mission.requisitoire_note && (
-            <p className="text-emerald-900/80 text-xs mt-1 italic">« {mission.requisitoire_note} »</p>
+            <p className="text-emerald-900/80 dark:text-emerald-200/80 text-xs mt-1 italic">« {mission.requisitoire_note} »</p>
           )}
-          <p className="text-ink-muted text-[11px] mt-1">📎 Document consultable dans les Remarques de la fiche.</p>
-          <button onClick={() => setOpen(o => !o)} className="text-emerald-700 text-xs underline mt-1">
-            Annexer un autre document
-          </button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
+            {mission.requisitoire_doc_path
+              ? <button onClick={() => setVoir(true)} className="min-h-[36px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"><Eye size={14} /> Voir le document</button>
+              : <span className="text-ink-muted text-[11px]">📎 Pas de document joint : voir les Remarques de la fiche.</span>}
+            <button onClick={() => setOpen(o => !o)} className="text-emerald-700 dark:text-emerald-300 text-xs underline">
+              Annexer un autre document
+            </button>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
@@ -250,6 +256,34 @@ function RequisitoireSection({ mission, onDone }: { mission: SaisieMission; onDo
           </div>
         </div>
       )}
+      {voir && mission.requisitoire_doc_path && <VisionneuseDocument
+        url={`/api/missions/${mission.id}/requisitoire/document?v=${encodeURIComponent(mission.requisitoire_at || '')}`}
+        image={/\.(jpe?g|png|gif|webp|heic)$/i.test(mission.requisitoire_doc_path)}
+        titre={`Réquisitoire reçu le ${fmtDate(mission.requisitoire_at)}`}
+        onClose={() => setVoir(false)} />}
+    </div>
+  )
+}
+
+// Visionneuse plein écran (Olivier 30/11/2026) : PDF ou photo, fermeture par ✕ ou Échap, jamais au clic sur le fond.
+function VisionneuseDocument({ url, image, titre, onClose }: { url: string; image: boolean; titre: string; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-[90] bg-black/80 flex flex-col p-2 sm:p-6" role="dialog" aria-modal="true" aria-label={titre}>
+      <div className="flex items-center gap-2 mb-2 text-white">
+        <b className="flex-1 min-w-0 truncate text-sm sm:text-base">{titre}</b>
+        <a href={url} target="_blank" rel="noreferrer" className="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold inline-flex items-center gap-1.5"><ExternalLink size={16} /> Nouvel onglet</a>
+        <button onClick={onClose} aria-label="Fermer" className="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 hover:bg-white/20 grid place-items-center"><X size={20} /></button>
+      </div>
+      <div className="flex-1 min-h-0 rounded-xl overflow-hidden bg-white">
+        {image
+          ? <div className="w-full h-full overflow-auto grid place-items-center bg-neutral-900"><img src={url} alt={titre} className="max-w-full max-h-full object-contain" /></div>
+          : <iframe src={url} title={titre} className="w-full h-full border-0" />}
+      </div>
     </div>
   )
 }
@@ -268,6 +302,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
   const [busy,  setBusy]  = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [scanned, setScanned] = useState<File[]>([])
+  const [voir, setVoir] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const hasLevee = !!mission.levee_saisie_at
@@ -308,30 +343,36 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
   return (
     <div className="space-y-2">
       {hasLevee ? (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-          <div className="flex items-center gap-2 text-emerald-800 text-sm font-medium">
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/40 rounded-xl p-3">
+          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 text-sm font-medium">
             <Unlock size={16} /> Levée de saisie {leveeTypeLabel} — date : {fmtDate(mission.levee_saisie_date)}
           </div>
           {mission.levee_saisie_note && (
-            <p className="text-emerald-900/80 text-xs mt-1 italic">« {mission.levee_saisie_note} »</p>
+            <p className="text-emerald-900/80 dark:text-emerald-200/80 text-xs mt-1 italic">« {mission.levee_saisie_note} »</p>
           )}
+          {/* Visionneuse comme pour le réquisitoire (Olivier 02/12/2026). */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
+            {mission.levee_saisie_doc_path
+              ? <button onClick={() => setVoir(true)} className="min-h-[36px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"><Eye size={14} /> Voir le document</button>
+              : <span className="text-ink-muted text-[11px]">📎 Pas de document joint : voir les Remarques de la fiche.</span>}
+          </div>
           <p className="text-ink-muted text-[11px] mt-1">
             🔓 Blocage police levé.{mission.source === 'police_saisie' ? ` Gardiennage « hors période saisie » (${autreRegime ? autreRegime.price_tvac.toFixed(2).replace('.', ',') + ' € TVAC/j' : 'tarif autre'}) compté à partir de la date de levée.` : ''}
           </p>
           {mission.levee_saisie_type === 'temporaire' && !mission.temp_returned_at && (
-            <p className="text-amber-700 text-[11px] mt-1">
+            <p className="text-amber-700 dark:text-amber-300 text-[11px] mt-1">
               ⏳ Levée temporaire — le retour en parc puis la sortie définitive se feront depuis cette fiche.
             </p>
           )}
-          <button onClick={() => { setOpen(o => !o); setType('definitive') }} className="text-emerald-700 text-xs underline mt-1">
+          <button onClick={() => { setOpen(o => !o); setType('definitive') }} className="text-emerald-700 dark:text-emerald-300 text-xs underline mt-1">
             Modifier / corriger la levée
           </button>
           {/* Sortie physique du véhicule après une levée définitive : le propriétaire
-              est venu le rechercher. Pas de facture Odoo ici — frais de justice = état
+              est venu le rechercher. Pas de facture ici — frais de justice = état
               de frais final au SPF Justice ; à charge du client = « Facturer » dans la
               Vue dossier. Olivier 09/09/2026 (1AJP474). */}
           {mission.levee_saisie_type !== 'temporaire' && (mission as any).status === 'parked' && (
-            <div className="mt-2 pt-2 border-t border-emerald-200">
+            <div className="mt-2 pt-2 border-t border-emerald-200 dark:border-emerald-500/30">
               <button disabled={busy}
                 onClick={async () => {
                   if (!window.confirm(`Le propriétaire a repris le véhicule ${(mission as any).vehicle_plate || ''} ?\n\nLa fiche sort du parc maintenant : le gardiennage s'arrête, la place est libérée. Aucune facture n'est créée ici (${mission.levee_saisie_payer === 'frais_justice' ? 'frais de justice → état de frais final' : 'facturation depuis la Vue dossier'}).`)) return
@@ -356,7 +397,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
             <Unlock size={15} /> Saisie en cours — levée non enregistrée
           </p>
           {!open && (
-            <button onClick={() => setOpen(true)}
+            <button onClick={() => setOpen(true)} data-action="levee"
               className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold">
               🔓 Levée de saisie
             </button>
@@ -387,7 +428,7 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
               <span className="text-ink-secondary text-xs font-medium">Qui paie les frais ?</span>
               <div className="grid grid-cols-2 gap-2 mt-1">
                 {([['frais_justice', 'Frais de justice', 'État de frais au SPF Justice — le dossier finit à la date de levée'],
-                   ['client', 'Le client paie', 'Facture Odoo au client ; le parc suivant passe au tarif « autre »']] as const).map(([val, label, hint]) => (
+                   ['client', 'Le client paie', 'Facture au client ; le parc suivant passe au tarif « autre »']] as const).map(([val, label, hint]) => (
                   <button key={val} type="button" onClick={() => { setPayer(val); setError(null) }}
                     className={`p-2 rounded-lg border text-left transition ${
                       payer === val ? 'bg-rose-600 text-white border-rose-600' : 'bg-surface hover:bg-surface-hover border-strong text-ink'
@@ -435,6 +476,11 @@ function LeveeSaisieSection({ mission, onDone }: { mission: SaisieMission; onDon
           </div>
         </div>
       )}
+      {voir && mission.levee_saisie_doc_path && <VisionneuseDocument
+        url={`/api/missions/${mission.id}/levee-saisie/document?v=${encodeURIComponent(mission.levee_saisie_at || '')}`}
+        image={/\.(jpe?g|png|gif|webp|heic)$/i.test(mission.levee_saisie_doc_path)}
+        titre={`Levée de saisie ${leveeTypeLabel} du ${fmtDate(mission.levee_saisie_date)}`}
+        onClose={() => setVoir(false)} />}
     </div>
   )
 }

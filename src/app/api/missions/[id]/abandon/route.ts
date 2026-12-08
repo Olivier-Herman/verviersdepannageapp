@@ -25,6 +25,7 @@ import { getServerSession }  from 'next-auth'
 import { authOptions }       from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
 import { exitParcNow }       from '@/lib/parc/exit-parc'
+import { demanderDecisionEpave, imprimerEtiquetteEpave, annulerDemandeEpave } from '@/lib/epaves/decision'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,6 +40,19 @@ async function getActor() {
 const str = (v: any, max = 200) => {
   const s = String(v ?? '').trim()
   return s ? s.slice(0, max) : null
+}
+
+// ── ÉTIQUETTE « ABANDON » (Olivier 26/11/2026, décision CPR / Axel le 04/12/2026) ─────────────────────────
+// Elle ne sort plus à l'abandon : Axel reçoit « Épave à décider » (src/lib/epaves/decision.ts), et l'étiquette sort au
+// parc dès sa décision, la mention écartée barrée. « Réimprimer l'étiquette » la ressort avec la décision.
+
+// PUT /api/missions/[id]/abandon → réimprime l'étiquette « Abandon – recyclage ».
+export async function PUT(_req: Request, { params }: { params: { id: string } }) {
+  const actor = await getActor()
+  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const etiquette = await imprimerEtiquetteEpave(createAdminClient(), params.id, actor.id)
+  if (!etiquette.ok && !etiquette.enFile) return NextResponse.json({ error: `Étiquette non imprimée : ${etiquette.erreur}` }, { status: 409 })
+  return NextResponse.json({ ok: true, etiquette })
 }
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
@@ -143,7 +157,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (!ex.ok) exitWarning = `Abandon enregistré, mais le véhicule n'a pas pu sortir du parc : ${ex.error}`
   }
 
-  return NextResponse.json({ ok: true, abandon, doc_url: `/api/missions/${params.id}/abandon-doc`, exit_warning: exitWarning })
+  // Épave à décider (Olivier 04/12/2026) : Axel choisit CPR ou Axel ; l'étiquette sort au parc après sa décision.
+  const epave = await demanderDecisionEpave(sb, params.id, actor.id, 'abandon')
+
+  return NextResponse.json({ ok: true, abandon, doc_url: `/api/missions/${params.id}/abandon-doc`, exit_warning: exitWarning, epave })
 }
 
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
@@ -162,6 +179,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     action:     'abandon_vehicule_annule',
     notes:      'Abandon volontaire annulé — le gardiennage repart normalement.',
   }).then(() => {}, () => {})
+  await annulerDemandeEpave(sb, params.id, actor.id, 'abandon annulé')
 
   return NextResponse.json({ ok: true })
 }

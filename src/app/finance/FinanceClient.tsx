@@ -10,7 +10,7 @@ export default function FinanceClient({ userModules, userRole }: { userModules: 
   const hasEncaissements  = userModules.includes('encaissements') || isAdmin
   const hasCaisse         = userModules.includes('caisse')        || isAdmin
   const hasAvanceFonds    = userModules.includes('avance_fonds')  || isAdmin
-  const hasRelances       = userModules.includes('relances')      || isAdmin
+  const hasRelances       = userModules.includes('relances')      // pas d'exception admin : la page exige le module (Olivier 29/11/2026)
 
   const tiles = [
     {

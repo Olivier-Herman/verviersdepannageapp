@@ -172,7 +172,7 @@ export default function AchatsClient({ userRole, userName, userEmail, userModule
           <div className="w-10 h-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center"><ShoppingCart size={22} /></div>
           <div>
             <h1 className="text-xl font-bold text-ink leading-tight">Gestion Achat</h1>
-            <p className="text-ink-muted text-sm">Optimisation des coûts — factures fournisseurs Odoo</p>
+            <p className="text-ink-muted text-sm">Optimisation des coûts — factures fournisseurs</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -206,7 +206,7 @@ export default function AchatsClient({ userRole, userName, userEmail, userModule
       </div>
 
       {err && <div className="bg-critical-soft border border-critical rounded-xl px-4 py-3 text-critical text-sm mb-4">Erreur : {err}</div>}
-      {loading && !data && <div className="text-ink-muted text-sm">Chargement des données Odoo…</div>}
+      {loading && !data && <div className="text-ink-muted text-sm">Chargement des données…</div>}
 
       {data && (
         <div className="flex flex-col gap-6">
@@ -224,7 +224,7 @@ export default function AchatsClient({ userRole, userName, userEmail, userModule
               <div className="w-8 h-8 rounded-xl bg-brand/10 text-brand flex items-center justify-center"><Sparkles size={17} /></div>
               <div className="flex-1">
                 <h2 className="font-semibold text-ink text-sm flex items-center gap-2">Recommandations IA
-                  {data.aiReco?.total_saving > 0 && <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold">≈ {eur(data.aiReco.total_saving)}/an potentiels</span>}
+                  {data.aiReco?.total_saving > 0 && <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold">≈ {eur(data.aiReco.total_saving)}/an potentiels</span>}
                 </h2>
                 <p className="text-ink-muted text-xs">{data.aiReco ? `Analysé le ${new Date(data.aiReco.generated_at).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${data.aiReco.months} mois` : `Claude analyse tes ${months} derniers mois et propose des économies concrètes.`}</p>
               </div>
@@ -247,7 +247,7 @@ export default function AchatsClient({ userRole, userName, userEmail, userModule
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <span className="font-semibold text-ink text-sm leading-tight">{r.title}</span>
-                            {r.estimated_saving_eur > 0 && <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold whitespace-nowrap flex-shrink-0">−{eur(r.estimated_saving_eur)}/an</span>}
+                            {r.estimated_saving_eur > 0 && <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold whitespace-nowrap flex-shrink-0">−{eur(r.estimated_saving_eur)}/an</span>}
                           </div>
                           <p className="text-ink-muted text-xs mt-1 leading-relaxed">{r.rationale}</p>
                           {r.actions?.length > 0 && (
@@ -379,7 +379,7 @@ export default function AchatsClient({ userRole, userName, userEmail, userModule
                     </div>
                   </button>
                 ))}
-                {!aiOn && <p className="text-ink-muted text-[11px] italic mt-1">Catégories provisoires (comptes Odoo). Lance l’IA pour la vraie catégorisation par document.</p>}
+                {!aiOn && <p className="text-ink-muted text-[11px] italic mt-1">Catégories provisoires (comptes comptables). Lance l’IA pour la vraie catégorisation par document.</p>}
               </div>
             </Panel>
           </div>

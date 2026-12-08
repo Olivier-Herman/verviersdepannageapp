@@ -8,6 +8,7 @@ import { formatEur } from '@/lib/format'
 // — éviter d'importer depuis @/lib/supabase qui embarque next/headers (serveur uniquement).
 import { createClient } from '@supabase/supabase-js'
 import PinInput from '@/components/ui/PinInput'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 const sb = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -51,6 +52,7 @@ export default function CashClient({
   userRole?:    string
   userModules?: string[]
 }) {
+  const { t: tr } = useT()
   // Solde + historique
   const [balance, setBalance]     = useState(0)
   const [entries, setEntries]     = useState<CashEntry[]>([])
@@ -164,10 +166,10 @@ export default function CashClient({
         (payload: any) => {
           const newStatus = payload.new?.status
           if (newStatus && newStatus !== 'pending') {
-            const recName = outgoingPending.receiver?.name || 'le receveur'
-            const msg = newStatus === 'confirmed' ? `Transfert validé par ${recName}`
-                      : newStatus === 'refused'   ? `Transfert refusé par ${recName}`
-                      :                              'Transfert annulé'
+            const recName = outgoingPending.receiver?.name || tr('caisse.the_receiver')
+            const msg = newStatus === 'confirmed' ? tr('caisse.transfer_validated', { n: recName })
+                      : newStatus === 'refused'   ? tr('caisse.transfer_refused', { n: recName })
+                      :                              tr('caisse.transfer_cancelled')
             setTransferSuccess(msg)
             setOutgoingPending(null)
             loadData()
@@ -189,9 +191,9 @@ export default function CashClient({
   // ── Handlers ─────────────────────────────────────────────
   const handleMiscIncome = async () => {
     setMiscError('')
-    if (!miscAmount || parseFloat(miscAmount) <= 0) { setMiscError('Montant invalide'); return }
-    if (!miscMotif.trim())                          { setMiscError('Motif requis'); return }
-    if (miscMotif.length > 500)                     { setMiscError('Motif trop long (500 caractères max)'); return }
+    if (!miscAmount || parseFloat(miscAmount) <= 0) { setMiscError(tr('caisse.err_amount')); return }
+    if (!miscMotif.trim())                          { setMiscError(tr('caisse.err_motif')); return }
+    if (miscMotif.length > 500)                     { setMiscError(tr('caisse.err_motif_long')); return }
 
     setMiscLoading(true)
     const res  = await fetch('/api/cash', {
@@ -201,9 +203,9 @@ export default function CashClient({
     })
     const data = await res.json()
     setMiscLoading(false)
-    if (!res.ok) { setMiscError(data.error || 'Erreur'); return }
+    if (!res.ok) { setMiscError(data.error || tr('caisse.err_generic')); return }
 
-    setMiscSuccess(`Paiement enregistré : ${formatEur(parseFloat(miscAmount))}`)
+    setMiscSuccess(tr('caisse.misc_saved', { m: formatEur(parseFloat(miscAmount)) }))
     setShowMisc(false); setMiscAmount(''); setMiscMotif('')
     loadData()
     setTimeout(() => setMiscSuccess(''), 4000)
@@ -211,8 +213,8 @@ export default function CashClient({
 
   const handleSendTransfer = async () => {
     setTransferError('')
-    if (!transferReceiver)                                     { setTransferError('Sélectionne un receveur'); return }
-    if (!transferAmount || parseFloat(transferAmount) <= 0)    { setTransferError('Montant invalide'); return }
+    if (!transferReceiver)                                     { setTransferError(tr('caisse.err_receiver')); return }
+    if (!transferAmount || parseFloat(transferAmount) <= 0)    { setTransferError(tr('caisse.err_amount')); return }
 
     setTransferLoading(true)
     const res = await fetch('/api/cash/transfer', {
@@ -226,7 +228,7 @@ export default function CashClient({
     })
     const data = await res.json()
     setTransferLoading(false)
-    if (!res.ok) { setTransferError(data.error || 'Erreur'); return }
+    if (!res.ok) { setTransferError(data.error || tr('caisse.err_generic')); return }
 
     setShowTransferForm(false)
     setTransferReceiver(''); setTransferAmount(''); setTransferNotes('')
@@ -235,12 +237,12 @@ export default function CashClient({
 
   const handleCancelOutgoing = async () => {
     if (!outgoingPending) return
-    if (!confirm('Annuler la demande de transfert ?')) return
+    if (!confirm(tr('caisse.confirm_cancel'))) return
     const res = await fetch(`/api/cash/transfer/${outgoingPending.id}/cancel`, { method: 'POST' })
     const data = await res.json()
-    if (!res.ok) { alert(data.error || 'Erreur'); return }
+    if (!res.ok) { alert(data.error || tr('caisse.err_generic')); return }
     setOutgoingPending(null)
-    setTransferSuccess('Demande annulée')
+    setTransferSuccess(tr('caisse.request_cancelled'))
     setTimeout(() => setTransferSuccess(''), 4000)
     loadTransferData()
   }
@@ -255,7 +257,7 @@ export default function CashClient({
 
   const handleValidateWithPin = async () => {
     if (!pinModalTransfer) return
-    if (pinValue.length !== 4) { setPinError('PIN à 4 chiffres requis'); return }
+    if (pinValue.length !== 4) { setPinError(tr('caisse.err_pin')); return }
     setPinSubmitting(true)
     setPinError('')
     const res = await fetch(`/api/cash/transfer/${pinModalTransfer.id}/validate`, {
@@ -266,7 +268,7 @@ export default function CashClient({
     const data = await res.json()
     setPinSubmitting(false)
     if (!res.ok) {
-      setPinError(data.error || 'Erreur')
+      setPinError(data.error || tr('caisse.err_generic'))
       return
     }
     // Succes : ferme la modal + refresh data
@@ -277,18 +279,18 @@ export default function CashClient({
   }
 
   const handleRefuseIncoming = async (t: PendingTransfer) => {
-    if (!confirm(`Refuser le transfert de ${formatEur(Number(t.amount))} de ${t.sender?.name} ?`)) return
+    if (!confirm(tr('caisse.confirm_refuse', { m: formatEur(Number(t.amount)), n: t.sender?.name || '' }))) return
     setIncomingLoadingId(t.id)
     const res = await fetch(`/api/cash/transfer/${t.id}/refuse`, { method: 'POST' })
     const data = await res.json()
     setIncomingLoadingId(null)
-    if (!res.ok) { alert(data.error || 'Erreur'); return }
+    if (!res.ok) { alert(data.error || tr('caisse.err_generic')); return }
     loadTransferData()
   }
 
   // ── Render ───────────────────────────────────────────────
   return (
-    <AppShell title="Ma Caisse" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={tr('caisse.title')} userRole={userRole} userName={userName} userModules={userModules}>
       <AmbientBackground>
       <div className="px-4 lg:px-8 py-6 max-w-4xl mx-auto lg:mx-0 ambient-fade-up">
 
@@ -296,30 +298,30 @@ export default function CashClient({
         <div className={`rounded-2xl p-6 text-center mb-6 ${balance > 0
           ? 'bg-brand/10 border border-brand/30'
           : 'bg-surface border border'}`}>
-          <p className="text-ink-secondary text-sm mb-1">Solde en caisse</p>
+          <p className="text-ink-secondary text-sm mb-1">{tr('caisse.balance')}</p>
           <p className={`text-5xl font-bold ${balance < 0 ? 'text-red-400' : (balance > 0 ? 'text-brand' : 'text-ink')}`}>
             {formatEur(balance)}
           </p>
           <p className="text-ink-faint text-xs mt-2">{userName}</p>
-          <button onClick={() => { loadData(); loadTransferData() }} className="text-ink-faint text-xs mt-2 hover:text-ink-secondary">↻ Rafraîchir</button>
+          <button onClick={() => { loadData(); loadTransferData() }} className="text-ink-faint text-xs mt-2 hover:text-ink-secondary">{tr('caisse.refresh')}</button>
         </div>
 
         {/* ── Bandeau transferts entrants à valider ──────── */}
         {incomingPending.map(t => (
           <div key={t.id} className="bg-blue-500/10 border border-blue-500/40 rounded-2xl p-4 mb-3">
-            <p className="text-blue-300 text-sm mb-1">📥 Demande de transfert</p>
+            <p className="text-blue-300 text-sm mb-1">{tr('caisse.incoming_title')}</p>
             <p className="text-ink text-base">
-              <b>{t.sender?.name || 'Un collègue'}</b> souhaite vous remettre <b>{formatEur(Number(t.amount))}</b>
+              <b>{t.sender?.name || tr('caisse.a_colleague')}</b> {tr('caisse.wants_give')} <b>{formatEur(Number(t.amount))}</b>
             </p>
             {t.notes && <p className="text-ink-secondary text-xs mt-1 italic">« {t.notes} »</p>}
             <div className="flex gap-2 mt-3">
               <button onClick={() => handleRefuseIncoming(t)} disabled={incomingLoadingId === t.id}
                 className="flex-1 bg-surface-hover text-ink-secondary rounded-xl py-2.5 text-sm font-medium disabled:opacity-50">
-                Refuser
+                {tr('caisse.refuse')}
               </button>
               <button onClick={() => handleValidateIncoming(t)} disabled={incomingLoadingId === t.id}
                 className="flex-1 bg-blue-500 text-ink rounded-xl py-2.5 text-sm font-bold disabled:opacity-50">
-                {incomingLoadingId === t.id ? '…' : 'Valider'}
+                {incomingLoadingId === t.id ? '…' : tr('caisse.validate')}
               </button>
             </div>
           </div>
@@ -342,7 +344,7 @@ export default function CashClient({
           <div className="bg-surface border border-yellow-500/40 rounded-2xl p-5 mb-6 text-center">
             <p className="text-3xl mb-2">⏳</p>
             <p className="text-ink font-semibold">
-              En attente de validation par {outgoingPending.receiver?.name || 'le receveur'}
+              {tr('caisse.waiting_validation', { n: outgoingPending.receiver?.name || tr('caisse.the_receiver') })}
             </p>
             <p className="text-ink-secondary text-sm mt-1">
               {formatEur(Number(outgoingPending.amount))}
@@ -350,7 +352,7 @@ export default function CashClient({
             </p>
             <button onClick={handleCancelOutgoing}
               className="mt-4 bg-surface-hover text-ink-secondary rounded-xl py-2.5 px-6 text-sm font-medium">
-              Annuler la demande
+              {tr('caisse.cancel_request')}
             </button>
           </div>
         )}
@@ -359,32 +361,32 @@ export default function CashClient({
         {balance > 0 && !outgoingPending && !showTransferForm && !showMisc && (
           <button onClick={() => { setShowTransferForm(true); setTransferError('') }}
             className="w-full bg-brand text-white font-bold rounded-2xl py-4 mb-3 active:scale-95 transition-all">
-            💸 Transférer l'argent à un collègue
+            {tr('caisse.transfer_btn')}
           </button>
         )}
 
         {odooUserId !== null && !outgoingPending && !showTransferForm && !showMisc && (
           <button onClick={() => { setShowMisc(true); setMiscError('') }}
             className="w-full bg-surface border border-brand/40 text-brand font-bold rounded-2xl py-4 mb-6 active:scale-95 transition-all">
-            ➕ Recevoir un paiement divers
+            {tr('caisse.misc_btn')}
           </button>
         )}
 
         {/* ── Formulaire transfert ─────────────────────────── */}
         {showTransferForm && (
           <div className="bg-surface border border-brand/30 rounded-2xl p-5 mb-6">
-            <h3 className="text-ink font-bold mb-1">Transfert vers un collègue</h3>
+            <h3 className="text-ink font-bold mb-1">{tr('caisse.transfer_title')}</h3>
             <p className="text-ink-secondary text-xs mb-4">
-              Le receveur recevra une notification et devra valider depuis son téléphone.
+              {tr('caisse.transfer_hint')}
             </p>
 
             <div className="mb-4">
-              <label className="text-ink-secondary text-xs mb-1.5 block">Receveur</label>
+              <label className="text-ink-secondary text-xs mb-1.5 block">{tr('caisse.receiver')}</label>
               <select value={transferReceiver}
                 onChange={e => { setTransferReceiver(e.target.value); setTransferError('') }}
                 className="w-full bg-surface border border-strong focus:border-brand rounded-xl px-4 py-3
                            text-ink text-sm outline-none appearance-none">
-                <option value="">Sélectionner…</option>
+                <option value="">{tr('caisse.select')}</option>
                 {recipients.map(r => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
@@ -392,7 +394,7 @@ export default function CashClient({
             </div>
 
             <div className="mb-4">
-              <label className="text-ink-secondary text-xs mb-1.5 block">Montant</label>
+              <label className="text-ink-secondary text-xs mb-1.5 block">{tr('caisse.amount')}</label>
               <div className="relative">
                 <input type="text" inputMode="decimal" value={transferAmount}
                   onChange={e => setTransferAmount(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))}
@@ -403,26 +405,25 @@ export default function CashClient({
               </div>
               {projectedBalance !== null && (
                 <p className="text-xs text-ink-muted mt-2">
-                  Solde actuel : <span className="text-ink">{formatEur(balance)}</span>
+                  {tr('caisse.current_balance')} : <span className="text-ink">{formatEur(balance)}</span>
                   {' — '}
-                  Solde après transfert : <span className={projectedBalance < 0 ? 'text-orange-400 font-semibold' : 'text-ink'}>
+                  {tr('caisse.balance_after')} : <span className={projectedBalance < 0 ? 'text-orange-400 font-semibold' : 'text-ink'}>
                     {formatEur(projectedBalance)}
                   </span>
                 </p>
               )}
               {projectedBalance !== null && projectedBalance < 0 && (
                 <p className="text-orange-400 text-xs mt-2 leading-relaxed">
-                  ⚠️ Solde négatif après transfert. La validation déclenchera une alerte d&apos;écart de caisse.
-                  Vous pouvez continuer.
+                  {tr('caisse.negative_warning')}
                 </p>
               )}
             </div>
 
             <div className="mb-4">
-              <label className="text-ink-secondary text-xs mb-1.5 block">Notes (optionnel)</label>
+              <label className="text-ink-secondary text-xs mb-1.5 block">{tr('caisse.notes')}</label>
               <textarea value={transferNotes}
                 onChange={e => setTransferNotes(e.target.value.slice(0, 500))}
-                placeholder="Ex : Caisse de fin de journée"
+                placeholder={tr('caisse.notes_ph')}
                 rows={2}
                 className="w-full bg-surface border border-strong rounded-xl px-4 py-3
                            text-ink text-sm outline-none focus:border-brand resize-none" />
@@ -437,11 +438,11 @@ export default function CashClient({
             <div className="flex gap-2">
               <button onClick={() => { setShowTransferForm(false); setTransferError(''); setTransferReceiver(''); setTransferAmount(''); setTransferNotes('') }}
                 className="flex-1 bg-surface-hover text-ink-secondary rounded-xl py-3 font-medium">
-                Annuler
+                {tr('common.cancel')}
               </button>
               <button onClick={handleSendTransfer} disabled={transferLoading}
                 className="flex-1 bg-brand text-white rounded-xl py-3 font-bold disabled:opacity-50">
-                {transferLoading ? '…' : 'Envoyer la demande'}
+                {transferLoading ? '…' : tr('caisse.send_request')}
               </button>
             </div>
           </div>
@@ -450,13 +451,13 @@ export default function CashClient({
         {/* ── Formulaire paiement divers ──────────────────── */}
         {showMisc && (
           <div className="bg-surface border border-brand/30 rounded-2xl p-5 mb-6">
-            <h3 className="text-ink font-bold mb-1">Paiement divers</h3>
+            <h3 className="text-ink font-bold mb-1">{tr('caisse.misc_title')}</h3>
             <p className="text-ink-secondary text-xs mb-4">
-              Ex : Rent a car, divers. Pour les paiements liés à une intervention, utilisez le module Encaissement.
+              {tr('caisse.misc_hint')}
             </p>
 
             <div className="mb-4">
-              <label className="text-ink-secondary text-xs mb-1.5 block">Montant reçu</label>
+              <label className="text-ink-secondary text-xs mb-1.5 block">{tr('caisse.amount_received')}</label>
               <div className="relative">
                 <input type="text" inputMode="decimal" value={miscAmount}
                   onChange={e => setMiscAmount(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))}
@@ -468,9 +469,9 @@ export default function CashClient({
             </div>
 
             <div className="mb-4">
-              <label className="text-ink-secondary text-xs mb-1.5 block">Motif</label>
+              <label className="text-ink-secondary text-xs mb-1.5 block">{tr('caisse.motif')}</label>
               <textarea value={miscMotif} onChange={e => setMiscMotif(e.target.value.slice(0, 500))}
-                placeholder="Ex : Rent a car — location véhicule M. Dupont"
+                placeholder={tr('caisse.motif_ph')}
                 rows={3}
                 className="w-full bg-surface border border-strong rounded-xl px-4 py-3
                            text-ink text-sm outline-none focus:border-brand resize-none" />
@@ -486,19 +487,19 @@ export default function CashClient({
             <div className="flex gap-2">
               <button onClick={() => { setShowMisc(false); setMiscError(''); setMiscAmount(''); setMiscMotif('') }}
                 className="flex-1 bg-surface-hover text-ink-secondary rounded-xl py-3 font-medium">
-                Annuler
+                {tr('common.cancel')}
               </button>
               <button onClick={handleMiscIncome} disabled={miscLoading}
                 className="flex-1 bg-brand text-white rounded-xl py-3 font-bold disabled:opacity-50">
-                {miscLoading ? '…' : 'Enregistrer'}
+                {miscLoading ? '…' : tr('caisse.save')}
               </button>
             </div>
           </div>
         )}
 
         {/* ── Historique ───────────────────────────────────── */}
-        <h3 className="text-ink-secondary text-xs font-medium uppercase tracking-wider mb-3">Historique</h3>
-        {loading && <p className="text-ink-faint text-sm text-center py-4">Chargement…</p>}
+        <h3 className="text-ink-secondary text-xs font-medium uppercase tracking-wider mb-3">{tr('caisse.history')}</h3>
+        {loading && <p className="text-ink-faint text-sm text-center py-4">{tr('caisse.loading')}</p>}
         {entries.map(e => (
           <div key={e.id} className={`bg-surface border rounded-xl p-3 mb-2 ${
             e.odoo_status === 'pending' ? 'border-yellow-500/40' : 'border'
@@ -510,12 +511,12 @@ export default function CashClient({
                 const isOdoo       = !!e.odoo_payment_id
                 const other        = e.other_user_name
                 const label = isAdjustment
-                  ? (e.type === 'encaissement' ? '⚙ Ajustement administrateur (+)' : '⚙ Ajustement administrateur (−)')
+                  ? (e.type === 'encaissement' ? tr('caisse.adj_plus') : tr('caisse.adj_minus'))
                   : e.type === 'encaissement'
-                    ? (isOdoo ? '+ Encaissement Odoo' : '+ Encaissement espèces')
-                  : e.type === 'reception' ? (other ? `↓ Réception de ${other}` : '↓ Réception transfert')
-                  : isAvance               ? '↓ Avance de fonds'
-                  :                         (other ? `↑ Transfert vers ${other}` : '↑ Transfert')
+                    ? (isOdoo ? tr('caisse.enc_office') : tr('caisse.enc_cash'))
+                  : e.type === 'reception' ? (other ? tr('caisse.reception_from', { n: other }) : tr('caisse.reception'))
+                  : isAvance               ? tr('caisse.advance')
+                  :                         (other ? tr('caisse.transfer_to', { n: other }) : tr('caisse.transfer'))
                 const color = isAdjustment ? 'text-amber-500'
                   : e.type === 'encaissement' ? 'text-green-400'
                   : e.type === 'reception' ? 'text-blue-400'
@@ -529,7 +530,7 @@ export default function CashClient({
             </div>
             {e.odoo_status === 'pending' && (
               <span className="inline-block bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 text-[10px] uppercase tracking-wider font-bold rounded px-2 py-0.5 mb-1">
-                ⏳ En cours de traitement
+                {tr('caisse.processing')}
               </span>
             )}
             {e.type !== 'encaissement' && e.notes && (
@@ -556,11 +557,11 @@ export default function CashClient({
              onClick={() => !pinSubmitting && setPinModalTransfer(null)}>
           <div className="bg-surface rounded-2xl max-w-sm w-full p-5"
                onClick={e => e.stopPropagation()}>
-            <h2 className="text-ink font-bold text-lg mb-1">Confirmer le transfert</h2>
+            <h2 className="text-ink font-bold text-lg mb-1">{tr('caisse.confirm_transfer')}</h2>
             <p className="text-ink-muted text-sm mb-4">
-              <b>{pinModalTransfer.sender?.name || 'Un collègue'}</b> souhaite vous remettre{' '}
+              <b>{pinModalTransfer.sender?.name || tr('caisse.a_colleague')}</b> {tr('caisse.wants_give')}{' '}
               <b>{formatEur(Number(pinModalTransfer.amount))}</b>.
-              Saisis ton PIN pour confirmer la réception.
+              {tr('caisse.enter_pin')}
             </p>
 
             <PinInput value={pinValue} onChange={setPinValue} autoFocus
@@ -579,13 +580,13 @@ export default function CashClient({
                 onClick={() => setPinModalTransfer(null)}
                 disabled={pinSubmitting}
                 className="flex-1 bg-surface-hover text-ink-secondary rounded-xl py-3 font-medium disabled:opacity-50">
-                Annuler
+                {tr('common.cancel')}
               </button>
               <button
                 onClick={handleValidateWithPin}
                 disabled={pinSubmitting || pinValue.length !== 4}
                 className="flex-1 bg-brand text-white rounded-xl py-3 font-bold disabled:opacity-50">
-                {pinSubmitting ? '…' : 'Confirmer'}
+                {pinSubmitting ? '…' : tr('caisse.confirm')}
               </button>
             </div>
           </div>

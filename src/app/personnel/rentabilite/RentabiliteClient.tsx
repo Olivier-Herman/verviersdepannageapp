@@ -60,7 +60,7 @@ export default function RentabiliteClient({ userRole, userName, userEmail, userM
         <PersonnelTabs />
         <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-500/10 border border-amber-400/40 rounded-xl px-4 py-3 mb-5 text-amber-800 dark:text-amber-300">
           <Info size={16} className="flex-shrink-0 mt-0.5" />
-          <p className="text-xs leading-relaxed">Chiffres <b>provisoires / indicatifs</b> : le CA hors Odoo repose sur des tarifs calculés (fiches) et le coût salarial sur les dernières fiches de paie disponibles. À affiner à froid — à ne pas utiliser tel quel comme résultat comptable.</p>
+          <p className="text-xs leading-relaxed">Chiffres <b>provisoires / indicatifs</b> : le CA hors ERP repose sur des tarifs calculés (fiches) et le coût salarial sur les dernières fiches de paie disponibles. À affiner à froid — à ne pas utiliser tel quel comme résultat comptable.</p>
         </div>
         <div className="flex items-center justify-between flex-wrap gap-3 mb-5">
           <div className="flex items-center gap-3">
@@ -115,7 +115,7 @@ export default function RentabiliteClient({ userRole, userName, userEmail, userM
             {isSuper && (
             <div className="bg-surface border rounded-2xl p-5 mt-4">
               <div className="flex items-center gap-2 mb-1"><Plus size={16} className="text-brand" /><h2 className="font-semibold text-ink text-sm">CA manuel (courses non rattachées)</h2></div>
-              <p className="text-ink-muted text-xs mb-3">Attribue à un chauffeur, pour un mois, le CA de courses facturées directement dans Odoo (incentive, aftersix…) et non rattachées. C'est ajouté à son CA.</p>
+              <p className="text-ink-muted text-xs mb-3">Attribue à un chauffeur, pour un mois, le CA de courses facturées directement dans l’ERP (incentive, aftersix…) et non rattachées. C'est ajouté à son CA.</p>
               <div className="grid sm:grid-cols-4 gap-2">
                 <select value={caForm.personnel_id || ''} onChange={e => setCaForm({ ...caForm, personnel_id: e.target.value })} className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink">
                   <option value="">Chauffeur…</option>

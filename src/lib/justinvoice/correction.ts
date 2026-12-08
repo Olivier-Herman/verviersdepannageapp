@@ -21,6 +21,7 @@ export type CorrectionDoc = 'CostState' | 'Claim' | 'Approval'
 
 export interface CorrectionResult { ok: boolean; error?: string; ref?: string; sent?: string[]; status?: string }
 
+export async function connexionJustInvoice(): Promise<JustInvoiceSession> { return login() }
 async function login(): Promise<JustInvoiceSession> {
   try { return await justInvoiceLogin() } catch {
     // Le code par mail peut être relu trop tôt (ancien code) : une seconde tentative suffit en pratique.
@@ -40,7 +41,11 @@ async function download(sb: any, path: string): Promise<Buffer | null> {
 }
 
 export async function submitJustInvoiceCorrection(
-  sb: any, dossierId: string, efId: string, opts: { docs: CorrectionDoc[]; comment: string },
+  sb: any, dossierId: string, efId: string,
+  // costStatePdf : PDF déposé à la place de l'état de frais reconstruit — la FACTURE quand la taxation la demande
+  // (Olivier 23/11/2026, 581137-26 : « pas le numéro de compte sur votre état de frais », ils veulent payer). L'état de
+  // frais garde alors son statut (facturé) au lieu de repasser « déposé ».
+  opts: { docs: CorrectionDoc[]; comment: string; costStatePdf?: { name: string; content: Buffer } },
 ): Promise<CorrectionResult> {
   const { data: ef } = await sb.from('saisie_etats_frais').select('id, numero, justinvoice_ref, status_note, validation_doc_path, dossier_id').eq('id', efId).eq('dossier_id', dossierId).maybeSingle()
   if (!ef) return { ok: false, error: 'État de frais introuvable.' }
@@ -53,7 +58,9 @@ export async function submitJustInvoiceCorrection(
 
   // Pièces, préparées AVANT toute connexion (rien ne part si une pièce manque).
   const pieces = new Map<CorrectionDoc, { name: string; content: Buffer }>()
-  if (docs.includes('CostState')) {
+  if (docs.includes('CostState') && opts.costStatePdf) {
+    pieces.set('CostState', opts.costStatePdf)
+  } else if (docs.includes('CostState')) {
     const { pdf } = await renderEtatFraisFromRow(sb, dossierId, efId)
     pieces.set('CostState', { name: `etat-de-frais-${ef.numero}-corrige.pdf`, content: pdf })
   }
@@ -70,10 +77,27 @@ export async function submitJustInvoiceCorrection(
     pieces.set('Approval', { name: `approbation-${ef.numero}.pdf`, content: b })
   }
 
-  const s = await login()
+  const sent = await envoyerCorrectionPortail(ef.justinvoice_ref, pieces, opts.comment)
+  if (!sent.ok) return { ok: false, error: sent.error }
+  const okDocs = sent.docs
+  const label: Record<string, string> = { CostState: opts.costStatePdf ? `facture (${opts.costStatePdf.name})` : 'état de frais', Claim: 'réquisitoire', Approval: 'approbation' }
+  const note = `Correction envoyée sur JustInvoice le ${new Date().toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' })} (${okDocs.map(t => label[t]).join(', ')}).`
+  await sb.from('saisie_etats_frais').update(opts.costStatePdf ? { status_note: note } : { status: 'depose', status_note: note }).eq('id', efId)
+  await sb.from('saisie_dossiers').update({ state: 'justinvoice', updated_at: new Date().toISOString() }).eq('id', dossierId)
+  if (d?.mission_id) await sb.from('mission_logs').insert({ mission_id: d.mission_id, action: 'justinvoice_correction', notes: `${ef.numero} : ${note}${opts.comment ? ` Commentaire : « ${opts.comment} »` : ''}` }).then(() => {}, () => {})
+  return { ok: true, ref: ef.justinvoice_ref, sent: okDocs.map(t => label[t]), status: 'Correction soumise' }
+}
+
+/** Envoi d'une nouvelle version de pièces dans un dossier JustInvoice existant, repéré par sa référence
+ *  (« 584233-26 »). Partagé par la correction d'un état de frais VD Soft et celle des anciennes factures du Parquet
+ *  déposées à la main le 12/11/2026 (Olivier 07/12/2026 : 15 corrections demandées par la taxation de Liège). */
+export async function envoyerCorrectionPortail(
+  ref: string, pieces: Map<CorrectionDoc, { name: string; content: Buffer }>, comment: string, session?: JustInvoiceSession,
+): Promise<{ ok: true; docs: CorrectionDoc[] } | { ok: false; error: string }> {
+  const s = session || await login()
   const list = await json(s, '/coststateslistservice/')
-  const claim = (list.results || []).find((c: any) => String(c.Name).trim() === ef.justinvoice_ref)
-  if (!claim) return { ok: false, error: `Dossier ${ef.justinvoice_ref} introuvable sur le portail.` }
+  const claim = (list.results || []).find((c: any) => String(c.Name).trim() === ref)
+  if (!claim) return { ok: false, error: `Dossier ${ref} introuvable sur le portail.` }
   const step = String(claim.StatusStep ?? claim.statusStep ?? '') === '2'
     ? (await json(s, '/stepservice/?step=3')).results?.[0]?.Id
     : claim.StatusId
@@ -89,7 +113,7 @@ export async function submitJustInvoiceCorrection(
   const res = await fetch(flow, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', origin: PORTAL, referer: `${PORTAL}/` },
-    body: JSON.stringify({ costStateId: claim.Id, step, comments: String(opts.comment || '').slice(0, 1000), files }),
+    body: JSON.stringify({ costStateId: claim.Id, step, comments: String(comment || '').slice(0, 1000), files }),
   })
   if (!res.ok) return { ok: false, error: `Le portail a refusé l’envoi (${res.status}).` }
 
@@ -102,11 +126,6 @@ export async function submitJustInvoiceCorrection(
   }
   const okDocs = files.filter(f => after.filter((x: any) => x.DocType === f.docType).length >= f.docVersion).map(f => f.docType)
   if (okDocs.length !== files.length) return { ok: false, error: 'Envoyé, mais le portail n’affiche pas encore la nouvelle version : vérifie le dossier dans quelques minutes.' }
+  return { ok: true, docs: okDocs as CorrectionDoc[] }
 
-  const label: Record<string, string> = { CostState: 'état de frais', Claim: 'réquisitoire', Approval: 'approbation' }
-  const note = `Correction envoyée sur JustInvoice le ${new Date().toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels' })} (${okDocs.map(t => label[t]).join(', ')}).`
-  await sb.from('saisie_etats_frais').update({ status: 'depose', status_note: note }).eq('id', efId)
-  await sb.from('saisie_dossiers').update({ state: 'justinvoice', updated_at: new Date().toISOString() }).eq('id', dossierId)
-  if (d?.mission_id) await sb.from('mission_logs').insert({ mission_id: d.mission_id, action: 'justinvoice_correction', notes: `${ef.numero} : ${note}${opts.comment ? ` Commentaire : « ${opts.comment} »` : ''}` }).then(() => {}, () => {})
-  return { ok: true, ref: ef.justinvoice_ref, sent: okDocs.map(t => label[t]), status: 'Correction soumise' }
 }

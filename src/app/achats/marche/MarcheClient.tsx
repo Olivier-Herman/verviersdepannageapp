@@ -90,16 +90,16 @@ export default function MarcheClient({ userRole, userName, userEmail, userModule
           <button onClick={discover} disabled={discovering || !cat} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg bg-brand text-white hover:opacity-90 disabled:opacity-50">
             {discovering ? <><Loader2 size={15} className="animate-spin" /> Recherche web…</> : <><Sparkles size={15} /> Découvrir (IA)</>}
           </button>
-          <button onClick={() => setAdding(a => !a)} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-bg"><Plus size={15} /> Ajouter</button>
+          <button onClick={() => setAdding(a => !a)} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-surface-2"><Plus size={15} /> Ajouter</button>
           {msg && <span className="text-sm">{msg}</span>}
         </div>
 
         {adding && (
           <div className="bg-surface border rounded-xl p-3 mb-4 grid sm:grid-cols-2 gap-2">
-            <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nom du fournisseur" className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
-            <input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="Email" className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
-            <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="Téléphone" className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
-            <input value={form.website} onChange={e => setForm({ ...form, website: e.target.value })} placeholder="Site web" className="bg-bg border rounded-lg px-3 py-2 text-sm text-ink" />
+            <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nom du fournisseur" className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
+            <input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="Email" className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
+            <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="Téléphone" className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
+            <input value={form.website} onChange={e => setForm({ ...form, website: e.target.value })} placeholder="Site web" className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" />
             <button onClick={addManual} disabled={!form.name.trim()} className="sm:col-span-2 text-sm px-3 py-2 rounded-lg bg-brand text-white disabled:opacity-50">Ajouter à « {cat} »</button>
           </div>
         )}
@@ -109,7 +109,7 @@ export default function MarcheClient({ userRole, userName, userEmail, userModule
           <h2 className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">Nos fournisseurs ({oursInCat.length})</h2>
           {oursInCat.length ? (
             <div className="flex flex-wrap gap-1.5">
-              {oursInCat.map(s => <span key={s.id} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-700">{s.name} · {eur(s.htva)}</span>)}
+              {oursInCat.map(s => <span key={s.id} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">{s.name} · {eur(s.htva)}</span>)}
             </div>
           ) : <p className="text-ink-muted text-sm">Aucun fournisseur classé dans cette catégorie (renseigne « ce qu'il fournit » dans le Répertoire).</p>}
         </div>

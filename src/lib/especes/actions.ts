@@ -14,6 +14,21 @@ import bcrypt from 'bcryptjs'
 import { createAdminClient } from '@/lib/supabase'
 import { getBusinessList, getBusinessText } from '@/lib/settings/business'
 import { encodeCashLine, scradaConfigured } from './scrada'
+import { copieLivreHoos, ecrireLivreHoos } from './hoos-caisse'
+
+// Caisse où s'encodent les espèces : Scrada tant qu'il est actif (copie dans HOOS), sinon HOOS seul, devenu la caisse
+// officielle le 01/12/2026 (Olivier). Sans l'un ni l'autre, rien ne s'encode.
+async function modeCaisse(): Promise<'scrada' | 'hoos' | null> {
+  if ((await getBusinessText('especes_scrada_actif').catch(() => 'non')).toLowerCase() === 'oui' && scradaConfigured()) return 'scrada'
+  if ((await getBusinessText('especes_hoos_caisse_actif').catch(() => 'non')).toLowerCase() === 'oui') return 'hoos'
+  return null
+}
+async function encoderEnCaisse(mode: 'scrada' | 'hoos', it: any, when: string, typeId: string): Promise<string | null> {
+  if (mode === 'hoos') return ecrireLivreHoos(it, when)
+  const id = await encodeCashLine(it, when, typeId)
+  await copieLivreHoos(it, when)   // double tenue tant que Scrada est actif : jamais bloquant
+  return id || null
+}
 import { sendPushToUsers } from '@/lib/push'
 
 const TZ = 'Europe/Brussels'
@@ -60,7 +75,7 @@ export async function adminAction(ids: number[], action: 'transfer' | 'request')
   const sb = createAdminClient()
   const now = new Date().toISOString()
   const patch = action === 'request' ? { status: 'requested', requested_at: now, next_show_at: null, updated_at: now } : { status: 'transferred', transferred_at: now, next_show_at: null, updated_at: now }
-  const { data } = await sb.from('cash_handover_items').update(patch).in('odoo_payment_id', ids).in('status', OPEN).select('odoo_payment_id')
+  const { data } = await sb.from('cash_handover_items').update(patch).in('odoo_payment_id', ids).in('status', OPEN).neq('journal', 'FOU1').select('odoo_payment_id')
   const n = (data || []).length
   // Momo n'a pas forcément VD Soft ouvert : notification sur ses deux comptes (Olivier 06/10/2026).
   // Un transfert hors 13 h–14 h est notifié par la tâche de 13 h (notifyMomoDue).
@@ -113,21 +128,60 @@ export async function momoRemind(ids: number[]) {
   }
 }
 
-/** Confirmation par PIN : sortie de la caisse du chauffeur, puis encodage Scrada (si activé). */
-export async function momoConfirm(userId: string, ids: number[], pin: string): Promise<{ ok: boolean; error?: string; confirmed?: number; encoded?: number; errors?: string[] }> {
+/** Code PIN VD Soft de l'utilisateur (5 essais faux par quart d'heure). */
+async function checkPin(userId: string, pin: string): Promise<string | null> {
   const sb = createAdminClient()
   const since = new Date(Date.now() - 15 * 60_000).toISOString()
   const { count } = await sb.from('especes_pin_failures').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('at', since)
-  if ((count || 0) >= 5) return { ok: false, error: 'Trop de codes faux : réessaie dans 15 minutes.' }
+  if ((count || 0) >= 5) return 'Trop de codes faux : réessaie dans 15 minutes.'
   const { data: me } = await sb.from('users').select('id, verify_pin_hash').eq('id', userId).single()
-  if (!me?.verify_pin_hash) return { ok: false, error: 'Aucun code PIN sur ce compte.' }
+  if (!me?.verify_pin_hash) return 'Aucun code PIN sur ce compte.'
   if (!/^\d{4}$/.test(String(pin)) || !(await bcrypt.compare(String(pin), me.verify_pin_hash))) {
     await sb.from('especes_pin_failures').insert({ user_id: userId })
-    return { ok: false, error: 'Code PIN incorrect : rien n’est confirmé.' }
+    return 'Code PIN incorrect : rien n’est confirmé.'
   }
+  return null
+}
+
+/** Caisse fourrière (Olivier 23/11/2026) : Olivier valide lui-même avec son code PIN, sans passer
+ *  par Momo. L'argent est déjà dans la caisse du bureau : pas de transfert de caisse chauffeur,
+ *  seulement l'encodage Scrada (« Validation Mobi du … ») et sa copie dans le livre HOOS. */
+export async function adminEncodeFourriere(userId: string, ids: number[], pin: string): Promise<{ ok: boolean; error?: string; confirmed?: number; encoded?: number; errors?: string[] }> {
+  const err = await checkPin(userId, pin)
+  if (err) return { ok: false, error: err }
+  const sb = createAdminClient()
+  const mode = await modeCaisse()
+  if (!mode) return { ok: false, error: 'L’encodage dans la caisse est coupé (réglages « Espèces »).' }
+  const typeId = mode === 'scrada' ? await getBusinessText('scrada_type_paiement_client') : ''
+  const { data: items } = await sb.from('cash_handover_items').select('*').in('odoo_payment_id', ids).eq('journal', 'FOU1').eq('status', 'pending')
+  const out = { ok: true, confirmed: 0, encoded: 0, errors: [] as string[] }
+  for (const it of items || []) {
+    const now = new Date().toISOString()
+    // « confirmed » d'abord : si Scrada échoue après avoir écrit, la ligne n'est jamais renvoyée
+    // en double (le rattrapage ignore les lignes en erreur, elles restent à vérifier à la main).
+    const { data: claimed } = await sb.from('cash_handover_items').update({ status: 'confirmed', confirmed_at: now, confirmed_by: userId, updated_at: now }).eq('odoo_payment_id', it.odoo_payment_id).eq('status', 'pending').select('odoo_payment_id')
+    if (!claimed?.length) continue
+    out.confirmed++
+    try {
+      const lineId = await encoderEnCaisse(mode, it, now, typeId)
+      await sb.from('cash_handover_items').update({ status: 'encoded', encoded_at: new Date().toISOString(), scrada_line_id: lineId || null, last_error: null }).eq('odoo_payment_id', it.odoo_payment_id)
+      out.encoded++
+    } catch (e: any) {
+      await sb.from('cash_handover_items').update({ last_error: String(e?.message || e).slice(0, 300) }).eq('odoo_payment_id', it.odoo_payment_id)
+      out.errors.push(`${it.payment_name} : caisse — ${e?.message || e}`)
+    }
+  }
+  return out
+}
+
+/** Confirmation par PIN : sortie de la caisse du chauffeur, puis encodage Scrada (si activé). */
+export async function momoConfirm(userId: string, ids: number[], pin: string): Promise<{ ok: boolean; error?: string; confirmed?: number; encoded?: number; errors?: string[] }> {
+  const pinErr = await checkPin(userId, pin)
+  if (pinErr) return { ok: false, error: pinErr }
+  const sb = createAdminClient()
   const receiver = await getBusinessText('especes_receveur_user_id')
-  const scradaOn = (await getBusinessText('especes_scrada_actif').catch(() => 'non')).toLowerCase() === 'oui' && scradaConfigured()
-  const typeId = scradaOn ? await getBusinessText('scrada_type_paiement_client') : ''
+  const mode = await modeCaisse()
+  const typeId = mode === 'scrada' ? await getBusinessText('scrada_type_paiement_client') : ''
   const { data: items } = await sb.from('cash_handover_items').select('*').in('odoo_payment_id', ids).in('status', ['requested', 'transferred'])
   const out = { ok: true, confirmed: 0, encoded: 0, errors: [] as string[] }
   for (const it of items || []) {
@@ -144,14 +198,14 @@ export async function momoConfirm(userId: string, ids: number[], pin: string): P
     await sb.from('cash_handover_items').update({ status: 'confirmed', confirmed_at: now, confirmed_by: userId, cash_transfer_id: transferId, next_show_at: null, updated_at: now }).eq('odoo_payment_id', it.odoo_payment_id)
     out.confirmed++
     // 2. Scrada (date du jour, « Validation Momo du … »).
-    if (scradaOn) {
+    if (mode) {
       try {
-        const lineId = await encodeCashLine(it, now, typeId)
+        const lineId = await encoderEnCaisse(mode, it, now, typeId)
         await sb.from('cash_handover_items').update({ status: 'encoded', encoded_at: new Date().toISOString(), scrada_line_id: lineId || null, last_error: null }).eq('odoo_payment_id', it.odoo_payment_id)
         out.encoded++
       } catch (e: any) {
         await sb.from('cash_handover_items').update({ last_error: String(e?.message || e).slice(0, 300) }).eq('odoo_payment_id', it.odoo_payment_id)
-        out.errors.push(`${it.payment_name} : Scrada — ${e?.message || e}`)
+        out.errors.push(`${it.payment_name} : caisse — ${e?.message || e}`)
       }
     }
   }
@@ -163,18 +217,18 @@ export async function momoConfirm(userId: string, ids: number[], pin: string): P
  *  échec peut avoir écrit quand même, elle reste à vérifier à la main (visible chez Olivier). */
 export async function encodeConfirmedBacklog(): Promise<{ encoded: number; errors: string[] }> {
   const out = { encoded: 0, errors: [] as string[] }
-  const on = (await getBusinessText('especes_scrada_actif').catch(() => 'non')).toLowerCase() === 'oui' && scradaConfigured()
-  if (!on) return out
+  const mode = await modeCaisse()
+  if (!mode) return out
   const sb = createAdminClient()
-  const typeId = await getBusinessText('scrada_type_paiement_client')
+  const typeId = mode === 'scrada' ? await getBusinessText('scrada_type_paiement_client') : ''
   const { data } = await sb.from('cash_handover_items').select('*').eq('status', 'confirmed').is('last_error', null).is('scrada_line_id', null).order('odoo_payment_id').limit(10)
   for (const it of data || []) {
     try {
-      const lineId = await encodeCashLine(it, it.confirmed_at, typeId)
+      const lineId = await encoderEnCaisse(mode, it, it.confirmed_at, typeId)
       await sb.from('cash_handover_items').update({ status: 'encoded', encoded_at: new Date().toISOString(), scrada_line_id: lineId || null, last_error: null }).eq('odoo_payment_id', it.odoo_payment_id).eq('status', 'confirmed')
       out.encoded++
     } catch (e: any) {
-      await sb.from('cash_handover_items').update({ last_error: `Scrada — ${String(e?.message || e).slice(0, 280)}` }).eq('odoo_payment_id', it.odoo_payment_id)
+      await sb.from('cash_handover_items').update({ last_error: `Caisse — ${String(e?.message || e).slice(0, 280)}` }).eq('odoo_payment_id', it.odoo_payment_id)
       out.errors.push(`${it.payment_name} : ${e?.message || e}`)
     }
   }

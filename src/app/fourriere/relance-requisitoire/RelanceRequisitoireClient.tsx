@@ -211,7 +211,7 @@ export default function RelanceRequisitoireClient({ initialItems, appUrl, embedd
   const inputCls = 'w-full bg-surface-2 border border-app rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand'
 
   return (
-    <div className={`${embedded ? '' : 'min-h-screen'} bg-surface max-w-5xl mx-auto flex flex-col`}>
+    <div className={`${embedded ? '' : 'min-h-screen'} bg-surface ${embedded && trierDelai ? 'w-full min-w-0' : 'max-w-5xl'} mx-auto flex flex-col`}>
       {!embedded && <div className="bg-surface-2 border-b border-app px-5 pt-12 pb-4">
         <div className="flex items-center gap-3">
           <Link href="/fourriere" className="w-10 h-10 flex items-center justify-center bg-surface-hover rounded-xl text-ink text-lg">←</Link>
@@ -242,13 +242,13 @@ export default function RelanceRequisitoireClient({ initialItems, appUrl, embedd
                 <div className="text-xs text-ink-muted">Un seul mail par policier : ses réquisitoires manquants + son espace de dépôt (il peut aussi s'attribuer une saisie sans policier).</div>
               </div>
             </div>
-            <div className="grid gap-1.5 sm:grid-cols-2">
+            <div className={`grid gap-1.5 sm:grid-cols-2 ${embedded && trierDelai ? '2xl:grid-cols-3' : ''}`}>
               {byOfficer.map(g => (
                 <div key={g.pid} className="flex items-center justify-between gap-2 bg-surface border border-app rounded-xl px-3 py-2">
                   <div className="min-w-0">
                     <div className="text-sm text-ink font-medium truncate">{g.name} <span className="text-ink-muted font-normal">· {g.items.length} véh.</span></div>
                     <div className="text-[11px] truncate">
-                      {g.email ? <span className="text-emerald-700">{g.email}</span> : <span className="text-amber-700">⚠️ contact Odoo sans email</span>}
+                      {g.email ? <span className="text-emerald-700">{g.email}</span> : <span className="text-amber-700">⚠️ contact dans l’ERP sans email</span>}
                       {officerFlash?.pid === g.pid && <span className={officerFlash.ok ? 'text-emerald-600' : 'text-critical'}> · {officerFlash.ok ? '✓' : '⚠'} {officerFlash.msg}</span>}
                     </div>
                   </div>
@@ -275,7 +275,7 @@ export default function RelanceRequisitoireClient({ initialItems, appUrl, embedd
         {visible.length === 0 ? (
           <p className="text-sm text-ink-muted italic py-8 text-center">{trierDelai && vueDelai === 'hors' ? 'Aucune saisie hors délai.' : 'Aucune saisie en attente de réquisitoire. 🎉'}</p>
         ) : (
-          <div className="space-y-2">
+          <div className={embedded && trierDelai ? 'grid grid-cols-[minmax(0,1fr)] xl:grid-cols-[repeat(2,minmax(0,1fr))] gap-2 items-start' : 'space-y-2'}>
             {visible.map(it => {
               const d = daysSince(it.parked_at || it.saisie_at)
               const lastD = daysSince(it.last_reminder_at)
@@ -295,8 +295,8 @@ export default function RelanceRequisitoireClient({ initialItems, appUrl, embedd
                         {it.officer_email
                           ? <span className="text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5" title={it.officer_email}>✅ email connu</span>
                           : it.officer_linked
-                            ? <span className="text-amber-700 bg-amber-50 rounded px-1.5 py-0.5">⚠️ contact Odoo sans email</span>
-                            : <span className="text-amber-700 bg-amber-50 rounded px-1.5 py-0.5">⚠️ policier non lié à Odoo</span>}
+                            ? <span className="text-amber-700 bg-amber-50 rounded px-1.5 py-0.5">⚠️ contact dans l’ERP sans email</span>
+                            : <span className="text-amber-700 bg-amber-50 rounded px-1.5 py-0.5">⚠️ policier non lié dans l’ERP</span>}
                         <button onClick={() => editing === it.id ? setEditing(null) : openEditor(it)}
                           className="text-brand hover:underline">{editing === it.id ? 'Fermer' : '✏️ Modifier'}</button>
                       </div>
@@ -310,7 +310,7 @@ export default function RelanceRequisitoireClient({ initialItems, appUrl, embedd
                             onPickPartner={(pid) => { if (pid != null) linkOfficer(it, pid) }}
                             companyId={it.zone_company_id} />
                           {!it.zone_company_id && (
-                            <p className="text-[11px] text-amber-600">Zone sans société Odoo liée — la recherche ne renverra rien, mais tu peux créer le contact ci-dessous.</p>
+                            <p className="text-[11px] text-amber-600">Zone sans société dans l’ERP liée — la recherche ne renverra rien, mais tu peux créer le contact ci-dessous.</p>
                           )}
                           <button onClick={() => { setShowCreate(s => !s); setForm(f => ({ ...f, name: draftName || f.name })) }}
                             className="text-xs text-brand hover:underline">＋ Ajouter un nouveau policier</button>
@@ -358,7 +358,7 @@ export default function RelanceRequisitoireClient({ initialItems, appUrl, embedd
                     <div className="flex flex-col gap-1.5 shrink-0">
                       <button onClick={() => sendRelance(it)} disabled={busy === it.id || !it.officer_email || it.stop}
                         className="px-3 py-1.5 bg-brand text-white rounded-xl text-xs font-semibold disabled:opacity-40"
-                        title={!it.officer_email ? 'Email policier inconnu (compléter le contact Odoo)' : 'Envoyer une relance au policier'}>
+                        title={!it.officer_email ? 'Email policier inconnu (compléter le contact dans l’ERP)' : 'Envoyer une relance au policier'}>
                         {busy === it.id ? '…' : it.reminder_count > 0 ? '↻ Relancer' : '✉ Envoyer relance'}
                       </button>
                       <button onClick={() => copyLink(it)} className="px-3 py-1.5 bg-surface border border-app rounded-xl text-xs text-ink-secondary">🔗 Copier le lien</button>

@@ -67,7 +67,14 @@ export function buildParcLabelZPL(data: ParcLabelData): string {
   const model = escapeZPL(data.model || '')
   const vin   = escapeZPL(data.vin || '')
   // Combine marque + modele sur une seule ligne ("Mazda 5", "BMW Serie 3").
-  const brandModel = [brand, model].filter(Boolean).join(' ')
+  const brandModel = [brand, model].filter(Boolean).join(' ').slice(0, 48)
+  // Une seule ligne de 240 points tient ~17 caractères en taille 26 : au-delà, la Zebra imprimait le surplus PAR-DESSUS
+  // la même ligne (« Land Rover Freelander » illisible, 2KKR811, Olivier 30/11/2026 ; une étiquette sur cinq). On serre
+  // les lettres jusqu'à 24 caractères, puis deux lignes plus petites (la place s'arrête à la plaque, y = 250).
+  const bmLen = brandModel.length
+  const [bmH, bmW, bmLines, bmY] = bmLen <= 16 ? [26, 26, 1, 210]
+    : bmLen <= 24 ? [24, Math.max(15, Math.floor(26 * 16 / bmLen)), 1, 212]
+    : [19, 16, 2, 208]
 
   // Olivier 2026-06-07 : plate longue ("SANS PLAQUE", "PAS DE PLAQUE", VIN
   // tronque...) deborde du Field Block 240 dots a 50pt. Adaptation :
@@ -79,14 +86,16 @@ export function buildParcLabelZPL(data: ParcLabelData): string {
   let rawPlate = escapeZPL(data.plate || '')
   // Detecte les placeholders "SANS PLAQUE" / "PAS DE PLAQUE" (case insensitive)
   // et les normalise pour avoir un affichage propre.
-  if (/^(sans|pas\s*de)\s+plaque$/i.test(rawPlate.trim())) {
+  if (/^(sans|pas\s*de)\s+plaques?$/i.test(rawPlate.trim())) {
     rawPlate = 'SANS PLAQUE'
   }
   const plate = rawPlate
   const plateLen = plate.length
+  // Au-delà de 12 caractères, la police se calcule pour tenir sur UNE ligne de 240 dots : avec ^FB…,1 un texte trop
+  // long ne passe pas à la ligne, il s'imprime PAR-DESSUS la même ligne (Agila « PAS DE PLAQUES », Olivier 02/12/2026).
   const plateFont = plateLen <= 8 ? 50
                   : plateLen <= 12 ? 36
-                  : 28
+                  : Math.max(16, Math.min(28, Math.floor(240 / (plateLen * 0.7))))
 
   // Coords (812x609 dots, paysage). QR XXL a gauche, colonne texte a droite.
   //
@@ -156,9 +165,9 @@ export function buildParcLabelZPL(data: ParcLabelData): string {
 ^FB240,3,0,L,0
 ^FD${motif}^FS
 
-^FO560,210
-^A0N,26,26
-^FB240,1,0,L,0
+^FO560,${bmY}
+^A0N,${bmH},${bmW}
+^FB240,${bmLines},0,L,0
 ^FD${brandModel}^FS
 
 ^FO560,250

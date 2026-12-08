@@ -55,7 +55,12 @@ import { cleanVin, isPlausibleVin } from '@/lib/mecano/vin'
 import { useSourceLabel } from '@/lib/missions/source-tags-client'
 import AddressSuggestions from '@/components/AddressSuggestions'
 import MamieJosiane, { etapeJosiane } from '@/components/mission/MamieJosiane'
+import { useEspaceChauffeur } from '@/components/theme/EspaceChauffeur'
+import BarreEtapes from '@/components/chauffeur/BarreEtapes'
+import PourToi from '@/components/chauffeur/PourToi'
+import MissionReussie from '@/components/chauffeur/MissionReussie'
 import PinInput from '@/components/ui/PinInput'
+import { matchDepot } from '@/lib/parc/relivraison-zone'
 
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
@@ -366,30 +371,22 @@ function Stepper({ status, onSite, loaded, isRem, isRel }: {
 // fixe (papier), trait noir fixe (encre). Independant du theme dark/light.
 
 // ─── AddrInput ────────────────────────────────────────────────────────────────
+// Suggestions Google en gros boutons sous le champ, pas le widget Autocomplete (iPhone : sa liste réagit mal au
+// toucher — Olivier 01/12/2026, Fred Bovy). Taper efface la position ; toucher une suggestion la pose.
 function AddrInput({ value, onChange, onPick, placeholder }: {
   value: string; onChange: (v: string) => void
   onPick: (addr: string, lat: number, lng: number) => void; placeholder?: string
 }) {
-  const ref = useRef<HTMLInputElement>(null); const ac = useRef<any>(null)
-  // Refs pour onChange/onPick : evite closure stale (listener cree une fois).
-  const onChangeRef = useRef(onChange); onChangeRef.current = onChange
-  const onPickRef   = useRef(onPick);   onPickRef.current   = onPick
-  useEffect(() => {
-    const init = () => {
-      if (!ref.current || !(window as any).google?.maps?.places || ac.current) return
-      ac.current = new (window as any).google.maps.places.Autocomplete(ref.current, { fields: ['name', 'formatted_address', 'geometry'] })
-      ac.current.addListener('place_changed', () => {
-        const p = ac.current.getPlace(); if (!p?.geometry) return
-        const a = p.name && p.formatted_address ? `${p.name}, ${p.formatted_address}` : (p.formatted_address || p.name || '')
-        onChangeRef.current(a); onPickRef.current(a, p.geometry.location.lat(), p.geometry.location.lng())
-      })
-    }
-    if ((window as any).google?.maps?.places) init()
-    else { const t = setInterval(() => { if ((window as any).google?.maps?.places) { init(); clearInterval(t) } }, 300); return () => clearInterval(t) }
-  }, [])
+  const [choisi, setChoisi] = useState(false)
   return (
-    <input ref={ref} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder || 'Adresse ou établissement…'}
-      className="w-full bg-surface border border focus:border-brand rounded-xl px-3 py-3 text-ink text-sm outline-none placeholder:text-ink-faint" />
+    <div className="space-y-2">
+      <input value={value} onChange={e => { setChoisi(false); onChange(e.target.value) }} placeholder={placeholder || 'Adresse ou établissement…'}
+        className="w-full bg-surface border border focus:border-brand rounded-xl px-3 py-3 text-ink text-sm outline-none placeholder:text-ink-faint" />
+      {!choisi && value.trim().length >= 4 && (
+        <AddressSuggestions text={value} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+          onPick={a => { setChoisi(true); onChange(a.label); onPick(a.label, a.lat, a.lng) }} />
+      )}
+    </div>
   )
 }
 
@@ -789,6 +786,19 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   const photosRef    = useRef<File[]>([]);   photosRef.current    = photos
   const photoUrlsRef = useRef<string[]>([]); photoUrlsRef.current = photoUrls
   const bgBusyRef    = useRef(false)
+  // Photos non envoyées gardées sur le téléphone, dans le stockage des gros fichiers (lib/photos/attente.ts) —
+  // 0AGB096, 28/11/2026 : l'ancienne copie (petit stockage, ≈ 5 Mo) échouait en silence dès la première photo et la
+  // page rechargée après « Véhicule chargé » les perdait. `gardePhotosRef` = dernière sauvegarde en cours : on l'attend
+  // avant tout rechargement de la page.
+  const PHOTOS_FILE = `mission:${M.id}`
+  const gardePhotosRef = useRef<Promise<void>>(Promise.resolve())
+  const photosPretesRef = useRef(false)
+  const reduitesRef = useRef(new WeakMap<File, Blob>())
+  const [photosNonGardees, setPhotosNonGardees] = useState(false)
+  /** Recharge la page APRÈS avoir gardé les photos pas encore envoyées (jamais de perte au rechargement). */
+  const recharger = (href?: string) => {
+    gardePhotosRef.current.catch(() => {}).finally(() => { if (href) window.location.href = href; else recharger() })
+  }
   const [sig, setSig]             = useState<string>('')
   const [disch, setDisch]         = useState<DischargeEntry[]>([])
   const [paid, setPaid]           = useState(false)
@@ -1002,7 +1012,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       }
       setSetAmtModalOpen(false)
       setSetAmtValue(''); setSetAmtPin(''); setSetAmtPinMode(false); setSetAmtNoPin(false)
-      window.location.reload()
+      recharger()
     } catch (e: any) {
       setErr(e.message || 'Erreur')
     } finally {
@@ -1160,8 +1170,9 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   // un modal une touche. On mémorise le dépôt visé le temps du choix.
   const [judicialPrompt,    setJudicialPrompt]    = useState<VrLoc | null>(null)
   // Emplacement de la clé à la mise en parc (Olivier 2026-06-18).
-  // Défaut « Dans le véhicule » (cas le plus fréquent).
-  const [keyLocation,       setKeyLocation]       = useState<string>('in_vehicle')
+  // Rien de coché d'office : le chauffeur DOIT choisir (Olivier 30/11/2026 : « il faut obliger le chauffeur à renseigner
+  // la clé ») — avant, « Dans le véhicule » était présélectionné et la règle ne bloquait jamais.
+  const [keyLocation,       setKeyLocation]       = useState<string>('')
 
   // Motif DPR (Deplacement Pour Rien)
   const [dprMotif,        setDprMotif]        = useState<DprMotifId | ''>('')
@@ -1351,6 +1362,20 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       setPreviews([...uploaded, ...pending])
       if (pending.length) setPhotos(pending.map((b64, i) => dataUrlToFile(b64, `restored-${Date.now()}-${i}.jpg`)))
     }
+    // Photos gardées dans le stockage durable (28/11/2026) : elles remplacent l'ancienne copie base64 si elles existent.
+    ;(async () => {
+      try {
+        const { lister } = await import('@/lib/photos/attente')
+        const gardees = await lister(PHOTOS_FILE)
+        if (gardees.length) {
+          const fichiers = gardees.map((g, i) => new File([g.blob], `garde-${g.at}-${i}.jpg`, { type: g.blob.type || 'image/jpeg' }))
+          fichiers.forEach((f, i) => reduitesRef.current.set(f, gardees[i].blob))
+          setPhotos(fichiers)
+          setPreviews([...uploaded, ...fichiers.map(f => URL.createObjectURL(f))])
+        }
+      } catch { /* stockage indisponible : on garde la copie base64 éventuelle */ }
+      finally { photosPretesRef.current = true; setPhotos(p => [...p]) }
+    })()
     if (d.sig)   setSig(d.sig)
     if (d.disch) setDisch(Array.isArray(d.disch) ? d.disch : d.disch ? [d.disch] : [])
     // ⚠️ L'ÉCRAN AUSSI SE MÉMORISE (Olivier 2026-08-21). L'app peut être fermée
@@ -1372,10 +1397,23 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   // Persiste en continu les photos NON envoyées (base64) dans le brouillon, pour
   // qu'elles ne soient jamais perdues (app tuée en arrière-plan pendant le trajet).
   // Garde : ne pas écrire avant la ré-hydratation (sinon on écraserait le draft).
+  // 28/11/2026 : dans le stockage des gros fichiers, photos réduites (l'ancienne copie base64 dépassait la place).
   useEffect(() => {
-    if (!hydratedRef.current) return
-    saveDraft({ pendingB64: previews.slice(photoUrls.length) })
-  }, [previews, photoUrls]) // eslint-disable-line
+    if (!photosPretesRef.current) return
+    const lot = [...photos]
+    gardePhotosRef.current = gardePhotosRef.current.catch(() => {}).then(async () => {
+      const { remplacer, reduire } = await import('@/lib/photos/attente')
+      const blobs: Blob[] = []
+      for (const f of lot) {
+        let b = reduitesRef.current.get(f)
+        if (!b) { b = await reduire(f); reduitesRef.current.set(f, b) }
+        blobs.push(b)
+      }
+      const ok = await remplacer(PHOTOS_FILE, blobs)
+      setPhotosNonGardees(!ok && lot.length > 0)
+      if (ok) saveDraft({ pendingB64: [] })   // l'ancienne copie n'est plus utile
+    })
+  }, [photos]) // eslint-disable-line
 
   // Décharge — flow type → champs dynamiques → signature
   const [dTypeKey, setDTypeKey] = useState<string>('')  // '' = ecran de selection
@@ -1713,7 +1751,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
         const __url = new URL(window.location.href)
         __url.searchParams.set('t', String(Date.now()))
         console.log(`[api] RELOAD URL=${__url.toString()}`)
-        window.location.href = __url.toString()
+        recharger(__url.toString())
       }
     } catch (e: any) {
       console.error(`[api] ERR action=${action}:`, e?.message || e)
@@ -1731,6 +1769,21 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
     }
     finally { setLoading(false) }
   }
+
+  // « En route » touché sur le tableau de bord chauffeur (Olivier 29/11/2026) : la fiche s'ouvre avec ?go=on_way et fait
+  // exactement ce que fait son propre bouton « En route » (choix du GPS / copilote), une seule fois.
+  const goOnWayFait = useRef(false)
+  useEffect(() => {
+    if (goOnWayFait.current || isReadOnly || M.status !== 'accepted') return
+    const u = new URL(window.location.href)
+    if (u.searchParams.get('go') !== 'on_way') return
+    goOnWayFait.current = true
+    u.searchParams.delete('go'); window.history.replaceState(null, '', u.toString())
+    if (!rel && M.incident_address) setCopilote('on_way')
+    else if (initNav) api('on_way')
+    else setShowNav(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [M.status])
 
   // ── API silencieuse (sans reload — pour réordonnement) ───────────────────
   const apiSilent = async (action: string, extra = {}) => {
@@ -1819,6 +1872,9 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
 
   // Modal "adresse de destination" (DSP→REM, SNC/SC REM client & REM dépôt).
   const [destPrompt, setDestPrompt] = useState<null | { kind: 'rem' | 'rem_client' | 'rem_depot' | 'rem_direct' | 'arrival' | 'park' }>(null)
+  // Arrivée à une destination qui est un de NOS dépôts : mise en parc ou destination finale ? Le chauffeur confirme
+  // (Olivier 03/12/2026, 10241471 : Fred a touché « Arrivé à destination · Rue Lefin 18 », la voiture n'est pas entrée au parc).
+  const [depotChoix, setDepotChoix] = useState(false)
   // Adresse de relivraison confirmée au moment de la mise en parc (dispatch REM).
   // null = « communiquée plus tard » → le serveur retombe sur la destination
   // pré-parc comme relivraison par défaut. Passée à doPark.
@@ -2043,7 +2099,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       {
         const __url = new URL(window.location.href)
         __url.searchParams.set('t', String(Date.now()))
-        window.location.href = __url.toString()
+        recharger(__url.toString())
       }
     } catch (e: any) { setErr(e.message || 'Erreur') }
     finally { setLoading(false) }
@@ -2064,9 +2120,11 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
     const destDisplay = dName && dAddr && !dAddr.toLowerCase().includes(dName.toLowerCase())
       ? `${dName}, ${dAddr}`
       : (dAddr || dName || '')
-    setDestAddr(destDisplay)
-    setDestLat(M.destination_lat ?? null)
-    setDestLng(M.destination_lng ?? null)
+    // Mise en parc : la destination est proposée comme adresse de relivraison, sauf si c'est notre dépôt.
+    const depotDest = kind === 'park' && matchDepot(destDisplay, vrLocs.map(v => v.address))
+    setDestAddr(depotDest ? '' : destDisplay)
+    setDestLat(depotDest ? null : (M.destination_lat ?? null))
+    setDestLng(depotDest ? null : (M.destination_lng ?? null))
     setDestPrompt({ kind })
   }
 
@@ -2106,7 +2164,12 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       await changeType('REM')   // recharge la fiche
     } else if (kind === 'arrival') {
       // Arrivée à destination d'un REM sans adresse : adresse enregistrée →
-      // on enchaîne sur l'écran de clôture.
+      // on enchaîne sur l'écran de clôture. Avec la clôture unifiée, c'est celle de
+      // l'assistance d'abord, comme pour un remorquage dont l'adresse était connue :
+      // sinon la mission se terminait chez nous sans rien envoyer à l'assistance
+      // (1CTN270, 27/11/2026 : restée « sur place » chez Touring).
+      if (!later && rem && !rel && matchDepot(destAddr, vrLocs.map(v => v.address))) { setDepotChoix(true); return }
+      if (flux2 && !rel) { setF2Outcome('delivered'); setF2Screen('close'); return }
       setCloseType('rem')
       setScreen('close')
     } else {
@@ -2129,7 +2192,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       if (!r.ok) throw new Error(j.error || 'Erreur')
       const __url = new URL(window.location.href)
       __url.searchParams.set('t', String(Date.now()))
-      window.location.href = __url.toString()
+      recharger(__url.toString())
     } catch (e: any) { setErr(e.message || 'Échec de la reclassification Siabis') }
     finally { setLoading(false) }
   }
@@ -2199,7 +2262,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       if (!r.ok) throw new Error(j.error || 'Erreur')
       const __url = new URL(window.location.href)
       __url.searchParams.set('t', String(Date.now()))
-      window.location.href = __url.toString()
+      recharger(__url.toString())
     } catch (e: any) { setErr(e.message || 'Échec du repassage sur l\'assistance d\'origine') }
     finally { setLoading(false) }
   }
@@ -2261,7 +2324,13 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       const compressed = await compressPhoto(f)
       formData.append('files', compressed, f.name.replace(/\.[^.]+$/, '.jpg'))
     }
-    const r = await fetch('/api/missions/photos-upload', { method: 'POST', body: formData })
+    // Réseau faible (Fred Bovy, 08/12/2026) : sans délai, une réponse perdue laissait l'envoi tourner sans fin.
+    // 60 s puis erreur ; pas de renvoi automatique ici (doublons), l'envoi de fond reprend au retour du réseau.
+    const ctrl = new AbortController()
+    const minuteur = setTimeout(() => ctrl.abort(), 60_000)
+    const r = await fetch('/api/missions/photos-upload', { method: 'POST', body: formData, signal: ctrl.signal })
+      .catch((e: any) => { throw new Error(e?.name === 'AbortError' ? t('common.slow_network') : (e?.message || t('common.slow_network'))) })
+      .finally(() => clearTimeout(minuteur))
     if (!r.ok) {
       const text = await r.text()
       throw new Error(text.startsWith('{') ? JSON.parse(text).error : `Erreur ${r.status}`)
@@ -2603,8 +2672,15 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       // Best-effort : ne bloque pas la clôture si le réseau échoue pile maintenant.
       // Les photos non envoyées restent dans le brouillon et repartent seules.
       let newUrls: string[] = []
-      try { newUrls = await uploadPhotos(photos) } catch { newUrls = [] }
+      let envoiRate = false
+      try { newUrls = await uploadPhotos(photos) } catch { newUrls = []; envoiRate = true }
       const allUrls = [...photoUrls, ...newUrls]
+      // Rapport client : les 4 photos doivent être ARRIVÉES, pas seulement prises. Une photo restée sur le téléphone
+      // (réseau) faisait répondre « 3 reçues » alors que l'écran en montrait 4 (Matthieu, 1DWI509, 04/12/2026).
+      if (reportNeeded && envoiRate && photos.length > 0 && allUrls.length < 4) {
+        setErr(t('close.photos_unsent', { n: photos.length }))
+        setLoading(false); bgFlush(); return
+      }
       // Garde-fou : au moins UNE photo prise (envoyée ou encore en file d'envoi).
       const capturedCount = photoUrls.length + photos.length
       if (closeType !== 'dpr' && capturedCount < 1) { setErr('Ajoutez au moins une photo'); setLoading(false); return }
@@ -2669,7 +2745,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   const reloadMission = () => {
     const __url = new URL(window.location.href)
     __url.searchParams.set('t', String(Date.now()))
-    window.location.href = __url.toString()
+    recharger(__url.toString())
   }
 
 
@@ -2706,6 +2782,21 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
     else { setCloseType('park'); setScreen('close') }
   }
 
+  // Choix à l'arrivée au dépôt : les deux gestes sont exactement ceux des boutons « Mise en parc » et
+  // « Arrivé à destination » de l'écran principal.
+  const destEstDepot = !!M.destination_address && matchDepot(M.destination_address, vrLocs.map(v => v.address))
+  const choixDepotParc = () => {
+    setDepotChoix(false)
+    if (!parkDepot) { const def = vrLocs.find(v => (v as any).is_default) || vrLocs[0]; if (def) setParkDepot(def) }
+    if (flux2) { quickPark().then(ok => { if (!ok) { setF2Outcome('park'); setF2Screen('close') } }); return }
+    if (isDispatchRem) { openDestPrompt('park') } else { setCloseType('park'); setScreen('close') }
+  }
+  const choixDepotFinal = () => {
+    setDepotChoix(false)
+    if (flux2 && !rel) { setF2Outcome('delivered'); setF2Screen('close'); return }
+    setCloseType(rel ? 'rel' : 'rem'); setScreen('close')
+  }
+
   // L'ancien parcours de clôture Touring côté chauffeur (écrans fin technique
   // dépôt 05, DSP fin 00, DSP→REM 02/03, clôture d'action de suivi) a été RETIRÉ
   // le 22/09/2026. Le flux 2 est actif pour tous les chauffeurs sur Touring
@@ -2718,6 +2809,8 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   // type, l'assistance et la commune ; le client, l'adresse, la plaque et la navigation s'ouvrent
   // à « Accepter ». S'il ne peut pas la faire, il la rend au dispatch avec un motif.
   const verrouille = M.status === 'assigned' && !isReadOnly && !!currentUserId && (M as any).assigned_to === currentUserId
+  // Espace chauffeur revu (Olivier 29/11/2026, chantier « Vice ») : préversion `chauffeur_v2` (Franck, Olivier, Mobi).
+  const { nouveautes } = useEspaceChauffeur()
   const sourceVerrou = useSourceLabel(M.source) || M.source || ''
   const [verrouNow, setVerrouNow] = useState(() => Date.now())
   const [refusEcran, setRefusEcran] = useState<null | 'motif' | 'envoi' | 'fait'>(null)
@@ -3145,6 +3238,9 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
               lecture seule — on n'ajoute ici que celles de la relivraison. */}
           {parentPhotos.length > 0 && <ParentPhotosStrip urls={parentPhotos} className="mb-1" />}
           {/* Aperçu des photos déjà prises */}
+          {photos.length > 0 && (
+            <p className="text-sm font-medium text-amber-500">{t('close.photos_sent_of', { sent: photoUrls.length, total: photoUrls.length + photos.length })}</p>
+          )}
           {previews.length > 0 && (
             <div className="grid grid-cols-3 gap-2 mb-3">
               {photoUrls.map((url, i) => (
@@ -3244,7 +3340,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
               après chaque prise (autosave + retries). On informe juste si un envoi
               est encore en cours, sans bloquer. Olivier 2026-07-25. */}
           {photos.length > 0 && (
-            <p className="text-center text-amber-500 text-sm font-medium">⏳ {photos.length} photo{photos.length > 1 ? 's' : ''} en cours d&apos;envoi… (automatique)</p>
+            <p className={`text-center text-sm font-medium ${photosNonGardees ? 'text-red-700' : 'text-amber-700'}`}>{photosNonGardees ? t('mission_detail.photos_non_gardees', { n: String(photos.length) }) : t('mission_detail.photos_en_attente', { n: String(photos.length) })}</p>
           )}
           {photos.length === 0 && previews.length > 0 && (
             <p className="text-center text-emerald-500 text-sm font-medium">✓ Toutes les photos sont enregistrées</p>
@@ -3862,6 +3958,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
                 <span className={`text-sm font-medium ${totPh >= minPh ? 'text-green-400' : closeType === 'dpr' ? 'text-ink-muted' : 'text-red-400'}`}>
                   {totPh} {totPh >= minPh ? '✓' : closeType === 'dpr' ? t('close.photos_opt') : reportNeeded ? t('close.report_photos_min') : t('close.photos_min')}
                 </span>
+                {photos.length > 0 && <span className="text-xs font-medium text-amber-500">{t('close.photos_pending', { n: photos.length })}</span>}
                 <span className="text-blue-400 text-xs">→</span>
               </span>
             </button>
@@ -4065,6 +4162,21 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   )
 
   // ── Mission terminee (to_invoice = cloturee, en attente facturation cote bureau) ──
+  if ((M.status === 'completed' || M.status === 'to_invoice') && nouveautes && !isReadOnly) return (
+    <MissionReussie missionId={M.id} client={M.client_name} plaque={plate(M.vehicle_plate)}>
+      {photosApresPaiementOuvert(M as any) && (
+        <PhotosApresPaiement missionId={M.id} completedAt={(M as any).completed_at}
+          amount={Number(M.payment_amount || 0)} mode={(M as any).payment_mode || null}
+          photos={Array.isArray((M as any).driver_photos) ? (M as any).driver_photos : []} />
+      )}
+      {isRemorquage(mType) && !!M.destination_address && !adresseComplete(M.destination_address)
+        && (!M.completed_at || Date.now() - Date.parse(M.completed_at) < 14 * 864e5) && (
+        <CompleterAdresseTerminee missionId={M.id} current={M.destination_address || null} />
+      )}
+      <button onClick={() => router.push('/mission')} className="w-full min-h-[52px] py-3 bg-brand hover:bg-brand-hover text-white rounded-2xl font-vice text-lg tracking-wide shadow-brand">{t('finished_missions.back')}</button>
+      <MamieJosiane step={josianeStep} missionId={M.id} onClose={() => setJosianeStep(null)} />
+    </MissionReussie>
+  )
   if (M.status === 'completed' || M.status === 'to_invoice') return (
     <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 px-4 py-12">
       <div className="w-16 h-16 bg-green-600/20 border border-green-500/30 rounded-full flex items-center justify-center text-3xl">✅</div>
@@ -4170,11 +4282,16 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
           <NumeroClientSam missionId={M.id} nomClient={M.client_name} onTrouve={tel => setM(m => ({ ...m, client_phone: tel } as any))} />
         )}
         {/* Stepper visuel : étapes du workflow chauffeur */}
-        <Stepper status={M.status} onSite={onSite} loaded={loaded} isRem={rem} isRel={rel} />
+        {nouveautes
+          ? <BarreEtapes status={M.status} onSite={onSite} loaded={loaded} isRem={rem} isRel={rel} />
+          : <Stepper status={M.status} onSite={onSite} loaded={loaded} isRem={rem} isRel={rel} />}
       </div>
 
       {/* Pointages faits sans réseau, envoyés au retour du réseau (28/10/2026) */}
       {!isReadOnly && <PointagesAttente missionId={M.id} onEnvoye={reloadMission} />}
+
+      {/* Pour toi (Olivier 29/11/2026) : instructions du dispatch et remarques de l'assistance, visibles toute la mission. */}
+      {nouveautes && <PourToi missionId={M.id} remarqueAssistance={M.remarks_general} className="mx-4 mt-3" />}
 
       {/* Geofence : suggestion « Sur place ? » quand arrivé + à l'arrêt > 4 min */}
       {geoSuggest && geoSuggest.kind === geoKind && (
@@ -4315,10 +4432,10 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
                   // Plus rien en pending → soit decision rendue, soit cancelled
                   // Force reload pour re-render proprement (la modal peut ne pas
                   // avoir le contexte si decision rendue avant subscription)
-                  window.location.reload()
+                  recharger()
                 }
               } catch {
-                window.location.reload()
+                recharger()
               }
             } else {
               (window as any).__derogTapTs = now
@@ -4517,7 +4634,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
               </div>
             )}
             <button
-              onClick={() => { setDerogResult(null); window.location.reload() }}
+              onClick={() => { setDerogResult(null); recharger() }}
               className="w-full py-3.5 bg-brand text-white font-semibold rounded-2xl text-sm"
             >
               OK
@@ -5265,7 +5382,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
         )}
 
         {/* Remarques */}
-        {M.remarks_general && (
+        {M.remarks_general && !nouveautes && (
           <div className="bg-surface border border rounded-2xl p-4">
             <p className="text-ink-muted text-xs uppercase tracking-widest font-medium mb-1">Remarques</p>
             <p className="text-ink text-sm">{M.remarks_general}</p>
@@ -5290,6 +5407,11 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
 
 
 
+        {photos.length > 0 && (
+          <p className={`text-sm rounded-xl px-3 py-2 border ${photosNonGardees ? 'bg-red-50 border-red-300 text-red-800' : 'bg-amber-50 border-amber-300 text-amber-900'}`}>
+            {photosNonGardees ? t('mission_detail.photos_non_gardees', { n: String(photos.length) }) : t('mission_detail.photos_en_attente', { n: String(photos.length) })}
+          </p>
+        )}
         {err && <p className="text-red-400 text-sm bg-red-500/10 rounded-xl px-3 py-2">⚠️ {err}<SignalerErreur message={err} where="action" missionId={M.id} /></p>}
       </div>
 
@@ -5316,7 +5438,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
           : 'Paiement complet. Tu peux maintenant finaliser la mission.'
 
         return (
-          <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
+          <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
             <div className="text-center px-2">
               <p className="text-amber-400 text-xs font-semibold uppercase tracking-wide">
                 ⏸ Mission en attente de paiement
@@ -5361,7 +5483,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
 
       {/* Boutons de pointage normaux (uniquement si pas en attente paiement) */}
       {!isReadOnly && !M.awaiting_payment && (
-        <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
+        <div data-bottom-bar className="fixed bottom-0 left-0 right-0 bg-surface backdrop-blur border-t border px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-2 z-30">
 
           {/* Siabis non couvert direct : rappel encaissement obligatoire avant
               clôture directe (la mise en parc reste possible sans payer). */}
@@ -5548,6 +5670,8 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
                   // Olivier 2026-06-24 : REM sans adresse de destination → on
                   // demande de l'encoder à l'arrivée avant de clôturer.
                   if (rem && !rel && !M.destination_address) { openDestPrompt('arrival'); return }
+                  // Destination = un de nos dépôts : mise en parc ou destination finale ? (Olivier 03/12/2026)
+                  if (rem && !rel && destEstDepot) { setDepotChoix(true); return }
                   // FLUX 2 : la jambe livraison se clôture aussi dans le flux unifié —
                   // on migre des SCÉNARIOS ENTIERS, pas des bouts (Olivier 2026-08-11).
                   if (flux2 && !rel) { setF2Outcome('delivered'); setF2Screen('close'); return }
@@ -5993,6 +6117,29 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
             )}
             <button onClick={() => { setDestPrompt(null); chooserPickedRef.current = false }} disabled={loading}
               className="w-full py-2 text-ink-muted text-sm disabled:opacity-50"><T k="close.cancel" /></button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Arrivée à notre dépôt : mise en parc ou destination finale ? ─────── */}
+      {depotChoix && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-end" role="dialog" aria-modal="true" aria-label={t('mission_detail.depot_choice_title')}>
+          <div className="bg-surface w-full rounded-t-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start gap-3">
+              <h2 className="text-ink font-semibold text-lg">{t('mission_detail.depot_choice_title')}</h2>
+              <button onClick={() => setDepotChoix(false)} aria-label={t('close.cancel')} className="min-h-[44px] min-w-[44px] text-ink-muted text-2xl">×</button>
+            </div>
+            <p className="text-ink-muted text-sm">{t('mission_detail.depot_choice_text')}</p>
+            <button onClick={choixDepotParc} disabled={loading}
+              className="w-full py-4 px-4 bg-amber-500 disabled:opacity-50 text-ink font-bold rounded-2xl text-base text-left">
+              <T k="mission_detail.btn_park" />
+              <span className="block text-xs font-normal opacity-80 mt-0.5"><T k="mission_detail.depot_choice_park_sub" /></span>
+            </button>
+            <button onClick={choixDepotFinal} disabled={loading}
+              className="w-full py-4 px-4 bg-green-600 disabled:opacity-50 text-white font-bold rounded-2xl text-base text-left">
+              🏁 <T k="mission_detail.depot_choice_final" />
+              <span className="block text-xs font-normal opacity-90 mt-0.5"><T k="mission_detail.depot_choice_final_sub" /></span>
+            </button>
           </div>
         </div>
       )}

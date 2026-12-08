@@ -268,7 +268,7 @@ export default function RelancesClient({ session }: { session: Session }) {
 
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <p className="text-sm text-ink-muted">
-            Factures Odoo échues, regroupées par client, prêtes à être relancées.
+            Factures échues, regroupées par client, prêtes à être relancées.
           </p>
           {groups && (
             <div className="text-sm text-ink-muted whitespace-nowrap">

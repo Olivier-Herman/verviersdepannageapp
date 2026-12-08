@@ -45,7 +45,26 @@ async function handleGET(req: Request) {
     let missionFiling: any = null
     try { const { fileAcceptedMissionMails } = await import('@/lib/mail-agent/mission-filing'); const r = await fileAcceptedMissionMails(createAdminClient()); missionFiling = { missions: r.missions, moved: r.moved.length, skipped: r.skipped.length } }
     catch (e: any) { missionFiling = { error: e?.message || String(e) } }
-    return NextResponse.json({ ok: true, ...scan, settle, missionFiling })
+    // Olivier 30/11/2026 : les mails qui citent la plaque, le n° de dossier ou le n° de PV s'attachent à la fiche
+    // (Contacts, appels et interactions). Depuis le dernier passage réussi (3 h minimum, 7 jours au plus) ;
+    // un mail déjà rattaché ne l'est pas deux fois. Le résultat est gardé pour être vu à l'écran en cas d'échec.
+    let mailsFiches: any = null
+    try {
+      const { data: mode } = await sb.from('app_settings').select('value').eq('key', 'mails_fiches_mode').maybeSingle()
+      let brut: any = String(mode?.value ?? 'on'); try { brut = JSON.parse(brut) } catch { /* texte simple */ }
+      const actif = String(brut).trim().toLowerCase() !== 'off'
+      if (actif) {
+        const { data: der } = await sb.from('app_settings').select('value').eq('key', 'mails_fiches_dernier_passage').maybeSingle()
+        let derAt = 0; try { derAt = Date.parse(JSON.parse(String(der?.value || '{}')).ok_at) || 0 } catch { /* jamais passé */ }
+        const heures = Math.min(168, Math.max(3, derAt ? Math.ceil((Date.now() - derAt) / 3_600_000) + 1 : 3))
+        const { rattacherMailsAuxFiches } = await import('@/lib/mail-agent/mails-fiches')
+        const r = await rattacherMailsAuxFiches(sb, { heures })
+        mailsFiches = { heures, lus: r.lus, mails: r.mails, rattaches: r.ecrits, erreur: r.erreur || null }
+        const valeur = { ...mailsFiches, at: new Date().toISOString(), ok_at: r.erreur ? (derAt ? new Date(derAt).toISOString() : null) : new Date().toISOString() }
+        await sb.from('app_settings').upsert({ key: 'mails_fiches_dernier_passage', value: JSON.stringify(valeur) }, { onConflict: 'key' }).then(() => {}, () => {})
+      }
+    } catch (e: any) { mailsFiches = { error: e?.message || String(e) } }
+    return NextResponse.json({ ok: true, ...scan, settle, missionFiling, mailsFiches })
   } catch (err: any) {
     console.error('[cron mail-agent] KO:', err?.message)
     return NextResponse.json({ error: err?.message || 'Erreur' }, { status: 500 })

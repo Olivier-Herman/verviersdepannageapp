@@ -142,7 +142,7 @@ export default function RequisitoiresClient(props: {
   }
 
   const body = (
-        <div className={`p-4 lg:p-6 space-y-4 max-w-5xl mx-auto ${props.embedded ? 'pt-2' : 'ambient-fade-up'}`}>
+        <div className={`p-4 lg:p-6 space-y-4 ${props.habille ? 'w-full min-w-0' : 'max-w-5xl'} mx-auto ${props.embedded ? 'pt-2' : 'ambient-fade-up'}`}>
 
           <div className="flex items-center justify-between flex-wrap gap-3">
             {!props.embedded && <div className="flex items-center gap-2">
@@ -190,7 +190,7 @@ export default function RequisitoiresClient(props: {
               Aucun réquisitoire {tab === 'pending' ? 'à rattacher' : 'dans cette catégorie'}.
             </div>
           ) : (
-            <div className={props.habille ? 'grid grid-cols-[minmax(0,1fr)] 2xl:grid-cols-[repeat(2,minmax(0,1fr))] gap-4 items-start' : 'space-y-4'}>
+            <div className={props.habille ? `grid grid-cols-[minmax(0,1fr)] ${items.length > 1 ? '2xl:grid-cols-[repeat(2,minmax(0,1fr))]' : ''} gap-4 items-start` : 'space-y-4'}>
               {items.map(item => <RequisitoireCard key={item.id} habille={!!props.habille} item={item} onAttach={attach} onIgnore={ignore} onCreateFiche={createFiche} onRequalify={requalify} onDelete={del} />)}
             </div>
           )}
@@ -206,9 +206,9 @@ export default function RequisitoiresClient(props: {
 
 function ConfidenceBadge({ c }: { c: string | null }) {
   const map: Record<string, string> = {
-    high: 'bg-green-100 text-green-800',
-    low:  'bg-amber-100 text-amber-800',
-    none: 'bg-gray-100 text-gray-700',
+    high: 'bg-green-100 dark:bg-green-500/15 text-green-800 dark:text-green-200',
+    low:  'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
+    none: 'bg-gray-100 dark:bg-gray-500/15 text-gray-700 dark:text-gray-300',
   }
   const label: Record<string, string> = { high: 'Correspondance forte', low: 'À vérifier', none: 'Aucune correspondance' }
   const k = c || 'none'
@@ -260,7 +260,7 @@ function RequisitoireCard({ item, onAttach, onIgnore, onCreateFiche, onRequalify
       {/* Entête mail */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <span className={`inline-block mb-1 text-xs font-bold px-2 py-0.5 rounded-full ${isLevee ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}>
+          <span className={`inline-block mb-1 text-xs font-bold px-2 py-0.5 rounded-full ${isLevee ? 'bg-purple-100 dark:bg-purple-500/15 text-purple-800 dark:text-purple-200' : 'bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-200'}`}>
             {isLevee ? '🔓 Levée de saisie' : '📋 Réquisitoire'}
           </span>
           <div className="text-sm font-semibold text-ink truncate">{item.subject || '(sans objet)'}</div>
@@ -289,7 +289,7 @@ function RequisitoireCard({ item, onAttach, onIgnore, onCreateFiche, onRequalify
       )}
 
       {item.status === 'to_verify' && (
-        <div className="text-sm bg-amber-100 text-amber-800 rounded-xl px-3 py-2">
+        <div className="text-sm bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 rounded-xl px-3 py-2">
           ⚠ Ni plaque ni VIN exploitables lus dans le document — à vérifier manuellement (ouvre l'aperçu et rattache à la bonne fiche).
         </div>
       )}
@@ -320,29 +320,29 @@ function RequisitoireCard({ item, onAttach, onIgnore, onCreateFiche, onRequalify
       {isActionable && (
         <div className="space-y-2">
           {isLevee && (
-            <div className="flex items-end gap-3 flex-wrap bg-purple-50 border border-purple-200 rounded-xl p-3">
-              <label className="text-xs text-purple-900">
+            <div className="flex items-end gap-3 flex-wrap bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/40 rounded-xl p-3">
+              <label className="text-xs text-purple-900 dark:text-purple-200">
                 <span className="block font-semibold mb-1">Date de levée *</span>
                 <input type="date" value={lvDate || ''} onChange={e => setLvDate(e.target.value)}
-                  className="bg-white border rounded-md px-2 py-1 text-sm text-ink" />
+                  className="bg-white dark:bg-surface border rounded-md px-2 py-1 text-sm text-ink" />
               </label>
-              <label className="text-xs text-purple-900">
+              <label className="text-xs text-purple-900 dark:text-purple-200">
                 <span className="block font-semibold mb-1">Type</span>
                 <select value={lvType} onChange={e => setLvType(e.target.value as any)}
-                  className="bg-white border rounded-md px-2 py-1 text-sm text-ink">
+                  className="bg-white dark:bg-surface border rounded-md px-2 py-1 text-sm text-ink">
                   <option value="definitive">Définitive</option>
                   <option value="temporaire">Temporaire</option>
                 </select>
               </label>
-              <span className="text-xs text-purple-800 pb-1">La date pilote le gardiennage — vérifie-la avant de lever.</span>
+              <span className="text-xs text-purple-800 dark:text-purple-200 pb-1">La date pilote le gardiennage — vérifie-la avant de lever.</span>
             </div>
           )}
-          {raison && <div className="text-sm bg-sky-50 border border-sky-200 text-sky-900 rounded-xl px-3 py-2"><b>Pourquoi pas rattaché seul :</b> {raison}</div>}
+          {raison && <div className="text-sm bg-sky-50 border border-sky-200 text-sky-900 dark:bg-sky-500/10 dark:border-sky-500/30 dark:text-sky-200 rounded-xl px-3 py-2"><b>Pourquoi pas rattaché seul :</b> {raison}</div>}
           <div className="text-xs font-semibold text-ink-secondary uppercase tracking-wide">{habille && item.candidates.length ? 'Fiche proposée' : 'Fiches proposées'}</div>
           {item.candidates.length === 0 ? (
             <div className="text-sm text-ink-faint">Aucune fiche ne correspond automatiquement. Rattache manuellement ci-dessous.</div>
           ) : montres.map((c, ci) => (
-            <div key={c.mission_id} className={`flex items-center justify-between gap-3 border rounded-xl px-3 py-2 flex-wrap ${habille && ci === 0 ? 'border-emerald-300 bg-emerald-50/60' : ''}`}>
+            <div key={c.mission_id} className={`flex items-center justify-between gap-3 border rounded-xl px-3 py-2 flex-wrap ${habille && ci === 0 ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-500/10' : ''}`}>
               <div className="min-w-0 text-sm">
                 <span className="font-semibold text-ink">Fiche {c.mission_number || c.mission_id.slice(0, 8)}</span>
                 <span className="text-ink-secondary"> · {c.vehicle_plate || '—'} · {[c.vehicle_brand, c.vehicle_model].filter(Boolean).join(' ') || '—'}</span>
@@ -386,7 +386,7 @@ function RequisitoireCard({ item, onAttach, onIgnore, onCreateFiche, onRequalify
       )}
 
       {item.status === 'attached' && item.matched_mission_id && (
-        <div className="text-sm text-green-700 flex items-center gap-1"><Check size={14} /> Rattaché à une fiche</div>
+        <div className="text-sm text-green-700 dark:text-green-300 flex items-center gap-1"><Check size={14} /> Rattaché à une fiche</div>
       )}
 
       {/* Non-réquisitoire : requalifier (l'IA a mal classé) ou ignorer définitivement. */}
@@ -423,10 +423,10 @@ function RequisitoireCard({ item, onAttach, onIgnore, onCreateFiche, onRequalify
 
 function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | null }) {
   return (
-    <div className="flex items-center gap-1.5 min-w-0">
-      <span className="text-ink-faint shrink-0">{icon}</span>
+    <div className="flex items-start gap-1.5 min-w-0">
+      <span className="text-ink-faint shrink-0 mt-0.5">{icon}</span>
       <span className="text-ink-faint shrink-0">{label} :</span>
-      <span className="text-ink font-medium truncate">{value || '—'}</span>
+      <span className="text-ink font-medium break-words min-w-0">{value || '—'}</span>
     </div>
   )
 }

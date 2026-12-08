@@ -1,9 +1,11 @@
 'use client'
 
+import { estSaisie, levee as leveeSaisie } from '@/lib/parc/etat-sortie'
 import ContratAssistance from '@/components/missions/ContratAssistance'
 import { SNC_SUPPLEMENTS, normSupplements } from '@/lib/snc/supplements'
 import SamConversations from '@/components/sam/SamConversations'
 import RaisonForcage from '@/components/missions/RaisonForcage'
+import ClotureTouringBureau from '@/components/missions/ClotureTouringBureau'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import EtapeVrVab from '@/components/mission/EtapeVrVab'
 import { useRouter }   from 'next/navigation'
@@ -30,6 +32,7 @@ import DriverRouteCard from '@/components/dispatch/DriverRouteCard'
 import MergeMissionButton from '@/components/dispatch/MergeMissionButton'
 import CancelMissionButton from '@/components/missions/CancelMissionButton'
 import RelivraisonModalButton from '@/components/missions/RelivraisonModalButton'
+import { AttentePaiementFiche } from '@/components/dispatch/RelAttentePaiement'
 import AllianzCompleteButton from '@/components/missions/AllianzCompleteButton'
 import AbandonVehiculeButton from '@/components/missions/AbandonVehiculeButton'
 import MettreEnVenteButton   from '@/components/missions/MettreEnVenteButton'
@@ -63,6 +66,7 @@ import Flux2ClosureCard from '@/components/dispatch/Flux2ClosureCard'
 import PointagesCard from '@/components/dispatch/PointagesCard'
 import { useGardiennageRegimeLabels } from '@/lib/tarifs/gardiennage-labels-client'
 import PinInput from '@/components/ui/PinInput'
+import AppelsFiche from '@/components/appels/AppelsFiche'
 
 const sb = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -479,6 +483,9 @@ function ForceParkModal({ missionId, currentDepotId, currentZone, onClose, onDon
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error,   setError]   = useState<string | null>(null)
+  // Remorquage Touring jamais clôturé par le chauffeur : le serveur demande le motif de la panne (28/11/2026).
+  const [motifs,   setMotifs]   = useState<Array<{ key: string; label: string; icon?: string }>>([])
+  const [motifKey, setMotifKey] = useState<string>('')
 
   useEffect(() => {
     fetch('/api/parc/zones-and-depots')
@@ -510,10 +517,12 @@ function ForceParkModal({ missionId, currentDepotId, currentZone, onClose, onDon
           // Zone optionnelle : null si dépôt sans zones (uniquement Pepinster
           // a des zones aujourd hui ; les autres entrepots deposent sans zone).
           parc_zone_key:   zoneKey || null,
+          ...(motifKey ? { touring_motif: motifKey } : {}),
           ...extra,
         }),
       })
       const j = await r.json()
+      if (r.status === 409 && j.motif_required) { setMotifs(j.motifs || []); setError(null); setSubmitting(false); return }
       // Une relivraison existe déjà : on le PROPOSE au dispatch au lieu de refuser (Olivier 09/09/2026).
       if (r.status === 409 && j.rel_exists && j.rel) {
         const n = j.rel.mission_number ?? ''
@@ -590,6 +599,18 @@ function ForceParkModal({ missionId, currentDepotId, currentZone, onClose, onDon
               </div>
             </div>
 
+            {motifs.length > 0 && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-3">
+                <label className="block text-amber-900 text-xs font-bold mb-1">Motif de la panne (demandé par Touring)</label>
+                <p className="text-amber-800 text-[11px] mb-2">Le chauffeur n’a pas clôturé cette mission : choisis le motif, il servira à clôturer la relivraison chez Touring.</p>
+                <select value={motifKey} onChange={e => setMotifKey(e.target.value)}
+                  className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2.5 text-amber-900 text-sm min-h-[44px]">
+                  <option value="">— Choisir le motif —</option>
+                  {motifs.map(x => <option key={x.key} value={x.key}>{x.icon ? `${x.icon} ` : ''}{x.label}</option>)}
+                </select>
+              </div>
+            )}
+
             {error && <p className="text-critical text-xs">⚠ {error}</p>}
 
             <div className="flex gap-2 pt-2">
@@ -597,7 +618,7 @@ function ForceParkModal({ missionId, currentDepotId, currentZone, onClose, onDon
                 className="flex-1 py-2.5 bg-surface-2 border text-ink-secondary rounded-xl text-sm font-medium">
                 Annuler
               </button>
-              <button onClick={() => submit()} disabled={submitting || !depotId}
+              <button onClick={() => submit()} disabled={submitting || !depotId || (motifs.length > 0 && !motifKey)}
                 className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white rounded-xl text-sm font-bold">
                 {submitting ? '⏳ ...' : 'Mettre en Parc'}
               </button>
@@ -609,7 +630,7 @@ function ForceParkModal({ missionId, currentDepotId, currentZone, onClose, onDon
   )
 }
 
-function PrintLabelButton({ missionId }: { missionId: string }) {
+export function PrintLabelButton({ missionId, compact }: { missionId: string; compact?: boolean }) {
   const [loading, setLoading] = useState(false)
   const [status,  setStatus]  = useState<'idle' | 'ok' | 'error'>('idle')
   const [error,   setError]   = useState<string | null>(null)
@@ -628,6 +649,17 @@ function PrintLabelButton({ missionId }: { missionId: string }) {
     } finally { setLoading(false) }
   }
 
+  // Version compacte (bloc « Au parc » du dossier revu) : un bouton de la même hauteur que « Transférer de zone ».
+  if (compact) return (
+    <div className="min-w-0">
+      <button type="button" onClick={doPrint} disabled={loading}
+        className="w-full h-12 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2">
+        {loading ? '⏳ Impression…' : '🖨️ Imprimer l\'étiquette'}
+      </button>
+      {status === 'ok'    && <p className="text-success text-xs mt-1 text-center">✅ Étiquette envoyée à l&apos;imprimante</p>}
+      {status === 'error' && <p className="text-critical text-xs mt-1 text-center">⚠ {error}</p>}
+    </div>
+  )
   return (
     <div className="bg-surface border rounded-2xl p-4 hover:border-brand/30 transition md-card-enter">
       <button
@@ -869,6 +901,7 @@ export default function MissionDetailClient({
   parcZoneType = null,
   embed = false,
   dossierView = false,
+  sansCommun = false,
   restitutionV2 = false,
   reportClient = null,
 }: {
@@ -889,12 +922,16 @@ export default function MissionDetailClient({
   parcZoneType?: string | null
   embed?: boolean
   dossierView?: boolean   // l'utilisateur a la Vue dossier (D15 : la facture partielle y est remplacée)
+  /** Bureau revu (29/11/2026) : ce qui est commun au dossier est affiché au niveau du dossier, pas dans la fiche d'un bloc. */
+  sansCommun?: boolean
   restitutionV2?: boolean // restitution unifiée (pilote, Olivier 28/09/2026)
   reportClient?: string | null // rapport d'intervention joint à la facture (EBAC, Centracar — 29/09/2026)
 }) {
   const [forceScen, setForceScen] = useState(false)   // choix du scénario Siabis au forçage (01/11/2026)
   const [forceRaison, setForceRaison] = useState(false)
   const [forcingRaison, setForcingRaison] = useState(false)
+  // Mission Touring jamais clôturée chez eux : issue + motif demandés au bureau avant de forcer (28/11/2026).
+  const [forceTouring, setForceTouring] = useState<null | { raison: string; motifs_dsp: any[]; motifs_rem: any[]; motifs_dpr: any[] }>(null)
   // Audit dispatch B8 (08/09/2026) : chaque router.refresh() de la fiche signale
   // aussi « cette fiche a changé » aux lignes dépliées / dossiers qui l'embarquent.
   const nextRouter = useRouter()
@@ -1847,6 +1884,8 @@ export default function MissionDetailClient({
   // Convertit la virgule en point au moment de la saisie pour que Number()
   // fonctionne (en BE on tape '490,50' alors que JS attend '490.50').
   // A utiliser pour special_tarif_htva, amount_to_collect, amount_guaranteed.
+  // Tarif spécial saisi en TVAC : le texte tapé est gardé tel quel pendant la saisie (Olivier 30/11/2026).
+  const [tarifTvacSaisi, setTarifTvacSaisi] = useState<string | null>(null)
   const fNum = (k: keyof typeof form) => (v: string) => {
     const normalized = v.replace(',', '.')
     setForm(prev => ({ ...prev, [k]: normalized }))
@@ -2155,7 +2194,7 @@ export default function MissionDetailClient({
     router.refresh()
   }
 
-  // Créer Helpdesk ticket + FSM Task dans Odoo
+  // Relier le véhicule du parc ERP (plus de ticket ni de tâche depuis le 08/12/2026)
   const createOdooFsmDossier = async () => {
     setLoadingOdoo(true)
     setOdooError(null)
@@ -2182,8 +2221,10 @@ export default function MissionDetailClient({
         })
       })
       const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || `Erreur ${res.status}`)
       if (data.ticketUrl) setOdooTicketUrl(data.ticketUrl)
       if (data.taskUrl)   setOdooTaskUrl(data.taskUrl)
+      if (data.vehicleId) setOdooVehicleId(data.vehicleId)
     } catch (e: any) {
       setOdooError(e.message)
     } finally {
@@ -2947,8 +2988,9 @@ export default function MissionDetailClient({
 
         {/* Bandeau "Levée de saisie non confirmée" — Olivier 2026-06-14 : remonté
             en alerte en haut de fiche (était enfoui dans le bloc Restituer). */}
-        {status === 'parked' && ['police_saisie', 'police_rodeo'].includes(initialMission.source)
-          && !(initialMission as any).police_levee_saisie_ok && (
+        {/* Règle unique (src/lib/parc/etat-sortie.ts, 29/11/2026) : la levée de l'encadré « Saisie » compte aussi. */}
+        {status === 'parked' && estSaisie(initialMission as any)
+          && !leveeSaisie(initialMission as any).presente && (
           <div className="px-4 lg:px-8 pt-4">
             <div className="border-2 rounded-xl p-4 flex items-start gap-3 bg-rose-50 border-rose-500">
               <span className="text-2xl">📋</span>
@@ -3170,7 +3212,7 @@ export default function MissionDetailClient({
 
               {/* Bloc Police (zone + agent) — au-dessus de Véhicule/Intervention.
                   Olivier 2026-06-14 : agent en autocomplete des contacts de la
-                  société Odoo de la zone. */}
+                  société dans l’ERP de la zone. */}
               {(form.source || initialMission.source || '').startsWith('police_') && (
                 <div className="relative z-30 bg-surface border rounded-2xl p-5 hover:border-brand/30 transition md-card-enter space-y-3">
                   <h2 className="text-ink font-semibold text-sm flex items-center gap-2"><span>🚓</span> Police</h2>
@@ -3725,27 +3767,42 @@ export default function MissionDetailClient({
                     Pas visible cote chauffeur (pas un encaissement client). */}
                 <div className={`mt-4 border-2 rounded-xl p-3 ${
                   form.special_tarif_htva && Number(form.special_tarif_htva) > 0
-                    ? 'border-amber-500 bg-amber-50'
-                    : 'border-dashed border-amber-300 bg-amber-50/30'
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/10'
+                    : 'border-dashed border-amber-300 bg-amber-50/30 dark:border-amber-500/50 dark:bg-amber-500/5'
                 }`}>
-                  <Field label={
-                    <span className="flex items-center gap-2">
-                      <span className="text-amber-700 text-base">⚡</span>
-                      <span className="text-amber-900 font-semibold">Tarif spécial HTVA (écrase le calcul)</span>
-                    </span>
-                  }>
-                    <Input
-                      value={form.special_tarif_htva}
-                      onChange={fNum('special_tarif_htva')}
-                      placeholder="Ex: 250.00"
-                    />
-                  </Field>
-                  <p className="text-amber-900 text-xs mt-2">
-                    À utiliser uniquement si tu as convenu d&apos;un prix spécifique avec le client / l&apos;assistance.
+                  <p className="flex items-center gap-2 text-sm mb-2">
+                    <span className="text-amber-700 dark:text-amber-300 text-base">⚡</span>
+                    <span className="text-amber-900 dark:text-amber-100 font-semibold">Tarif spécial (écrase le calcul)</span>
+                  </p>
+                  {/* Saisie en HTVA ou en TVAC (Olivier 30/11/2026) : le TVAC donne le HTVA = TVAC / 1,21 sur 4 décimales, pour
+                      que la facture retombe exactement sur le prix convenu. */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Prix HTVA">
+                      <Input
+                        value={form.special_tarif_htva}
+                        onChange={v => { setTarifTvacSaisi(null); fNum('special_tarif_htva')(v) }}
+                        placeholder="Ex: 250.00"
+                      />
+                    </Field>
+                    <Field label="ou prix TVAC">
+                      <Input
+                        value={tarifTvacSaisi ?? (form.special_tarif_htva && Number(form.special_tarif_htva) > 0 ? (Math.round(Number(form.special_tarif_htva) * 1.21 * 100) / 100).toFixed(2) : '')}
+                        onChange={v => {
+                          const t = v.replace(',', '.')
+                          setTarifTvacSaisi(t)
+                          const n = Number(t)
+                          fNum('special_tarif_htva')(t.trim() === '' ? '' : Number.isFinite(n) && n > 0 ? String(Math.round((n / 1.21) * 10000) / 10000) : form.special_tarif_htva)
+                        }}
+                        placeholder="Ex: 302.50"
+                      />
+                    </Field>
+                  </div>
+                  <p className="text-amber-900 dark:text-amber-200/90 text-xs mt-2">
+                    À utiliser uniquement si tu as convenu d&apos;un prix spécifique avec le client / l&apos;assistance. Remplis l&apos;un des deux champs, l&apos;autre se calcule.
                   </p>
                   {form.special_tarif_htva && Number(form.special_tarif_htva) > 0 && (
-                    <p className="text-amber-900 text-xs mt-1 font-semibold">
-                      🔔 Le tarif spécial est ACTIF — {Number(form.special_tarif_htva).toFixed(2)} € HTVA sera facturé.
+                    <p className="text-amber-900 dark:text-amber-100 text-xs mt-1 font-semibold">
+                      🔔 Le tarif spécial est ACTIF — {Number(form.special_tarif_htva).toFixed(2)} € HTVA ({(Math.round(Number(form.special_tarif_htva) * 1.21 * 100) / 100).toFixed(2)} € TVAC) sera facturé.
                     </p>
                   )}
                 </div>
@@ -4096,13 +4153,16 @@ export default function MissionDetailClient({
               />
 
               {/* Contacts & interactions (répertoire + visites/appels/notes) */}
-              <FicheContactsPanel missionId={initialMission.id} />
+              {!sansCommun && <FicheContactsPanel missionId={initialMission.id} />}
+
+              {/* Appels Teams rattachés à la fiche (Olivier 24/11/2026) : rien tant qu'aucun appel n'est lié. */}
+              {!sansCommun && <AppelsFiche missionId={initialMission.id} />}
 
               {/* Échange du chauffeur avec Sam / Sonic sur cette mission (Olivier 03/10/2026). */}
               <SamConversations missionId={initialMission.id} showDriver />
 
               {/* Historique — Olivier 2026-06-14 : placé sous les Remarques */}
-              {logs.length > 0 && (
+              {!sansCommun && logs.length > 0 && (
                 <div className="bg-surface border rounded-2xl p-5 hover:border-brand/30 transition md-card-enter">
                   <h3 className="text-ink-muted text-xs font-medium uppercase tracking-wide mb-3">Historique <span className="text-ink-faint normal-case">({logs.length})</span></h3>
                   {/* Historique COMPLET (suivi de la fiche) — Olivier 2026-08-06 : ne
@@ -4214,10 +4274,13 @@ export default function MissionDetailClient({
                   currentLng={(initialMission as any).redelivery_lng ?? null}
                   gmKey={googleMapsKey}
                   parentSource={initialMission.source}
+                  currentReprise={(initialMission as any).redelivery_source ?? null}
+                  currentConsignes={(initialMission as any).redelivery_driver_comments ?? null}
+                  currentTarifHtva={(initialMission as any).redelivery_imposed_htva ?? null}
                   onDone={() => router.refresh()}
                   saisieWarning={
-                    ['police_saisie', 'police_rodeo'].includes(initialMission.source)
-                    && !(initialMission as any).police_levee_saisie_ok
+                    estSaisie(initialMission as any)
+                    && !leveeSaisie(initialMission as any).presente
                   }
                 />
               )}
@@ -4270,12 +4333,12 @@ export default function MissionDetailClient({
                   (historique consultable, clic = détail complet). Lecture eID /
                   ajout / suppression uniquement quand le véhicule est en parc.
                   Olivier 2026-08-08 ; persistance 2026-08-11. */}
-              <VisitorsPanel
+              {!sansCommun && <VisitorsPanel
                 missionId={initialMission.id}
                 plate={(initialMission as any).vehicle_plate}
                 screenKey="facturation"
                 canManage={status === 'parked'}
-              />
+              />}
 
               {/* Bouton Restituer — Olivier 2026-06-14 : remonté en haut du bloc
                   droit (permuté avec l'impression d'étiquette). Visible pour
@@ -4284,7 +4347,7 @@ export default function MissionDetailClient({
               {/* Contrôle de sortie — épave Police Accident vue par un expert :
                   checklist bloquante (chemin, bon Informex, identité, CMR,
                   attestation signée). Reste consultable après la sortie. */}
-              {initialMission.source === 'police_accident' && (
+              {!sansCommun && initialMission.source === 'police_accident' && (
                 <ExitControlPanel
                   missionId={initialMission.id}
                   status={status}
@@ -4314,7 +4377,7 @@ export default function MissionDetailClient({
                     </div>
                   )}
                   {/* Restituer et facturer — réservé à l'équipe facturation.
-                      Recherche/création client Odoo, passe la mission à facturer
+                      Recherche/création client, passe la mission à facturer
                       puis bascule sur le module Facturation. Olivier 2026-06-14. */}
                   {(userModules.includes('facturation') || ['admin', 'superadmin'].includes(userRole)) && (
                     <button
@@ -4329,8 +4392,7 @@ export default function MissionDetailClient({
                     onClick={() => {
                       if (exitBlocked) { setShowExitProcedure(true); return }
                       const src = initialMission.source
-                      const isSaisie = ['police_saisie', 'police_rodeo'].includes(src)
-                      const leveeManquante = isSaisie && !(initialMission as any).police_levee_saisie_ok
+                      const leveeManquante = estSaisie(initialMission as any) && !leveeSaisie(initialMission as any).presente
                       // Warning saisie : confirmer la levee
                       if (leveeManquante) {
                         if (!confirm('⚠ SAISIE\n\nLa levée de saisie est-elle bien confirmée (documents reçus du Parquet/Police) ?\n\nSi non, ne PAS restituer le véhicule.')) return
@@ -4370,7 +4432,9 @@ export default function MissionDetailClient({
 
               {/* Panneau Saisie (réquisitoire / levée de saisie / Domaine) —
                   Olivier 2026-06-14 : remonté en haut du bloc droit. */}
-              {(['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source) || parcZoneType === 'saisie') && (
+              {/* Dans le dossier revu, la saisie est commune (bloc « Police et saisie ») : pas de 2e panneau par bloc, qui
+                  lirait la fiche de parc (sans motif ni réquisitoire) — Olivier 30/11/2026. */}
+              {!sansCommun && (['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source) || parcZoneType === 'saisie') && (
                 <SaisiePanel
                   mission={initialMission as any}
                   forceSaisie={parcZoneType === 'saisie' && !['police_saisie', 'police_mg', 'police_rodeo', 'police_avp'].includes(initialMission.source)}
@@ -4397,7 +4461,7 @@ export default function MissionDetailClient({
 
               {/* Avance de fonds — Olivier 2026-06-01 : permet a un dispatcher
                   (ou admin) d enregistrer une avance liee a cette mission. La
-                  facture sera ajoutee au devis Odoo lors de la facturation. */}
+                  facture sera ajoutee au devis lors de la facturation. */}
               <a
                 href={`/avance-fonds?mission_id=${initialMission.id}&plate=${encodeURIComponent(initialMission.vehicle_plate || '')}&brand=${encodeURIComponent(initialMission.vehicle_brand || '')}&model=${encodeURIComponent(initialMission.vehicle_model || '')}&mission_ref=${encodeURIComponent(initialMission.dossier_number || initialMission.external_id || '')}`}
                 className="block w-full py-3 bg-indigo-50 border-2 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100 text-indigo-900 rounded-2xl text-sm font-bold text-center transition md-card-enter"
@@ -4468,10 +4532,16 @@ export default function MissionDetailClient({
                 {/* Statut dispatching → save (modif possible) + indication + Annuler */}
                 {status === 'dispatching' && (
                   <>
+                    {/* Relivraison en attente du paiement du client (Olivier 08/12/2026). */}
+                    {(initialMission as any).attente_paiement_at ? null : (
                     <div className="text-center py-2">
                       <span className="text-info font-semibold text-sm">📡 En attente d'assignation</span>
                       <p className="text-ink-muted text-xs mt-1">Clique « Choisir un chauffeur » plus haut pour assigner</p>
                     </div>
+                    )}
+                    <AttentePaiementFiche missionId={initialMission.id} depuisIso={(initialMission as any).attente_paiement_at || null}
+                      estRel={String((initialMission as any).mission_type || '').toUpperCase() === 'REL' || String((initialMission as any).incident_type || '') === 'relivraison' || !!(initialMission as any).parent_mission_id}
+                      onDone={() => router.refresh()} />
                     <button
                       onClick={handleRefuse}
                       disabled={loadingRefuse}
@@ -4549,8 +4619,24 @@ export default function MissionDetailClient({
                             headers: { 'Content-Type': 'application/json' },
                             body:    JSON.stringify({ status: 'to_invoice', raison }),
                           })
-                          if (!r.ok) { const j = await r.json().catch(() => ({})); if (j.scenario_required) { setForceRaison(false); setForceScen(true); return } alert(j.error || 'Clôture refusée'); return }
+                          if (!r.ok) { const j = await r.json().catch(() => ({})); if (j.touring_cloture_required) { setForceRaison(false); setForceTouring({ raison, motifs_dsp: j.motifs_dsp || [], motifs_rem: j.motifs_rem || [], motifs_dpr: j.motifs_dpr || [] }); return } if (j.scenario_required) { setForceRaison(false); setForceScen(true); return } alert(j.error || 'Clôture refusée'); return }
                           setForceRaison(false)
+                          setStatus('to_invoice')
+                          setM(prev => ({ ...prev, status: 'to_invoice', completed_at: new Date().toISOString() } as any))
+                          router.refresh()
+                        } catch (e: any) { alert('Erreur : ' + e.message) } finally { setForcingRaison(false) }
+                      }} />}
+                    {forceTouring && <ClotureTouringBureau busy={forcingRaison} motifsDsp={forceTouring.motifs_dsp} motifsRem={forceTouring.motifs_rem} motifsDpr={forceTouring.motifs_dpr}
+                      onAnnuler={() => setForceTouring(null)} onChoix={async (choix) => {
+                        setForcingRaison(true)
+                        try {
+                          const r = await fetch(`/api/missions/${initialMission.id}/force-status`, {
+                            method:  'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body:    JSON.stringify({ status: 'to_invoice', raison: forceTouring.raison, touring_cloture: choix }),
+                          })
+                          if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || 'Clôture refusée'); return }
+                          setForceTouring(null)
                           setStatus('to_invoice')
                           setM(prev => ({ ...prev, status: 'to_invoice', completed_at: new Date().toISOString() } as any))
                           router.refresh()
@@ -4656,7 +4742,7 @@ export default function MissionDetailClient({
                     className="min-h-[44px] inline-flex items-center rounded-xl border border-amber-500 bg-white px-3 text-sm font-semibold text-amber-900">Voir le rapport</a>
                 </div>
               )}
-              <ScanDocumentsCard missionId={M.id} />
+              {!sansCommun && <ScanDocumentsCard missionId={M.id} />}
               {!!(initialMission as any).vab_vr && <VrContratBureau missionId={M.id} />}
 
               {/* Kilométrage intégré au bloc Lieu/Destination (Olivier 2026-06-14). */}
@@ -4680,7 +4766,7 @@ export default function MissionDetailClient({
 
               {/* Imprimer étiquette parc — Olivier 2026-06-14 : permuté vers le bas
                   (était en haut du bloc droit, échangé avec le bouton Restituer). */}
-              {(status === 'parked' || (initialMission as any).parc_zone_key) &&
+              {!sansCommun && (status === 'parked' || (initialMission as any).parc_zone_key) &&
                 (userModules.includes('fourriere') || ['admin', 'superadmin'].includes(userRole)) && (
                 <PrintLabelButton missionId={initialMission.id} />
               )}
@@ -4707,28 +4793,32 @@ export default function MissionDetailClient({
                 </div>
               )}
 
-              {/* Bouton dossier Odoo FSM */}
+              {/* Véhicule ERP — plus de ticket ni de tâche depuis le 08/12/2026 (Olivier) : seul le véhicule du parc ERP est
+                  relié. Les anciennes missions gardent le lien vers leur ticket. */}
               <div className="bg-surface border rounded-2xl p-5 hover:border-brand/30 transition md-card-enter">
-                <h3 className="text-ink-muted text-xs font-medium uppercase tracking-wide mb-3">Dossier ERP</h3>
-                {odooTicketUrl ? (
-                  <a href={odooTicketUrl} target="_blank" rel="noopener noreferrer"
-                    className="block w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium text-center transition">
-                    🔗 Ouvrir le dossier Odoo ↗
+                <h3 className="text-ink-muted text-xs font-medium uppercase tracking-wide mb-3">Véhicule dans l’ERP</h3>
+                {odooTicketUrl || odooVehicleId ? (
+                  <a href={odooTicketUrl || `https://verviers-depannage.odoo.com/web#id=${odooVehicleId}&model=fleet.vehicle&view_type=form`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="block w-full min-h-[44px] py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium text-center transition">
+                    🔗 Ouvrir dans Odoo ↗
                   </a>
                 ) : loadingOdoo ? (
-                  <div className="text-ink-muted text-sm text-center py-2">⏳ Création du dossier ERP…</div>
+                  <div className="text-ink-muted text-sm text-center py-2">⏳ Liaison du véhicule…</div>
                 ) : odooError ? (
                   <div className="space-y-2">
                     <p className="text-critical text-xs">{odooError}</p>
                     <button onClick={createOdooFsmDossier}
-                      className="w-full py-2 bg-purple-soft border border-purple text-purple rounded-xl text-xs">
+                      className="w-full min-h-[44px] py-2 bg-purple-soft border border-purple text-purple rounded-xl text-xs">
                       🔄 Réessayer
                     </button>
                   </div>
+                ) : !form.vehicle_plate ? (
+                  <p className="text-ink-muted text-xs">Le véhicule sera relié dès que la plaque est connue.</p>
                 ) : (
                   <button onClick={createOdooFsmDossier}
-                    className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium transition">
-                    📋 Créer le dossier ERP
+                    className="w-full min-h-[44px] py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium transition">
+                    🚗 Relier le véhicule
                   </button>
                 )}
               </div>
@@ -5083,7 +5173,7 @@ function DuplicateMissionButton({ missionId }: { missionId: string }) {
   )
 }
 
-function TransferParcModal({
+export function TransferParcModal({
   missionId,
   currentZoneKey,
   onClose,

@@ -86,6 +86,7 @@ export async function GET(req: Request) {
       .from('incoming_missions')
       .select('id', { count: 'exact', head: true })
       .in('status', URGENT_STATUSES)
+      .is('attente_paiement_at', null)   // relivraison en attente du paiement : rien à attribuer (08/12/2026)
     dispatcher_pending_count = count || 0
 
     // Top 20 (au lieu de 5) ordonnees par recu en premier (plus urgentes).
@@ -95,6 +96,7 @@ export async function GET(req: Request) {
       .from('incoming_missions')
       .select(MISSION_FIELDS)
       .in('status', URGENT_STATUSES)
+      .is('attente_paiement_at', null)   // relivraison en attente du paiement : rien à attribuer (08/12/2026)
       .order('received_at', { ascending: true, nullsFirst: false })
       .limit(20)
     dispatcher_top = ((data || []) as unknown) as WatchMissionLite[]

@@ -11,6 +11,7 @@ import { readOffline } from '@/lib/missions/offline'
 import { plateOrVinTail }       from '@/lib/plate'
 import { FOURRIERE_TYPE_TO_SOURCE, PREFIX_BY_TYPE, zoneForType } from '@/lib/missions/police-mapping'
 import { getDefaultParcZone } from '@/lib/missions/parc-default'
+import { lireInterrupteurTowsoft } from '@/lib/towsoft-interrupteur'
 
 export const maxDuration = 60
 
@@ -100,9 +101,11 @@ export async function POST(req: Request) {
     .eq('email', user.email)
     .maybeSingle()
 
-  if (!dbUser?.towsoft_name) {
-    return NextResponse.json({ error: "Profil TowSoft non configuré. Contactez l'administrateur." }, { status: 400 })
+  if (!dbUser) {
+    return NextResponse.json({ error: "Utilisateur inconnu. Contactez l'administrateur." }, { status: 400 })
   }
+  // TowSoft n'est plus utilisé (08/12/2026) : le nom TowSoft du chauffeur n'est plus obligatoire.
+  const nomChauffeur = dbUser.towsoft_name || dbUser.name || ''
 
   const isAssistance = type === 'assistance'
   const assistanceConfig = isAssistance ? ASSISTANCE_COMPANY[company] : null
@@ -172,7 +175,9 @@ export async function POST(req: Request) {
   // (recherche/historique) reste inchangée. Réversible en 1 clic (/admin/dispatch).
   const { data: tsSetting } = await supabase
     .from('app_settings').select('value').eq('key', 'towsoft_create').maybeSingle()
-  const towsoftEnabled = (tsSetting?.value as any)?.enabled !== false   // défaut = activé
+  // app_settings.value est du TEXTE JSON : sans JSON.parse, « enabled » était toujours lu « activé » (08/12/2026).
+  // Olivier 08/12/2026 : TowSoft n'est plus utilisé → interrupteur coupé (réglage towsoft_create).
+  const towsoftEnabled = lireInterrupteurTowsoft(tsSetting?.value)
 
   // Sauvegarder dans la queue
   const { data: queueEntry, error: queueError } = await supabase
@@ -187,7 +192,7 @@ export async function POST(req: Request) {
       owner_last:    ownerLastName,
       owner_phone:   ownerPhone,
       remarks,
-      driver_name:   dbUser.towsoft_name,
+      driver_name:   nomChauffeur,
       parc:          parcValue,
       motif:         motifValue,
       status:        towsoftEnabled ? 'pending' : 'skipped',
@@ -248,50 +253,25 @@ export async function POST(req: Request) {
   // le numéro de dossier TowSoft afin que la fiche TowSoft pointe vers son ticket Odoo.
   // Appel Prive : VD Soft = source de verite (cf. [[project-helpdesk-ticket-obsolete]]).
   // On saute la creation du ticket Helpdesk Odoo pour ce type.
-  let odooTicketId: number | null = null
-  if (type === 'appel_prive') {
-    console.log('[TowSoft] appel_prive: skip ticket Helpdesk Odoo (VD Soft source verite)')
-  } else {
-  try {
-    const { createHelpdeskTicket } = await import('@/lib/odoo-fsm')
-    const result = await createHelpdeskTicket({
-      supabaseId:        queueEntry.id,
-      dossierNumber:     dossierNumber || queueEntry.id,
-      source:            isAssistance ? `ASSISTANCE_${(company || '').toUpperCase()}` : type.toUpperCase(),
-      clientName:        [ownerFirstName, ownerLastName].filter(Boolean).join(' ') || 'Inconnu',
-      odooPartner:       isAssistance ? 'Assistance Dépannage' : undefined,
-      vehiclePlate:      plate || '',
-      vehicleBrand:      brand || '',
-      vehicleModel:      model || '',
-      vehicleVin:        vin || '',
-      city:              location || '',
-      dateIntervention:  date || '',
-      missionType:       isAssistance ? (interventionType === 'rem_parc' ? 'rem_parc' : 'dsp') : type,
-      tagIds:            odoTags,
-      description:       odooDescription,
-      teamId:            12,
-      // Missions police créées par chauffeur : ticket directement à l'étape "Résolu" (id 4).
-      // Missions assistance : étape par défaut (workflow normal continue côté dispatch).
-      stageId:           isAssistance ? undefined : 4,
-      noteEtiquette:     type === 'avp' ? (() => {
-        // AVP note = "AVP " + (date d enlevement + 60 jours)
-        // Apres cette date, le vehicule est eligible a la destruction (accord Ville).
-        const parts = (date || '').split('-')
-        if (parts.length === 3) {
-          const d = new Date(parseInt(parts[2]), parseInt(parts[1])-1, parseInt(parts[0]))
-          d.setDate(d.getDate() + 60)  // exactement +60 jours
-          const pad = (n: number) => String(n).padStart(2,'0')
-          return 'AVP ' + pad(d.getDate()) + '-' + pad(d.getMonth()+1) + '-' + d.getFullYear()
-        }
-        return 'AVP'
-      })() : undefined,
-    })
-    odooTicketId = result.ticketId
-    console.log('[TowSoft] Helpdesk Odoo créé:', odooTicketId)
-    await supabase.from('towsoft_queue').update({ odoo_ticket_id: odooTicketId }).eq('id', queueEntry.id)
-  } catch (e) {
-    console.error('[TowSoft] Helpdesk Odoo échec:', e)
+  // Olivier 08/12/2026 : plus de ticket ERP par fiche police (152/mois, jamais relus). On garde UNIQUEMENT le véhicule
+  // du parc ERP (recherche ou création + état), et le n° de dossier (ACC-…, SAISIE-…) vient d'un compteur VD Soft
+  // (next_police_dossier, à partir de 9000, au-dessus de tous les n° de ticket déjà utilisés). Appel privé : pas de n°.
+  const odooTicketId: number | null = null
+  let odooVehicleId: number | null = null
+  let policeDossierSeq: number | null = null
+  if (type !== 'appel_prive') {
+    const { data: seq, error: seqErr } = await supabase.rpc('next_police_dossier')
+    if (seqErr) console.error('[towsoft/create] compteur dossier police KO :', seqErr.message)
+    else policeDossierSeq = Number(seq)
   }
+  if (plate) {
+    try {
+      const { findOrCreateFsmVehicle, updateVehicleState, FLEET_STATES } = await import('@/lib/odoo-fsm')
+      odooVehicleId = await findOrCreateFsmVehicle({ licensePlate: plate, brandName: brand || '', modelName: model || '', vin: vin || '' }) || null
+      if (odooVehicleId) await updateVehicleState(odooVehicleId, type === 'mal_garee' ? FLEET_STATES.mal_garee : FLEET_STATES.intervention_en_cours)
+    } catch (e: any) {
+      console.error('[towsoft/create] véhicule ERP non relié (non bloquant) :', e?.message || e)
+    }
   }
 
   // 1bis. INSERT incoming_missions pour les missions fourriere (parc VD Soft).
@@ -383,7 +363,8 @@ export async function POST(req: Request) {
       .from('incoming_missions')
       .insert({
         external_id:        `${prefix}-${queueEntry.id.slice(0, 8)}`,
-        dossier_number:     odooTicketId ? `${prefix}-${odooTicketId}` : null,
+        dossier_number:     policeDossierSeq ? `${prefix}-${policeDossierSeq}` : null,
+        odoo_vehicle_id:    odooVehicleId,
         source:             vdSource,
         // mission_type : Mal Garee deplacement_paye = trajet_vide (DPR) car pas
         // de chargement effectif. Sinon SNC/Prive selon logique dediee, defaut remorquage.
@@ -594,7 +575,7 @@ export async function POST(req: Request) {
               owner_phone:       ownerPhone || '',
               remarks:           remarksClean || '',
               photo_urls:        photoUrls || [],
-              driver_name:       dbUser.towsoft_name,
+              driver_name:       nomChauffeur,
               parc:              parcValue,
               motif:             motifValue,
             }),

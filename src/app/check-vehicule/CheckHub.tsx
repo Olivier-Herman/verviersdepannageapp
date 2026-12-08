@@ -18,7 +18,7 @@ export default function CheckHub() {
       </Link>
       {d?.viewer && <Link href="/check-vehicule/anomalies" className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 min-h-[64px]">
         <span className="text-2xl">🛠️</span>
-        <span className="flex-1"><span className="block font-bold text-ink">Anomalies à traiter</span><span className="block text-sm text-ink-muted">Par camion, la plus grave en premier · « Corrigé » prévient le chauffeur</span></span>
+        <span className="flex-1"><span className="block font-bold text-ink">{t('truck_check.todo')}</span><span className="block text-sm text-ink-muted">{t('truck_check.todo_sub')}</span></span>
         {d.openCount > 0 && <span className="rounded-full bg-critical text-white text-sm font-bold px-3 py-1">{d.openCount}</span>}
       </Link>}
       {d?.recent?.length > 0 && <section className="rounded-2xl border border-border bg-surface p-3">

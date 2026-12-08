@@ -27,7 +27,7 @@ interface Vehicle {
   state_id:         number | null
   zone_code:        string | null
   officer?:         string | null   // policier requérant (appels police)
-  officer_partner_id?: number | null // contact Odoo lié (sélecteur)
+  officer_partner_id?: number | null // contact dans l’ERP lié (sélecteur)
   police_zone?:     string | null
   zone_label:       string | null
   parc_row_number:  number | null
@@ -252,6 +252,12 @@ export default function FourriereClient({ userRole, userName, userEmail, userMod
               <ScanLine size={14} />
               Contrôle aléatoire
             </Link>
+            <Link href="/dispatch/epaves"
+              className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm transition"
+              title="Abandons et mises en épave : CPR ou Axel">
+              <Trash2 size={14} />
+              Épaves à décider
+            </Link>
             <Link href="/fourriere/releve"
               className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-surface-hover border rounded-xl text-ink-secondary hover:text-ink text-sm transition"
               title="Véhicules sans étiquette : recherche fiche, Towsoft, mails, ERP puis décision">
@@ -349,7 +355,7 @@ export default function FourriereClient({ userRole, userName, userEmail, userMod
         {loading ? (
           <div className="bg-surface border rounded-2xl p-10 text-center text-ink-muted text-sm">
             <RefreshCw size={24} className="mx-auto animate-spin mb-3 text-brand" />
-            Chargement depuis Odoo…
+            Chargement…
           </div>
         ) : depotZoneKeys && depotZoneKeys.length === 0 ? (
           <div className="bg-surface border rounded-2xl p-10 text-center">
@@ -431,7 +437,7 @@ export default function FourriereClient({ userRole, userName, userEmail, userMod
                           {v.odoo_url && (
                             <a href={v.odoo_url} target="_blank" rel="noreferrer"
                               className="p-1.5 text-ink-faint hover:text-brand transition rounded"
-                              title="Voir fiche Odoo (référence)">
+                              title="Voir la fiche dans l’ERP (référence)">
                               <ExternalLink size={14} />
                             </a>
                           )}

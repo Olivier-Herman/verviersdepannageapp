@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter }           from 'next/navigation'
 import { createClient }        from '@supabase/supabase-js'
+import { useT }                from '@/lib/i18n/I18nProvider'
 
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
@@ -30,17 +31,18 @@ function fmtSource(s: string | null): string {
   return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
-function fmtAge(iso: string, now: number): string {
+function fmtAge(iso: string, now: number, t: (k: string, p?: Record<string, string | number>) => string): string {
   const ageMin = Math.floor((now - new Date(iso).getTime()) / 60000)
-  if (ageMin <= 0) return "à l'instant"
-  if (ageMin === 1) return "il y a 1 min"
-  return `il y a ${ageMin} min`
+  if (ageMin <= 0) return t('self_service.just_now')
+  if (ageMin === 1) return t('self_service.min_1')
+  return t('self_service.min_n', { n: ageMin })
 }
 
 export default function SelfServiceClient({ initialMissions, currentUserId, freshMinutes }: { initialMissions: Mission[]; currentUserId: string; freshMinutes: number }) {
   // Fenêtre d'affichage = réglage métier (momo_market_fresh_minutes), passé par la page.
   const FRESH_MINUTES = freshMinutes
   const router = useRouter()
+  const { t } = useT()
   const [missions, setMissions] = useState<Mission[]>(initialMissions)
   const [now, setNow]           = useState<number>(Date.now())
   const [busyId, setBusyId]     = useState<string | null>(null)
@@ -91,11 +93,11 @@ export default function SelfServiceClient({ initialMissions, currentUserId, fres
     try {
       const res = await fetch(`/api/missions/${id}/claim`, { method: 'POST' })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Erreur')
+      if (!res.ok) throw new Error(data.error || t('self_service.err_generic'))
       // Mission prise → redirect vers la fiche
       router.replace(`/mission/${id}`)
     } catch (e: any) {
-      setError(e?.message || 'Erreur')
+      setError(e?.message || t('self_service.err_generic'))
       setMissions(prev => prev.filter(x => x.id !== id))  // probablement deja prise par autre
     } finally { setBusyId(null) }
   }
@@ -105,11 +107,11 @@ export default function SelfServiceClient({ initialMissions, currentUserId, fres
       <div>
         <h1 className="text-ink font-bold text-xl">🛒 Momo Market</h1>
         <p className="text-ink-muted text-sm mt-1">
-          Missions fraîches sur l&apos;étal — arrivées dans les <strong>{FRESH_MINUTES} dernières minutes</strong>, non encore attribuées.
-          Clique sur « Je la prends » pour te l&apos;assigner.
+          {t('self_service.intro_1')} <strong>{t('self_service.intro_minutes', { n: FRESH_MINUTES })}</strong>{t('self_service.intro_2')}
+          {t('self_service.intro_3')}
         </p>
         <p className="text-ink-faint text-xs mt-1">
-          ⚠️ Si le dispatch t&apos;a déjà appelé pour une mission spécifique, prends-la avant qu&apos;un autre chauffeur ne l&apos;attribue.
+          {t('self_service.warning')}
         </p>
       </div>
 
@@ -118,8 +120,8 @@ export default function SelfServiceClient({ initialMissions, currentUserId, fres
       {missions.length === 0 ? (
         <div className="bg-surface border rounded-2xl p-10 text-center">
           <div className="text-5xl mb-3">⏳</div>
-          <p className="text-ink font-semibold">Aucune mission disponible pour le moment</p>
-          <p className="text-ink-muted text-sm mt-1">Les missions apparaissent automatiquement dès qu&apos;elles arrivent.</p>
+          <p className="text-ink font-semibold">{t('self_service.empty_title')}</p>
+          <p className="text-ink-muted text-sm mt-1">{t('self_service.empty_hint')}</p>
         </div>
       ) : (
         <ul className="space-y-2">
@@ -131,10 +133,10 @@ export default function SelfServiceClient({ initialMissions, currentUserId, fres
                     <span className="bg-brand text-white text-xs font-bold px-2 py-0.5 rounded">{fmtSource(m.source)}</span>
                     {m.mission_type === 'depannage'  && <span className="text-xs text-ink-muted font-semibold">🔧 DSP</span>}
                     {m.mission_type === 'remorquage' && <span className="text-xs text-ink-muted font-semibold">🚛 REM</span>}
-                    <span className="text-ink-faint text-xs ml-auto">{fmtAge(m.received_at, now)}</span>
+                    <span className="text-ink-faint text-xs ml-auto">{fmtAge(m.received_at, now, t)}</span>
                   </div>
                   <p className="text-ink font-bold text-base">
-                    {m.client_name || 'Client'}
+                    {m.client_name || t('self_service.client')}
                   </p>
                   {(m.vehicle_plate || m.vehicle_brand) && (
                     <p className="text-ink-secondary text-sm mt-0.5">
@@ -152,7 +154,7 @@ export default function SelfServiceClient({ initialMissions, currentUserId, fres
               </div>
               <button onClick={() => claim(m.id)} disabled={busyId === m.id}
                 className="w-full py-3 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white font-bold rounded-xl text-sm">
-                {busyId === m.id ? '⏳ Attribution…' : '🚗 Je la prends'}
+                {busyId === m.id ? t('self_service.assigning') : t('self_service.take')}
               </button>
             </li>
           ))}

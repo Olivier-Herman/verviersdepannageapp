@@ -11,13 +11,14 @@ import SamConversations from '@/components/sam/SamConversations'
 import { LanguageSelector } from '@/components/profile/LanguageSelector'
 import { filterNavItems } from '@/components/layout/nav-items'
 import PinInput from '@/components/ui/PinInput'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 // ── Types documents ────────────────────────────────────────
 const DOC_TYPES = [
-  { value: 'id_card',         label: "Carte d'identité",   icon: '🪪' },
-  { value: 'driving_license', label: 'Permis de conduire', icon: '🚗' },
-  { value: 'driver_card',     label: 'Carte chauffeur',    icon: '💳' },
-  { value: 'medical',         label: 'Sélection médicale', icon: '🏥' },
+  { value: 'id_card',         label: 'profil.doc_id_card',         icon: '🪪' },
+  { value: 'driving_license', label: 'profil.doc_driving_license', icon: '🚗' },
+  { value: 'driver_card',     label: 'profil.doc_driver_card',     icon: '💳' },
+  { value: 'medical',         label: 'profil.doc_medical',         icon: '🏥' },
 ]
 
 interface DriverDocument {
@@ -36,14 +37,15 @@ function daysUntilExpiry(expiresAt: string): number {
 }
 
 function expiryStatus(days: number) {
-  if (days < 0)    return { color: 'text-critical', bg: 'bg-critical-soft border-critical', label: 'Expiré'   }
-  if (days <= 30)  return { color: 'text-critical', bg: 'bg-critical-soft border-critical', label: '< 1 mois' }
-  if (days <= 90)  return { color: 'text-alert',    bg: 'bg-alert-soft border-alert',       label: '< 3 mois' }
-  if (days <= 180) return { color: 'text-warning',  bg: 'bg-warning-soft border-warning',   label: '< 6 mois' }
-  return              { color: 'text-success', bg: 'bg-success-soft border-success',   label: 'Valide'   }
+  if (days < 0)    return { color: 'text-critical', bg: 'bg-critical-soft border-critical', label: 'profil.exp_expired'   }
+  if (days <= 30)  return { color: 'text-critical', bg: 'bg-critical-soft border-critical', label: 'profil.exp_1m' }
+  if (days <= 90)  return { color: 'text-alert',    bg: 'bg-alert-soft border-alert',       label: 'profil.exp_3m' }
+  if (days <= 180) return { color: 'text-warning',  bg: 'bg-warning-soft border-warning',   label: 'profil.exp_6m' }
+  return              { color: 'text-success', bg: 'bg-success-soft border-success',   label: 'profil.exp_valid'   }
 }
 
 export default function ProfileClient({ user }: { user: any }) {
+  const { t } = useT()
   const userRole    = user?.role ?? 'driver'
   const userName    = user?.name ?? ''
   const userModules = (user?.modules ?? []) as string[]
@@ -103,7 +105,7 @@ export default function ProfileClient({ user }: { user: any }) {
       if (!res.ok) {
         // rollback
         setNotifPrefs(p => ({ ...p, [key]: !newVal }))
-        alert(j.error || 'Erreur sauvegarde')
+        alert(j.error || t('profil.err_save'))
       } else {
         setNotifPrefs(j.preferences || {})
       }
@@ -129,11 +131,11 @@ export default function ProfileClient({ user }: { user: any }) {
       const j = await res.json()
       if (!res.ok) {
         setAudioMode(!newVal)
-        alert(j.error || 'Erreur sauvegarde')
+        alert(j.error || t('profil.err_save'))
       }
     } catch (e: any) {
       setAudioMode(!newVal)
-      alert(e.message || 'Erreur sauvegarde')
+      alert(e.message || t('profil.err_save'))
     } finally {
       setAudioModeLoading(false)
     }
@@ -220,7 +222,7 @@ export default function ProfileClient({ user }: { user: any }) {
       body: JSON.stringify({ base64: jpegBase64, mimeType: 'image/jpeg', filename: 'doc.jpg' }),
     })
     const data = await res.json()
-    if (!res.ok) throw new Error(data.error ?? 'Upload échoué')
+    if (!res.ok) throw new Error(data.error ?? t('profil.err_upload'))
     return data.url
   }
 
@@ -246,8 +248,8 @@ export default function ProfileClient({ user }: { user: any }) {
 
   const handleSave = async () => {
     if (!editDoc)    return
-    if (!formExpiry) { setDocError("Veuillez saisir la date d'expiration"); return }
-    if (!formFile && !getDoc(editDoc)?.file_url) { setDocError('Veuillez fournir une photo du document'); return }
+    if (!formExpiry) { setDocError(t('profil.need_expiry')); return }
+    if (!formFile && !getDoc(editDoc)?.file_url) { setDocError(t('profil.need_photo')); return }
     setUploading(true); setDocError(null)
     try {
       let fileUrl = getDoc(editDoc)?.file_url ?? ''
@@ -258,12 +260,12 @@ export default function ProfileClient({ user }: { user: any }) {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
-      setDocSuccess('Document enregistré ✅')
+      setDocSuccess(t('profil.doc_saved'))
       setEditDoc(null); setFormFile(null); setFormPreview(null); setFormExpiry(''); setFormNotes('')
       loadDocuments()
       setTimeout(() => setDocSuccess(null), 3000)
     } catch (err: unknown) {
-      setDocError(err instanceof Error ? err.message : 'Erreur inconnue')
+      setDocError(err instanceof Error ? err.message : t('profil.err_unknown'))
     } finally {
       setUploading(false)
     }
@@ -306,18 +308,18 @@ export default function ProfileClient({ user }: { user: any }) {
             })
           }
         }
-        setPushSubscribed(false); setPushStatus('Notifications désactivées')
+        setPushSubscribed(false); setPushStatus(t('profil.push_off'))
       } else {
         const permission = await Notification.requestPermission()
-        if (permission !== 'granted') { setPushStatus('Permission refusée — activez les notifications dans les réglages'); return }
-        setPushStatus('Connexion au service worker…')
+        if (permission !== 'granted') { setPushStatus(t('profil.push_denied')); return }
+        setPushStatus(t('profil.push_sw'))
         const reg = await getSWReg()
-        setPushStatus('Abonnement push en cours…')
+        setPushStatus(t('profil.push_sub'))
         const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!
         const padding  = '='.repeat((4 - vapidKey.length % 4) % 4)
         const rawKey   = Uint8Array.from(atob((vapidKey + padding).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
         const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: rawKey })
-        setPushStatus('Enregistrement…')
+        setPushStatus(t('profil.push_reg'))
         const toBase64 = (buf: ArrayBuffer) => {
           const bytes = new Uint8Array(buf); let str = ''
           bytes.forEach(b => { str += String.fromCharCode(b) })
@@ -327,19 +329,19 @@ export default function ProfileClient({ user }: { user: any }) {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ endpoint: sub.endpoint, keys: { p256dh: toBase64(sub.getKey('p256dh')!), auth: toBase64(sub.getKey('auth')!) }, userAgent: navigator.userAgent }),
         })
-        if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? 'Erreur serveur') }
-        setPushSubscribed(true); setPushStatus('Notifications activées ✅')
+        if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? t('profil.err_server')) }
+        setPushSubscribed(true); setPushStatus(t('profil.push_on'))
       }
     } catch (err: unknown) {
-      setPushStatus(err instanceof Error ? err.message : 'Erreur inconnue')
+      setPushStatus(err instanceof Error ? err.message : t('profil.err_unknown'))
     } finally {
       setPushLoading(false)
     }
   }
 
   const handleSetPin = async () => {
-    if (!pin1 || !/^\d{4}$/.test(pin1)) { setPinError('Le PIN doit être 4 chiffres'); return }
-    if (pin1 !== pin2) { setPinError('Les deux PIN ne correspondent pas'); return }
+    if (!pin1 || !/^\d{4}$/.test(pin1)) { setPinError(t('profil.pin_4')); return }
+    if (pin1 !== pin2) { setPinError(t('profil.pin_mismatch')); return }
     setPinLoading(true); setPinError(''); setPinSuccess('')
     try {
       const res  = await fetch('/api/admin/pin', {
@@ -348,7 +350,7 @@ export default function ProfileClient({ user }: { user: any }) {
       })
       const data = await res.json()
       if (!res.ok) { setPinError(data.error); return }
-      setPinSuccess('✅ PIN défini avec succès !')
+      setPinSuccess(t('profil.pin_ok'))
       setPin1(''); setPin2('')
     } finally {
       setPinLoading(false)
@@ -356,7 +358,7 @@ export default function ProfileClient({ user }: { user: any }) {
   }
 
   return (
-    <AppShell title="Mon Profil" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('profil.title')} userRole={userRole} userName={userName} userModules={userModules}>
       <div className="px-4 lg:px-8 py-6 max-w-lg mx-auto lg:mx-0 flex flex-col gap-4">
 
         {/* Infos */}
@@ -386,7 +388,7 @@ export default function ProfileClient({ user }: { user: any }) {
         {/* Personnalisation menu (drag & drop) */}
         {visibleNav.length > 1 && (
           <div className="bg-surface border rounded-2xl p-5">
-            <h2 className="text-ink font-bold mb-1">Ordre du menu</h2>
+            <h2 className="text-ink font-bold mb-1">{t('profil.menu_order')}</h2>
             <NavOrderEditor
               initialItems={visibleNav}
               hasCustomOrder={Array.isArray(userNavOrder) && userNavOrder.length > 0}
@@ -396,12 +398,12 @@ export default function ProfileClient({ user }: { user: any }) {
 
         {/* App de navigation préférée */}
         <div className="bg-surface border rounded-2xl p-5">
-          <h2 className="text-ink font-bold mb-1">App de navigation</h2>
+          <h2 className="text-ink font-bold mb-1">{t('profil.nav_title')}</h2>
           <p className="text-ink-muted text-xs mb-3">
-            Choisis l&apos;app utilisée pour naviguer vers les lieux d&apos;intervention (à installer sur ton iPhone si pas déjà fait).
+            {t('profil.nav_text')}
           </p>
           <div className="grid grid-cols-3 gap-2">
-            {([['gmaps', '🗺️', 'Google Maps'], ['waze', '🧭', 'Waze'], ['apple', '📍', 'Plans']] as const).map(([id, ic, lb]) => {
+            {([['gmaps', '🗺️', 'Google Maps'], ['waze', '🧭', 'Waze'], ['apple', '📍', t('profil.nav_maps')]] as const).map(([id, ic, lb]) => {
               const active = navApp === id
               return (
                 <button
@@ -431,7 +433,7 @@ export default function ProfileClient({ user }: { user: any }) {
                 >
                   <span className="text-2xl">{ic}</span>
                   <span className="text-xs font-medium">{lb}</span>
-                  {active && <span className="text-[10px] uppercase tracking-wider">Actif</span>}
+                  {active && <span className="text-[10px] uppercase tracking-wider">{t('profil.active')}</span>}
                 </button>
               )
             })}
@@ -441,36 +443,36 @@ export default function ProfileClient({ user }: { user: any }) {
         {/* PIN */}
         <div id="pin" className="scroll-mt-24">
           <div className="bg-surface border border rounded-2xl p-5">
-            <h2 className="text-ink font-bold mb-1">Code de validation</h2>
+            <h2 className="text-ink font-bold mb-1">{t('profil.pin_h')}</h2>
             <p className="text-ink-muted text-xs mb-3">
-              {hasPin ? 'Ton code est défini. Tu peux le modifier ci-dessous.'
-                      : "Aucun code défini. Crée ton code à 4 chiffres pour valider un encaissement ou une remise d'espèces."}
+              {hasPin ? t('profil.pin_has')
+                      : t('profil.pin_none')}
             </p>
             {/* À quoi sert ce code — explication toujours visible */}
             <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3.5 py-3">
               <p className="flex items-center gap-2 text-amber-700 dark:text-amber-300 text-sm font-semibold mb-2">
-                <span aria-hidden="true">💡</span> À quoi me sert ce code ?
+                <span aria-hidden="true">💡</span> {t('profil.pin_why')}
               </p>
               <div className="text-ink-secondary text-xs space-y-2 leading-relaxed">
-                <p>C'est <strong className="text-ink">ta signature personnelle</strong> à 4 chiffres. Toi seul le connais — ne le partage jamais.</p>
-                <p>Il te sert à <strong className="text-ink">confirmer un encaissement dont le montant est inférieur au montant de la mission</strong> (par ex. un arrangement sur place avec le client), ainsi qu'à valider une <strong className="text-ink">remise d'espèces</strong>.</p>
-                <p className="text-ink-muted">Sans code, tu dois percevoir le montant prévu de la mission.</p>
+                <p>{t('profil.pin_why1_a')}<strong className="text-ink">{t('profil.pin_why1_b')}</strong>{t('profil.pin_why1_c')}</p>
+                <p>{t('profil.pin_why2_a')}<strong className="text-ink">{t('profil.pin_why2_b')}</strong>{t('profil.pin_why2_c')}<strong className="text-ink">{t('profil.pin_why2_d')}</strong>.</p>
+                <p className="text-ink-muted">{t('profil.pin_why3')}</p>
               </div>
             </div>
             {pinSuccess && <div className="bg-green-500/10 border border-green-500/30 text-green-400 text-sm rounded-xl px-4 py-3 mb-4">{pinSuccess}</div>}
             {pinError   && <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-xl px-4 py-3 mb-4">{pinError}</div>}
             <div className="flex flex-col gap-3">
               <div>
-                <label className="text-ink-secondary text-xs mb-1.5 block">{hasPin ? 'Nouveau PIN' : 'PIN (4 chiffres)'}</label>
+                <label className="text-ink-secondary text-xs mb-1.5 block">{hasPin ? t('profil.pin_new') : t('profil.pin_label')}</label>
                 <PinInput value={pin1} onChange={v => { setPin1(v); setPinError('') }} className="w-full bg-surface border border-strong rounded-xl px-4 py-3 text-ink text-2xl" />
               </div>
               <div>
-                <label className="text-ink-secondary text-xs mb-1.5 block">Confirmer le PIN</label>
+                <label className="text-ink-secondary text-xs mb-1.5 block">{t('profil.pin_confirm')}</label>
                 <PinInput value={pin2} onChange={v => { setPin2(v); setPinError('') }} className="w-full bg-surface border border-strong rounded-xl px-4 py-3 text-ink text-2xl" />
               </div>
               <button onClick={handleSetPin} disabled={pinLoading || pin1.length !== 4 || pin2.length !== 4}
                 className="w-full bg-brand text-white font-bold rounded-xl py-3 disabled:opacity-40 transition-all">
-                {pinLoading ? '…' : hasPin ? 'Modifier le PIN' : 'Définir le PIN'}
+                {pinLoading ? '…' : hasPin ? t('profil.pin_change') : t('profil.pin_set')}
               </button>
             </div>
           </div>
@@ -479,16 +481,16 @@ export default function ProfileClient({ user }: { user: any }) {
         {/* Push */}
         {pushSupported && (
           <div className="bg-surface border border rounded-2xl p-5">
-            <h2 className="text-ink font-bold mb-1">Notifications push</h2>
+            <h2 className="text-ink font-bold mb-1">{t('profil.push_h')}</h2>
             <p className="text-ink-muted text-xs mb-4">
-              Alertes sur cet appareil même quand VD Soft n'est pas au premier plan : popups à traiter (accès experts, vérification au parc), documents expirants, checks véhicules. Sur PC, à activer dans le navigateur que tu utilises pour VD Soft.
+              {t('profil.push_text')}
             </p>
             {pushStatus && <p className="text-ink-secondary text-xs mb-3">{pushStatus}</p>}
             <button onClick={handlePushToggle} disabled={pushLoading}
               className={`w-full py-3 rounded-xl font-bold text-sm transition-all disabled:opacity-50 ${
                 pushSubscribed ? 'bg-surface-hover text-ink-secondary hover:bg-surface-2' : 'bg-brand text-white hover:bg-brand-hover'
               }`}>
-              {pushLoading ? '⏳ En cours…' : pushSubscribed ? '🔕 Désactiver les notifications' : '🔔 Activer les notifications'}
+              {pushLoading ? t('profil.busy') : pushSubscribed ? t('profil.push_disable') : t('profil.push_enable')}
             </button>
           </div>
         )}
@@ -499,19 +501,18 @@ export default function ProfileClient({ user }: { user: any }) {
             les notifs internes a un role soient toujours utiles, pas de
             granularite par categorie. */}
         <div className="bg-surface border rounded-2xl p-5">
-          <h2 className="text-ink font-bold mb-1">Préférences de notifications</h2>
+          <h2 className="text-ink font-bold mb-1">{t('profil.np_h')}</h2>
           <p className="text-ink-muted text-xs mb-4">
-            Active/désactive les notifications par rôle. Un toggle couvre toutes
-            les notifs liées à ce rôle (assignations, alertes, demandes…).
+            {t('profil.np_text')}
           </p>
           {notifPrefsLoading ? (
-            <p className="text-ink-faint text-sm italic">Chargement…</p>
+            <p className="text-ink-faint text-sm italic">{t('profil.loading')}</p>
           ) : (
             <div className="space-y-2">
               {notifProfile?.isDriver && (
                 <NotifToggle
-                  label="🚗 Notifications chauffeur"
-                  description="Mission assignée, mission modifiée, etc."
+                  label={t('profil.np_driver')}
+                  description={t('profil.np_driver_d')}
                   enabled={notifPrefs.role_driver !== false}
                   saving={notifSavingKey === 'role_driver'}
                   onToggle={() => toggleNotifPref('role_driver')}
@@ -519,8 +520,8 @@ export default function ProfileClient({ user }: { user: any }) {
               )}
               {notifProfile?.isDispatcher && (
                 <NotifToggle
-                  label="🚨 Notifications dispatcher"
-                  description="Nouvelles missions reçues, demandes de dérogation, alertes admin, etc."
+                  label={t('profil.np_disp')}
+                  description={t('profil.np_disp_d')}
                   enabled={notifPrefs.role_dispatcher !== false}
                   saving={notifSavingKey === 'role_dispatcher'}
                   onToggle={() => toggleNotifPref('role_dispatcher')}
@@ -529,7 +530,7 @@ export default function ProfileClient({ user }: { user: any }) {
               {/* Olivier 2026-06-02 : les notifs finance (transferts de caisse)
                   sont essentielles, pas de toggle pour les desactiver. */}
               <div className="bg-success-soft border border-success/30 rounded-xl px-4 py-3 text-xs text-success">
-                💵 <strong>Notifications finance toujours actives</strong> — les transferts de caisse sont essentiels et ne peuvent pas être désactivés.
+                💵 <strong>{t('profil.np_fin_a')}</strong>{t('profil.np_fin_b')}
               </div>
             </div>
           )}
@@ -540,10 +541,9 @@ export default function ProfileClient({ user }: { user: any }) {
 
         {/* Mode audio — assistance lecture (long-press sur tout texte) */}
         <div className="bg-surface border rounded-2xl p-5">
-          <h2 className="text-ink font-bold mb-1">🔊 Mode assistance audio</h2>
+          <h2 className="text-ink font-bold mb-1">{t('profil.audio_h')}</h2>
           <p className="text-ink-muted text-xs mb-4">
-            Active la lecture à voix haute par appui long sur n'importe quel texte de l'app.
-            Utile pour les chauffeurs qui préfèrent écouter plutôt que lire.
+            {t('profil.audio_text')}
           </p>
           <button
             type="button"
@@ -554,34 +554,33 @@ export default function ProfileClient({ user }: { user: any }) {
             }`}
           >
             {audioModeLoading
-              ? '⏳ En cours…'
+              ? t('profil.busy')
               : audioMode
-                ? '✅ Mode audio activé — appui long = lecture'
-                : 'Activer le mode audio'}
+                ? t('profil.audio_on')
+                : t('profil.audio_enable')}
           </button>
           {audioMode && (
             <ul className="text-ink-muted text-xs mt-3 space-y-1 list-disc pl-4">
-              <li>Maintiens le doigt 0,5 s sur un texte → il est lu à voix haute. Relâche pour arrêter.</li>
-              <li>Quand tu cliques dans un champ de formulaire, son libellé est lu.</li>
-              <li>Les messages d'erreur qui apparaissent sont lus automatiquement.</li>
+              <li>{t('profil.audio_1')}</li>
+              <li>{t('profil.audio_2')}</li>
+              <li>{t('profil.audio_3')}</li>
             </ul>
           )}
         </div>
 
         {/* Langue d affichage (i18n) */}
         <div className="bg-surface border rounded-2xl p-5">
-          <h2 className="text-ink font-bold mb-1">🌍 Langue d'affichage</h2>
+          <h2 className="text-ink font-bold mb-1">{t('profil.lang_h')}</h2>
           <p className="text-ink-muted text-xs mb-4">
-            Choisis ta langue principale. En mode Albanais, le texte français est affiché en plus
-            petit entre parenthèses — utile si quelqu'un t'aide à utiliser l'app.
+            {t('profil.lang_text')}
           </p>
           <LanguageSelector />
         </div>
 
         {/* Documents */}
         <div className="bg-surface border border rounded-2xl p-5">
-          <h2 className="text-ink font-bold mb-1">Mes Documents</h2>
-          <p className="text-ink-muted text-xs mb-4">Carte d'identité, permis, carte chauffeur, sélection médicale.</p>
+          <h2 className="text-ink font-bold mb-1">{t('profil.docs_h')}</h2>
+          <p className="text-ink-muted text-xs mb-4">{t('profil.docs_text')}</p>
 
           {docSuccess && (
             <div className="bg-green-500/10 border border-green-500/30 text-green-400 rounded-xl px-4 py-3 mb-4 text-sm">
@@ -590,7 +589,7 @@ export default function ProfileClient({ user }: { user: any }) {
           )}
 
           {docsLoading ? (
-            <p className="text-ink-muted text-sm text-center py-4">Chargement…</p>
+            <p className="text-ink-muted text-sm text-center py-4">{t('profil.loading')}</p>
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {DOC_TYPES.map(dt => {
@@ -606,31 +605,31 @@ export default function ProfileClient({ user }: { user: any }) {
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-lg">{dt.icon}</span>
-                      <p className="text-ink text-xs font-semibold leading-tight">{dt.label}</p>
+                      <p className="text-ink text-xs font-semibold leading-tight">{t(dt.label)}</p>
                     </div>
 
                     {doc ? (
                       <>
                         <p className={`text-xs font-medium ${cfg?.color}`}>
-                          {cfg?.label} · {new Date(doc.expires_at).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                          {cfg && t(cfg.label)} · {new Date(doc.expires_at).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit' })}
                         </p>
                         <div className="flex gap-1.5 mt-auto">
                           <button onClick={() => setViewDoc(doc)}
                             className="flex-1 py-1.5 bg-surface-hover text-ink-secondary rounded-lg text-xs font-medium hover:bg-surface-2 transition-colors">
-                            👁 Voir
+                            {t('profil.view')}
                           </button>
                           <button onClick={() => openEdit(dt.value)}
                             className="flex-1 py-1.5 bg-brand/20 text-brand rounded-lg text-xs font-medium hover:bg-brand/30 transition-colors">
-                            ✏️ Modifier
+                            {t('profil.edit')}
                           </button>
                         </div>
                       </>
                     ) : (
                       <>
-                        <p className="text-ink-faint text-xs">Non enregistré</p>
+                        <p className="text-ink-faint text-xs">{t('profil.not_saved')}</p>
                         <button onClick={() => openEdit(dt.value)}
                           className="w-full py-1.5 bg-brand text-white rounded-lg text-xs font-semibold hover:bg-brand/90 transition-colors mt-auto">
-                          + Ajouter
+                          {t('profil.add')}
                         </button>
                       </>
                     )}
@@ -652,7 +651,7 @@ export default function ProfileClient({ user }: { user: any }) {
         {/* Déconnexion */}
         <button onClick={() => signOut({ callbackUrl: '/login' })}
           className="w-full bg-surface border border-strong text-red-400 font-medium rounded-2xl py-4 transition-all">
-          Se déconnecter
+          {t('profil.logout')}
         </button>
 
       </div>
@@ -662,23 +661,23 @@ export default function ProfileClient({ user }: { user: any }) {
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
           <div className="bg-surface rounded-2xl max-w-lg w-full p-5 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-ink font-bold">{DOC_TYPES.find(d => d.value === viewDoc.doc_type)?.label}</h2>
+              <h2 className="text-ink font-bold">{t(DOC_TYPES.find(d => d.value === viewDoc.doc_type)?.label ?? 'profil.d_alt')}</h2>
               <button onClick={() => setViewDoc(null)} className="text-ink-muted text-2xl">×</button>
             </div>
-            <img src={viewDoc.file_url} alt="Document" className="w-full rounded-xl border border mb-4 object-contain max-h-96 bg-surface" />
+            <img src={viewDoc.file_url} alt={t('profil.d_alt')} className="w-full rounded-xl border border mb-4 object-contain max-h-96 bg-surface" />
             <div className="space-y-2">
               <div className="flex justify-between py-2 border-b border">
-                <span className="text-ink-muted text-sm">Expiration</span>
+                <span className="text-ink-muted text-sm">{t('profil.d_expiry')}</span>
                 <span className="text-ink text-sm">{new Date(viewDoc.expires_at).toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })}</span>
               </div>
               {viewDoc.notes && (
                 <div className="flex justify-between py-2 border-b border">
-                  <span className="text-ink-muted text-sm">Notes</span>
+                  <span className="text-ink-muted text-sm">{t('profil.d_notes')}</span>
                   <span className="text-ink text-sm text-right max-w-[60%]">{viewDoc.notes}</span>
                 </div>
               )}
               <div className="flex justify-between py-2">
-                <span className="text-ink-muted text-sm">Mis à jour</span>
+                <span className="text-ink-muted text-sm">{t('profil.d_updated')}</span>
                 <span className="text-ink-secondary text-sm">{new Date(viewDoc.updated_at).toLocaleDateString('fr-BE')}</span>
               </div>
             </div>
@@ -692,49 +691,49 @@ export default function ProfileClient({ user }: { user: any }) {
           <div className="bg-surface w-full lg:max-w-lg rounded-t-3xl lg:rounded-2xl p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-ink font-bold text-lg">
-                {getDoc(editDoc) ? 'Modifier' : 'Ajouter'} — {DOC_TYPES.find(d => d.value === editDoc)?.label}
+                {getDoc(editDoc) ? t('profil.e_edit') : t('profil.e_add')} — {t(DOC_TYPES.find(d => d.value === editDoc)?.label ?? 'profil.d_alt')}
               </h2>
               <button onClick={() => setEditDoc(null)} className="text-ink-muted text-2xl">×</button>
             </div>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-ink-secondary mb-2">Photo du document {!getDoc(editDoc) && '*'}</label>
+              <label className="block text-sm font-medium text-ink-secondary mb-2">{t('profil.e_photo')} {!getDoc(editDoc) && '*'}</label>
               {formPreview ? (
                 <div className="rounded-xl overflow-hidden border border mb-2">
-                  <img src={formPreview} alt="Aperçu" className="w-full max-h-48 object-contain bg-surface" />
+                  <img src={formPreview} alt={t('profil.e_preview')} className="w-full max-h-48 object-contain bg-surface" />
                 </div>
               ) : getDoc(editDoc)?.file_url ? (
                 <div className="rounded-xl overflow-hidden border border mb-2">
-                  <img src={getDoc(editDoc)!.file_url} alt="Document actuel" className="w-full max-h-48 object-contain bg-surface" />
-                  <p className="text-ink-faint text-xs text-center py-1">Document actuel</p>
+                  <img src={getDoc(editDoc)!.file_url} alt={t('profil.e_current_alt')} className="w-full max-h-48 object-contain bg-surface" />
+                  <p className="text-ink-faint text-xs text-center py-1">{t('profil.e_current_alt')}</p>
                 </div>
               ) : null}
               <div className="flex gap-2">
-                <button onClick={() => cameraRef.current?.click()} className="flex-1 py-3 bg-surface-hover text-ink-secondary rounded-xl text-sm font-medium hover:bg-surface-2 transition-colors">📷 Photo</button>
-                <button onClick={() => fileRef.current?.click()}   className="flex-1 py-3 bg-surface-hover text-ink-secondary rounded-xl text-sm font-medium hover:bg-surface-2 transition-colors">🗂️ Galerie</button>
+                <button onClick={() => cameraRef.current?.click()} className="flex-1 py-3 bg-surface-hover text-ink-secondary rounded-xl text-sm font-medium hover:bg-surface-2 transition-colors">{t('profil.e_camera')}</button>
+                <button onClick={() => fileRef.current?.click()}   className="flex-1 py-3 bg-surface-hover text-ink-secondary rounded-xl text-sm font-medium hover:bg-surface-2 transition-colors">{t('profil.e_gallery')}</button>
               </div>
               <input ref={cameraRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
               <input ref={fileRef}   type="file" accept="image/*,application/pdf"       className="hidden" onChange={handleFile} />
             </div>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-ink-secondary mb-1.5">Date d'expiration *</label>
+              <label className="block text-sm font-medium text-ink-secondary mb-1.5">{t('profil.e_expiry')}</label>
               <input type="date" value={formExpiry} onChange={e => setFormExpiry(normalizeDate(e.target.value))}
                 className="w-full bg-surface border border rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-brand" />
             </div>
 
             <div className="mb-5">
-              <label className="block text-sm font-medium text-ink-secondary mb-1.5">Notes <span className="text-ink-faint">(optionnel)</span></label>
-              <input type="text" placeholder="Numéro de document, remarques…" value={formNotes} onChange={e => setFormNotes(e.target.value)}
+              <label className="block text-sm font-medium text-ink-secondary mb-1.5">{t('profil.e_notes')} <span className="text-ink-faint">{t('profil.optional')}</span></label>
+              <input type="text" placeholder={t('profil.e_notes_ph')} value={formNotes} onChange={e => setFormNotes(e.target.value)}
                 className="w-full bg-surface border border rounded-xl px-4 py-3 text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand" />
             </div>
 
             {docError && <div className="bg-red-950/50 border border-red-900 text-red-300 rounded-xl p-3 text-sm mb-4">{docError}</div>}
 
             <div className="flex gap-2">
-              <button onClick={() => setEditDoc(null)} className="flex-1 py-3 bg-surface-hover text-ink-secondary rounded-xl font-medium">Annuler</button>
+              <button onClick={() => setEditDoc(null)} className="flex-1 py-3 bg-surface-hover text-ink-secondary rounded-xl font-medium">{t('profil.cancel')}</button>
               <button onClick={handleSave} disabled={uploading} className="flex-1 py-3 bg-brand text-white rounded-xl font-bold disabled:opacity-50">
-                {uploading ? '⏳ Enregistrement…' : '✅ Enregistrer'}
+                {uploading ? t('profil.saving') : t('profil.save')}
               </button>
             </div>
           </div>

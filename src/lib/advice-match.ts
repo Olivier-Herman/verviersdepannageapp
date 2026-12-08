@@ -161,6 +161,9 @@ async function invoicesByRefs(refs: string[]): Promise<Map<string, any>> {
   if (!wanted.length) return map
 
   const rows = await odooRpc<any[]>('account.move', 'search_read', [[
+    // Pièces clients seulement (07/12/2026, avis IMA 188467Z) : la facture d'achat de Riga BILL/2026/11/0003 porte la
+    // référence « 2026/11/010 » et remplaçait notre facture de vente 2026/11/010.
+    ['move_type', 'in', ['out_invoice', 'out_refund']],
     '|', ['name', 'in', wanted], ['ref', 'in', wanted],
   ]], {
     fields: ['id', 'name', 'ref', 'amount_total', 'amount_residual', 'payment_state', 'move_type', 'reversal_move_ids'],
@@ -177,7 +180,8 @@ async function invoicesByRefs(refs: string[]): Promise<Map<string, any>> {
 
   for (const r of rows) {
     if (r.name && wanted.includes(r.name)) map.set(r.name, { ...r, _by: 'numéro' })
-    if (r.ref  && wanted.includes(r.ref))  map.set(r.ref,  { ...r, _by: 'référence interne' })
+    // Le numéro de facture l'emporte sur une référence interne identique.
+    if (r.ref  && wanted.includes(r.ref) && map.get(r.ref)?._by !== 'numéro') map.set(r.ref,  { ...r, _by: 'référence interne' })
   }
   return map
 }

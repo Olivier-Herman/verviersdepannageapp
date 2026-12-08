@@ -47,6 +47,16 @@ export interface AxaImportResult {
   errors:    string[]
 }
 
+/** Adresse go&assist complète : rue, puis code postal et ville (Olivier 03/12/2026, 10241943 : seule la rue était
+ *  gardée, « 6, Rue de la Clef » sans « 4633 Herve »). Même forme que le contrôle de changement de destination. */
+function adresseComplete(a: any): string | null {
+  if (!a) return null
+  const rue = String(a.streetAddress || '').trim()
+  const ville = [a.postalCode, a.locality].map((x: any) => String(x || '').trim()).filter(Boolean).join(' ')
+  if (!rue) return ville || null
+  return ville && !rue.toLowerCase().includes(String(a.locality || '').trim().toLowerCase() || '\u0000') ? `${rue}, ${ville}` : rue
+}
+
 /**
  * Lie une fiche VD Soft existante à sa mission go&assist (axa_mission_order_id)
  * et COMBLE ses champs manquants depuis go&assist (sans écraser l'existant).
@@ -66,10 +76,10 @@ async function linkAndEnrich(sb: ReturnType<typeof createAdminClient>, fiche: an
   fill('vehicle_vin',        fiche.vehicle_vin,        veh.referenceNumber)
   fill('client_name',        fiche.client_name,        [ct.firstName, ct.lastName].filter(Boolean).join(' '))
   fill('client_phone',       fiche.client_phone,       ct.phoneNumber)
-  fill('incident_address',   fiche.incident_address,   addr.streetAddress)
+  fill('incident_address',   fiche.incident_address,   adresseComplete(addr))
   fill('incident_city',      fiche.incident_city,      addr.locality)
   fill('destination_name',   fiche.destination_name,   dest?.name || (dest?.category ? 'Garage partenaire' : null))
-  fill('destination_address', fiche.destination_address, dest?.address?.streetAddress)
+  fill('destination_address', fiche.destination_address, adresseComplete(dest?.address))
   // Coordonnées go&assist (données AXA, pas un géocodage) : comblent une fiche
   // mail sans GPS → distance du rapport final calculable, ETA/Waze corrects.
   const ic = dc.incidentLocation?.coordinates, dcoord = dest?.coordinates
@@ -207,10 +217,10 @@ export async function runAxaImport({ mode = 'preview' }: { mode?: ImportMode } =
         vehicle_vin:       veh.referenceNumber || null,
         client_name:       [ct.firstName, ct.lastName].filter(Boolean).join(' ') || null,
         client_phone:      ct.phoneNumber || null,
-        incident_address:  addr.streetAddress || null,
+        incident_address:  adresseComplete(addr),
         incident_city:     addr.locality || null,
         destination_name:  dest?.name || (dest?.category ? 'Garage partenaire' : null),
-        destination_address: dest?.address?.streetAddress || null,
+        destination_address: adresseComplete(dest?.address),
         incident_lat:      dc.incidentLocation?.coordinates?.latitude ?? null,
         incident_lng:      dc.incidentLocation?.coordinates?.longitude ?? null,
         destination_lat:   dest?.coordinates?.latitude ?? null,

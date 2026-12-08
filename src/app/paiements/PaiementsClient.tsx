@@ -24,27 +24,27 @@ function CarteDouble({ d, busy, onDecider }: { d: Double; busy: boolean; onDecid
   const opts = [['rembourser', 'Rembourser'], ...(d.options.includes('personne') ? [['personne', 'À la personne qui a payé sur place']] : []), ...(d.options.includes('compenser') ? [['compenser', 'Compenser sur leurs factures ouvertes']] : [])]
   if (d.statut === 'a_compenser') return (
     <div className="rounded-card border bg-surface p-3"><div className="font-semibold text-ink">{d.partner_name} · <span className="font-mono">{eur(d.amount)}</span></div>
-      <div className="mt-1 text-xs font-semibold text-amber-800">À compenser sur leurs factures ouvertes (pas de virement) — facture {d.facture}</div></div>
+      <div className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-300">À compenser sur leurs factures ouvertes (pas de virement) — facture {d.facture}</div></div>
   )
   return (
-    <div className="grid gap-2 rounded-card border-2 border-sky-300 bg-surface p-3">
+    <div className="grid gap-2 rounded-card border-2 border-sky-300 dark:border-sky-500/40 bg-surface p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">{d.partner_name}<span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">Double paiement</span></div>
+          <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">{d.partner_name}<span className="rounded-md bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">Double paiement</span></div>
           <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-secondary"><span>reçu le {fd(d.recu_le)}</span><span>facture {d.facture}</span></div>
           {d.motif && <div className="mt-1 text-xs text-ink-secondary">{d.motif}</div>}
         </div>
         <span className="font-mono font-semibold tabular-nums text-ink">{eur(d.amount)}</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {opts.map(([k, l]) => <button key={k} onClick={() => setChoix(k)} aria-pressed={choix === k} className={`min-h-[40px] rounded-lg border px-3 text-sm font-semibold ${choix === k ? 'border-sky-600 bg-sky-50 text-sky-900' : 'text-ink'}`}>{l}</button>)}
+        {opts.map(([k, l]) => <button key={k} onClick={() => setChoix(k)} aria-pressed={choix === k} className={`min-h-[40px] rounded-lg border px-3 text-sm font-semibold ${choix === k ? 'border-sky-600 bg-sky-50 dark:bg-sky-500/15 text-sky-900 dark:text-sky-300' : 'text-ink'}`}>{l}</button>)}
       </div>
       {choix === 'rembourser' && <div className="text-xs text-ink-secondary">Compte qui a payé : <span className="font-mono text-ink">{d.iban || 'inconnu'}</span></div>}
       {(choix === 'personne' || (choix === 'rembourser' && !d.iban)) && (
         <input value={iban} onChange={e => setIban(e.target.value)} placeholder="Numéro de compte (BE…)" className="min-h-[44px] max-w-sm rounded-lg border bg-surface px-3 font-mono text-sm text-ink" />
       )}
       {choix === 'compenser' && <div className="text-xs text-ink-secondary">Pas de virement : le trop-perçu est imputé sur leurs factures ouvertes.</div>}
-      {d.statut === 'compte_a_demander' && <div className="text-xs font-semibold text-red-800">Il manque le numéro de compte pour faire le virement.</div>}
+      {d.statut === 'compte_a_demander' && <div className="text-xs font-semibold text-red-800 dark:text-red-300">Il manque le numéro de compte pour faire le virement.</div>}
       <div><button disabled={busy || ((choix === 'personne' || (choix === 'rembourser' && !d.iban)) && iban.trim().length < 10)} onClick={() => onDecider(choix, iban.trim() || undefined)}
         className="min-h-[44px] rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-40">{choix === 'compenser' ? 'Compenser' : 'Ajouter à la liste d’attente'}</button></div>
     </div>
@@ -62,10 +62,10 @@ function joursAvant(due: string | null): number | null {
 function Echeance({ due }: { due: string | null }) {
   const d = joursAvant(due)
   if (d === null) return <span className="text-xs text-ink-muted">Sans échéance</span>
-  if (d < 0) return <span className="rounded-md bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">En retard de {-d} j</span>
-  if (d === 0) return <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">Échéance aujourd’hui</span>
-  if (d <= 3) return <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">Échéance dans {d} j</span>
-  return <span className="rounded-md bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-800">Échéance {fd(due)}</span>
+  if (d < 0) return <span className="rounded-md bg-red-50 dark:bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-800 dark:text-red-300">En retard de {-d} j</span>
+  if (d === 0) return <span className="rounded-md bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">Échéance aujourd’hui</span>
+  if (d <= 3) return <span className="rounded-md bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">Échéance dans {d} j</span>
+  return <span className="rounded-md bg-green-50 dark:bg-green-500/15 px-2 py-0.5 text-xs font-semibold text-green-800 dark:text-green-300">Échéance {fd(due)}</span>
 }
 
 function Ligne({ f, coche, onCoche, enAttenteDepuis, action, onConfirmerCompte, onApercu }: {
@@ -85,7 +85,7 @@ function Ligne({ f, coche, onCoche, enAttenteDepuis, action, onConfirmerCompte, 
         </label>
       )}
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">{f.partner_name}{f.propose && <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Proposé</span>}{f.carte && <span className="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800">Carte de crédit</span>}</div>
+        <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">{f.partner_name}{f.propose && <span className="rounded-md bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">Proposé</span>}{f.carte && <span className="rounded-md bg-sky-50 dark:bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:text-sky-300">Carte de crédit</span>}</div>
         <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-secondary">
           <span className="font-mono">{f.move_name}</span>
           {f.ref && <span>réf. {f.ref}</span>}
@@ -94,16 +94,16 @@ function Ligne({ f, coche, onCoche, enAttenteDepuis, action, onConfirmerCompte, 
           {f.communication && <span className="font-mono">{f.communication}</span>}
         </div>
         {enAttenteDepuis && f.ajoute_le && f.ajoute_le.slice(0, 10) < todayIso() && (
-          <div className="mt-1 text-xs font-semibold text-amber-800">En attente depuis le {fd(f.ajoute_le)} : pas encore prise</div>
+          <div className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-300">En attente depuis le {fd(f.ajoute_le)} : pas encore prise</div>
         )}
         {sansCompte && f.ibanAConfirmer && (
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-800">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
             Compte {f.ibanAConfirmer.acc} pas encore confirmé pour les virements
-            {onConfirmerCompte && <button onClick={e => { e.preventDefault(); e.stopPropagation(); onConfirmerCompte(f.ibanAConfirmer!.id) }} className="min-h-[36px] rounded-lg border border-amber-300 bg-amber-50 px-3 text-amber-900">Confirmer ce compte</button>}
+            {onConfirmerCompte && <button onClick={e => { e.preventDefault(); e.stopPropagation(); onConfirmerCompte(f.ibanAConfirmer!.id) }} className="min-h-[36px] rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 px-3 text-amber-900 dark:text-amber-300">Confirmer ce compte</button>}
           </div>
         )}
-        {(f.remarques || []).map(t => <div key={t} className="mt-1 text-xs font-semibold text-amber-800">{t}</div>)}
-        {sansCompte && !f.ibanAConfirmer && !f.nc && <div className="mt-1 text-xs font-semibold text-red-800">Aucun compte bancaire sur la facture, et la fiche du fournisseur n’en a aucun ou plusieurs : indiquer le bon compte sur la facture avant de pouvoir payer</div>}
+        {(f.remarques || []).map(t => <div key={t} className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-300">{t}</div>)}
+        {sansCompte && !f.ibanAConfirmer && !f.nc && <div className="mt-1 text-xs font-semibold text-red-800 dark:text-red-300">Aucun compte bancaire sur la facture, et la fiche du fournisseur n’en a aucun ou plusieurs : indiquer le bon compte sur la facture avant de pouvoir payer</div>}
       </div>
       <div className="grid justify-items-end gap-1 text-right">
         <span className="font-mono font-semibold tabular-nums text-ink">{eur(f.amount)}</span>
@@ -221,8 +221,8 @@ export default function PaiementsClient({ societes, peutTrier, userRole, userNam
           </div>
         </div>
 
-        {fait && <div className="mt-4 rounded-card bg-green-50 p-3 text-sm text-green-900">{fait}</div>}
-        {err && <div className="mt-4 rounded-card bg-red-50 p-3 text-sm text-red-800">{err}</div>}
+        {fait && <div className="mt-4 rounded-card bg-green-50 dark:bg-green-500/15 p-3 text-sm text-green-900 dark:text-green-300">{fait}</div>}
+        {err && <div className="mt-4 rounded-card bg-red-50 dark:bg-red-500/15 p-3 text-sm text-red-800 dark:text-red-300">{err}</div>}
 
         {loading ? (
           <div className="mt-10 flex items-center justify-center gap-2 text-ink-muted"><Loader2 className="animate-spin" size={18} /> Lecture des factures de {label}…</div>
@@ -233,7 +233,7 @@ export default function PaiementsClient({ societes, peutTrier, userRole, userNam
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">À trier ({aTrier.length})</h2>
                 {aTrier.some(f => f.propose) && (
                   <button onClick={() => setSel(s => ({ ...s, ...Object.fromEntries(aTrier.filter(f => f.propose).map(f => [String(f.move_id), true])) }))}
-                    className="min-h-[40px] rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900">
+                    className="min-h-[40px] rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 px-3 text-sm font-semibold text-emerald-900 dark:text-emerald-300">
                     Cocher les propositions ({aTrier.filter(f => f.propose).length} · {eur(aTrier.filter(f => f.propose).reduce((t, f) => t + f.amount, 0))})
                   </button>
                 )}
@@ -259,7 +259,7 @@ export default function PaiementsClient({ societes, peutTrier, userRole, userNam
               <Fragment key={f.id}>{f.groupe && !attente[i - 1]?.groupe && <h2 className="mt-4 text-xs font-semibold uppercase tracking-wider text-ink-muted">Sociétés du groupe ({attente.filter(x => x.groupe).length}) : se règlent à part</h2>}
               <Ligne f={f} enAttenteDepuis onConfirmerCompte={confirmerCompte} onApercu={() => setApercu({ liste: attente, i })} action={
                 <button disabled={busy} onClick={async e => { e.preventDefault(); if (await post('retirer', [f.id!])) charger() }}
-                  className="min-h-[44px] rounded-lg border px-3 text-sm font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50">Retirer</button>
+                  className="min-h-[44px] rounded-lg border px-3 text-sm font-semibold text-red-800 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/15 disabled:opacity-50">Retirer</button>
               } />
               </Fragment>
             ))}
@@ -303,28 +303,29 @@ export default function PaiementsClient({ societes, peutTrier, userRole, userNam
         const aller = (d: number) => setApercu(a => a && ({ ...a, i: Math.min(a.liste.length - 1, Math.max(0, a.i + d)) }))
         return (
           <div className="fixed inset-0 z-[200] flex flex-col bg-black/70 p-2 sm:p-6">
-            <div className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
+            {/* Fond sombre en thème sombre : les textes y passent en clair (avant : fond toujours blanc, en-tête illisible, Olivier 02/12/2026). */}
+            <div className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-2xl">
+              <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 dark:border-white/15 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-base font-bold text-slate-900">{f.partner_name}</div>
-                  <div className="flex flex-wrap gap-x-3 text-xs text-slate-700">
+                  <div className="truncate text-base font-bold text-slate-900 dark:text-white">{f.partner_name}</div>
+                  <div className="flex flex-wrap gap-x-3 text-xs text-slate-700 dark:text-slate-300">
                     <span className="font-mono">{f.move_name}</span>{f.ref && <span>réf. {f.ref}</span>}
                     <span>échéance <b>{fd(f.due_date)}</b></span>
-                    <span className="font-mono font-semibold text-slate-900">{eur(f.amount)}</span>
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white">{eur(f.amount)}</span>
                   </div>
                 </div>
-                <span className="text-xs font-semibold text-slate-600">{apercu.i + 1} / {apercu.liste.length}</span>
-                <button onClick={() => aller(-1)} disabled={apercu.i === 0} className="min-h-[44px] rounded-lg border px-3 font-semibold text-slate-800 disabled:opacity-30">← Précédente</button>
-                <button onClick={() => aller(1)} disabled={apercu.i >= apercu.liste.length - 1} className="min-h-[44px] rounded-lg border px-3 font-semibold text-slate-800 disabled:opacity-30">Suivante →</button>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{apercu.i + 1} / {apercu.liste.length}</span>
+                <button onClick={() => aller(-1)} disabled={apercu.i === 0} className="min-h-[44px] rounded-lg border border-slate-300 dark:border-white/25 px-3 font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent">← Précédente</button>
+                <button onClick={() => aller(1)} disabled={apercu.i >= apercu.liste.length - 1} className="min-h-[44px] rounded-lg border border-slate-300 dark:border-white/25 px-3 font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent">Suivante →</button>
                 {cochable && (
                   <button onClick={() => setSel(s => ({ ...s, [k!]: !s[k!] }))}
-                    className={`min-h-[44px] rounded-lg px-4 font-bold ${sel[k!] ? 'bg-emerald-600 text-white' : 'border-2 border-emerald-600 text-emerald-800'}`}>
+                    className={`min-h-[44px] rounded-lg px-4 font-bold ${sel[k!] ? 'bg-emerald-600 text-white' : 'border-2 border-emerald-600 text-emerald-800 dark:text-emerald-300'}`}>
                     {sel[k!] ? '✓ Cochée' : etape === 'lot' ? 'Cocher pour le lot' : 'Cocher'}
                   </button>
                 )}
-                <button onClick={() => setApercu(null)} aria-label="Fermer" className="min-h-[44px] min-w-[44px] rounded-lg bg-slate-100 px-3 text-lg font-bold text-slate-800">✕</button>
+                <button onClick={() => setApercu(null)} aria-label="Fermer" className="min-h-[44px] min-w-[44px] rounded-lg bg-slate-100 dark:bg-white/10 px-3 text-lg font-bold text-slate-800 dark:text-slate-200">✕</button>
               </div>
-              <iframe key={`${soc}-${f.move_id}`} title={`Facture ${f.move_name}`} className="w-full flex-1 bg-slate-100"
+              <iframe key={`${soc}-${f.move_id}`} title={`Facture ${f.move_name}`} className="w-full flex-1 bg-slate-100 dark:bg-white/10"
                 src={`/api/paiements/document?societe=${soc}&move=${f.move_id}#view=FitH`} />
             </div>
           </div>

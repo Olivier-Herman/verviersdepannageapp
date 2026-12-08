@@ -183,11 +183,11 @@ export default function PriceEstimateCard({ missionId, overrides }: Props) {
   return (
     <div className={`border rounded-xl p-4 text-sm ${
       data.special_tarif
-        ? 'bg-amber-50 border-2 border-amber-500'
+        ? 'bg-amber-50 border-2 border-amber-500 dark:bg-amber-500/10'
         : 'bg-surface border'
     }`}>
       {data.special_tarif && (
-        <div className="mb-3 -mt-1 -mx-1 px-3 py-2 bg-amber-100 border-l-4 border-amber-600 rounded-r text-amber-900 text-xs font-semibold flex items-center gap-2">
+        <div className="mb-3 -mt-1 -mx-1 px-3 py-2 bg-amber-100 border-l-4 border-amber-600 rounded-r text-amber-900 dark:bg-amber-500/20 dark:text-amber-100 text-xs font-semibold flex items-center gap-2">
           <span className="text-base">⚡</span>
           <span>Tarif spécial appliqué — calcul automatique ignoré</span>
         </div>
@@ -199,13 +199,13 @@ export default function PriceEstimateCard({ missionId, overrides }: Props) {
         <div className="flex items-center gap-3">
           <span className="text-xl">{data.special_tarif ? '⚡' : '💰'}</span>
           <div className="text-left">
-            <div className={`text-xs uppercase tracking-wider ${data.special_tarif ? 'text-amber-700 font-semibold' : 'text-ink-faint'}`}>
+            <div className={`text-xs uppercase tracking-wider ${data.special_tarif ? 'text-amber-700 dark:text-amber-300 font-semibold' : 'text-ink-faint'}`}>
               {data.special_tarif ? 'Tarif spécial (prix convenu)' : 'Estimation tarif'}
             </div>
-            <div className="text-xl font-display font-bold">{fmt(data.total_eur)} <span className="text-xs text-ink-faint font-normal">HTVA</span></div>
+            <div className={`text-xl font-display font-bold ${data.special_tarif ? 'text-amber-950 dark:text-ink' : ''}`}>{fmt(data.total_eur)} <span className="text-xs text-ink-faint font-normal">HTVA</span></div>
             <div className="text-xs text-ink-muted">{fmt(toTvac(data.total_eur))} TVAC</div>
             {data.guaranteed_exceeded && data.guaranteed_eur ? (
-              <div className="text-[11px] text-amber-700 font-semibold mt-0.5">⚠ Dépasse le montant garanti ({fmt(data.guaranteed_eur)} HTVA, plafond indicatif)</div>
+              <div className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5">⚠ Dépasse le montant garanti ({fmt(data.guaranteed_eur)} HTVA, plafond indicatif)</div>
             ) : data.guaranteed_eur ? (
               <div className="text-[11px] text-ink-faint mt-0.5">Montant garanti (plafond) : {fmt(data.guaranteed_eur)} HTVA</div>
             ) : null}

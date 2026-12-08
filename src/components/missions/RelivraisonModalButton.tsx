@@ -24,6 +24,9 @@ export default function RelivraisonModalButton({
   onDone,
   saisieWarning = false,
   parentSource = '',
+  currentReprise = null,
+  currentConsignes = null,
+  currentTarifHtva = null,
   compact = false,
 }: {
   missionId:      string
@@ -36,6 +39,11 @@ export default function RelivraisonModalButton({
   saisieWarning?: boolean
   /** Source de la mission parente (pour la bascule de source REL). */
   parentSource?:  string
+  /** Reprise déjà choisie avec l'adresse (Olivier 18/11/2026). */
+  currentReprise?: string | null
+  /** Instructions et tarif imposé déjà enregistrés avec l'adresse (Olivier 18/11/2026). */
+  currentConsignes?: string | null
+  currentTarifHtva?: number | null
   /** Vue dossier (audit B7, 08/09/2026) : juste le bouton « Relivrer », l'adresse vit à côté. */
   compact?:       boolean
 }) {
@@ -52,13 +60,15 @@ export default function RelivraisonModalButton({
   const [err,  setErr]  = useState('')
   const [printing, setPrinting] = useState(false)
   const [printMsg, setPrintMsg] = useState('')
-  const [sourceOverride, setSourceOverride] = useState('')
+  const [sourceOverride, setSourceOverride] = useState(currentReprise || '')
   // Instructions chauffeur (une par ligne) → pop-up à l'acceptation de la REL.
-  const [driverComments, setDriverComments] = useState('')
+  const [driverComments, setDriverComments] = useState(currentConsignes || '')
+  // Relivraison créée (donc facturable avec le dossier) mais pas à attribuer avant le paiement du client (08/12/2026).
+  const [attentePaiement, setAttentePaiement] = useState(false)
   // Tarif imposé sur la relivraison — facultatif. Vide = le calcul habituel
   // s'applique (Olivier 2026-08-31). On stocke en HTVA ; le dispatcher peut
   // saisir l'un ou l'autre, c'est TVAC qu'on annonce le plus souvent au client.
-  const [tarif, setTarif]   = useState('')
+  const [tarif, setTarif]   = useState(currentTarifHtva && Number(currentTarifHtva) > 0 ? String(currentTarifHtva).replace('.', ',') : '')
   const [tarifTvac, setTarifTvac] = useState(false)
   const tarifNum   = Number(String(tarif).replace(',', '.'))
   const htvaImposé = tarif.trim() && tarifNum > 0
@@ -108,6 +118,10 @@ export default function RelivraisonModalButton({
 
   async function saveAddress(): Promise<boolean> {
     const body: any = { redelivery_address: addr.trim() }
+    // La reprise choisie est gardée avec l'adresse (Olivier 18/11/2026, 1YAT978).
+    if (allowsSource || requiresSource) body.redelivery_source = sourceOverride || null
+    body.redelivery_driver_comments = driverComments.trim() || null
+    body.redelivery_imposed_htva = htvaImposé
     if (lat != null) body.redelivery_lat = lat
     if (lng != null) body.redelivery_lng = lng
     const res = await fetch(`/api/missions/${missionId}`, {
@@ -145,6 +159,7 @@ export default function RelivraisonModalButton({
           source_override: sourceOverride || null,
           driver_comments: driverComments || undefined,
           imposed_htva:    htvaImposé,
+          attente_paiement: attentePaiement || undefined,
         }),
       })
       const j = await res.json().catch(() => ({}))
@@ -154,7 +169,8 @@ export default function RelivraisonModalButton({
       // le sélecteur de chauffeur (?assign=1) pour assigner dans la foulée,
       // au lieu de rester sur la fiche REM+REL parente.
       if (j.mission_id) {
-        router.push(`/dispatch/${j.mission_id}?assign=1`)
+        // En attente du paiement : rien à attribuer, on ouvre la fiche sans le choix du chauffeur.
+        router.push(j.attente_paiement ? `/dispatch/${j.mission_id}` : `/dispatch/${j.mission_id}?assign=1`)
         return   // on garde busy pour éviter un double clic pendant la navigation
       }
       onDone()
@@ -293,6 +309,16 @@ export default function RelivraisonModalButton({
               <p className="text-ink-faint text-xs mt-1">S&apos;affichera en pop-up à l&apos;acceptation de la relivraison.</p>
             </div>
 
+            {/* Attente du paiement du client (Olivier 08/12/2026) : la relivraison existe et se facture avec le
+                dossier, mais ne part pas dans « à attribuer » avant le paiement. */}
+            <label className={`flex items-start gap-3 rounded-xl border-2 px-3 py-2.5 cursor-pointer min-h-[44px] ${attentePaiement ? 'border-amber-500 bg-amber-50' : 'border-transparent bg-surface-2'}`}>
+              <input type="checkbox" checked={attentePaiement} onChange={e => setAttentePaiement(e.target.checked)} className="mt-1 w-5 h-5 accent-amber-600 flex-shrink-0" />
+              <span className="text-sm">
+                <b className={attentePaiement ? 'text-amber-900' : 'text-ink'}>💶 Attendre le paiement du client avant de relivrer</b>
+                <span className={`block text-xs mt-0.5 ${attentePaiement ? 'text-amber-800' : 'text-ink-muted'}`}>La relivraison est créée et peut être facturée tout de suite, mais personne ne peut l&apos;attribuer. Elle passe dans « à attribuer » dès que la facture est payée, ou avec le bouton « Paiement reçu ».</span>
+              </span>
+            </label>
+
             {err && <p className="text-red-400 text-sm">⚠ {err}</p>}
 
             <div className="flex flex-col gap-2">
@@ -302,7 +328,7 @@ export default function RelivraisonModalButton({
                 disabled={!!busy || !addr.trim() || (requiresSource && !sourceOverride)}
                 className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition disabled:opacity-50"
               >
-                {busy === 'relivrer' ? 'Création…' : '🚚 Relivrer maintenant'}
+                {busy === 'relivrer' ? 'Création…' : attentePaiement ? '💶 Créer la relivraison (attente du paiement)' : '🚚 Relivrer maintenant'}
               </button>
               <button
                 type="button"

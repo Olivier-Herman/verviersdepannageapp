@@ -34,12 +34,12 @@ export async function GET() {
       client_name, client_phone, assisted_name, assisted_phone,
       vehicle_plate, vehicle_brand, vehicle_model,
       incident_address, incident_city, incident_lat, incident_lng,
-      destination_name, destination_address, redelivery_address,
+      destination_name, destination_address, redelivery_address, redelivery_source,
       received_at, intervention_date, status,
       assigned_to, assigned_at, accepted_at, on_way_at, on_site_at, loaded_at, delivering_at,
       accept_call_at, kaze_cancelled_after_accept, needs_siabis_decision,
       paused_at, pause_until, pause_reason, pause_released_at, transfer_to,
-      address_change, rel_police, truck_id, transport_priorite,
+      address_change, rel_police, truck_id, transport_priorite, attente_paiement_at,
       assigned_user:users!assigned_to(id, name, phone)
     `)
     .in('status', ACTIFS)
@@ -50,10 +50,12 @@ export async function GET() {
     .eq('dossier_leg', false)
     .or('touring_missing_since.is.null,status.not.in.(new,dispatching)')
     .neq('source', VHU_SOURCE)
-    .or(`intervention_date.is.null,intervention_date.lte.${seuilRdv},status.eq.new`)
+    // Seule une mission pas encore assignée planifiée à +12 h part en Rendez-vous : dès qu'elle est assignée, elle est
+    // « En cours », quelle que soit sa date (Olivier 02/12/2026, 2CBN717 démarrée mais invisible, date Kaze en 2027).
+    .or(`intervention_date.is.null,intervention_date.lte.${seuilRdv},status.neq.dispatching`)
     .order('id', { ascending: true })
     .range(0, 299)
-  if ((u.role || '') !== 'superadmin') q = q.not('vehicle_plate', 'ilike', 'TEST')
+  if ((u.role || '') !== 'superadmin') q = q.or('vehicle_plate.is.null,vehicle_plate.not.ilike.TEST')
 
   const { data: missions, error } = await q
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
@@ -74,8 +76,11 @@ export async function GET() {
   }
 
   const cmd: any[] = [], att: any[] = [], alertes: any[] = [], lances: any[] = []
+  // Relivraisons en attente du paiement du client (08/12/2026) : à part, rien à affecter ni d'alerte.
+  const attentePaiement: any[] = []
   for (const m of ms) {
     const carte = { ...m, assigned_user: m.assigned_user || null }
+    if (m.status === 'dispatching' && m.attente_paiement_at) { attentePaiement.push(carte); continue }
     if (m.status === 'new') {
       // Touring COMEX : 7 minutes pour accepter (sinon masquée puis annulée).
       const limite = m.source_format === 'comex' && m.received_at ? new Date(new Date(m.received_at).getTime() + 7 * 60_000).toISOString() : null
@@ -130,11 +135,11 @@ export async function GET() {
     .not('status', 'in', '(cancelled,ignored)')
     .order('id', { ascending: true })
     .range(0, 499)
-  if ((u.role || '') !== 'superadmin') qj = qj.not('vehicle_plate', 'ilike', 'TEST')
+  if ((u.role || '') !== 'superadmin') qj = qj.or('vehicle_plate.is.null,vehicle_plate.not.ilike.TEST')
   const { data: journee } = await qj
   // Missions lancées hier soir et encore en cours aujourd'hui : déjà dans `lances`, on les ajoute au planning.
   const ids2 = new Set((journee || []).map((m: any) => m.id))
   const planning = [...(journee || []), ...lances.filter(m => !ids2.has(m.id))]
 
-  return NextResponse.json({ cmd, att, alertes, lances, planning, now: new Date(maintenant).toISOString() })
+  return NextResponse.json({ cmd, att, attente_paiement: attentePaiement, alertes, lances, planning, now: new Date(maintenant).toISOString() })
 }

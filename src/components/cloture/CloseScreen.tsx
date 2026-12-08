@@ -16,6 +16,7 @@
 //   • Sans châssis NI kilométrage, on n'envoie rien : on emmène le chauffeur aux
 //     photos, d'où l'OCR remplit les deux champs. Guider, pas bloquer.
 
+import { fetchWithRetry } from '@/lib/fetch-with-retry'
 import { useEffect, useState } from 'react'
 import { useT } from '@/lib/i18n/I18nProvider'
 import SigPad from '@/components/mission/SigPad'
@@ -104,6 +105,11 @@ export default function CloseScreen({
   const [destFiche, setDestFiche] = useState<{ address: string | null; complete: boolean } | null>(null)
   const [destLivr, setDestLivr]   = useState<DestinationSaisie | null>(null)
   const [motifs, setMotifs]       = useState<MotifItem[] | null>(null)
+  // Réseau faible (08/12/2026) : délai + « Réessayer » au lieu d'un chargement sans fin.
+  const [motifsErr, setMotifsErr] = useState(false)
+  const [motifsEssai, setMotifsEssai] = useState(0)
+  const [providersErr, setProvidersErr] = useState(false)
+  const [providersEssai, setProvidersEssai] = useState(0)
   const [suggested, setSuggested] = useState<string[]>([])
   const [suggestVia, setSuggestVia] = useState<string | null>(null)
   const [motifKey, setMotifKey]   = useState('')
@@ -141,7 +147,7 @@ export default function CloseScreen({
   useEffect(() => {
     if (!isDelivered) { setHasPrefill(false); return }
     let alive = true
-    fetch(`/api/missions/${missionId}/cloture`, { cache: 'no-store' })
+    fetchWithRetry(`/api/missions/${missionId}/cloture`, { cache: 'no-store', timeoutMs: 20_000, maxAttempts: 2, logPrefix: '[cloture]' })
       .then(r => r.json())
       .then(d => {
         if (!alive) return
@@ -166,7 +172,7 @@ export default function CloseScreen({
   useEffect(() => {
     if (!isDpr || (dprCodes && dprCodes.length)) return
     let alive = true
-    fetch(`/api/missions/${missionId}/cloture`, { cache: 'no-store' })
+    fetchWithRetry(`/api/missions/${missionId}/cloture`, { cache: 'no-store', timeoutMs: 20_000, maxAttempts: 2, logPrefix: '[cloture]' })
       .then(r => r.json())
       .then(d => { if (alive) setDprFetched(d.dprCodes || []) })
       .catch(() => alive && setDprFetched([]))
@@ -184,15 +190,16 @@ export default function CloseScreen({
   useEffect(() => {
     if (!motifBranch) { setMotifs([]); return }
     let alive = true
-    fetch(`/api/missions/${missionId}/cloture/motifs`, {
+    setMotifsErr(false)
+    fetchWithRetry(`/api/missions/${missionId}/cloture/motifs`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ branch: motifBranch }),
+      body: JSON.stringify({ branch: motifBranch }), timeoutMs: 20_000, maxAttempts: 2, logPrefix: '[cloture]',
     })
       .then(r => r.json())
       .then(d => { if (!alive) return; setMotifs(d.motifs || []); setSuggested(d.suggested || []); setSuggestVia(d.via || null) })
-      .catch(() => alive && setMotifs([]))
+      .catch(() => alive && setMotifsErr(true))
     return () => { alive = false }
-  }, [missionId, motifBranch])
+  }, [missionId, motifBranch, motifsEssai])
 
   // Repli VIN / km depuis la fiche.
   useEffect(() => {
@@ -226,14 +233,15 @@ export default function CloseScreen({
   useEffect(() => {
     if (!isRem || !motifKey) { setProviders(null); return }
     let alive = true
+    setProvidersErr(false)
     // Les garages dépendent des codes du motif → c'est le serveur qui les résout.
-    fetch(`/api/missions/${missionId}/cloture?garages=1&branch=${branch}&motifKey=${encodeURIComponent(motifKey)}`,
-      { cache: 'no-store' })
+    fetchWithRetry(`/api/missions/${missionId}/cloture?garages=1&branch=${branch}&motifKey=${encodeURIComponent(motifKey)}`,
+      { cache: 'no-store', timeoutMs: 20_000, maxAttempts: 2, logPrefix: '[cloture]' })
       .then(r => r.json())
       .then(d => { if (alive) { setProviders(d.providers || []); if (d.choisi) setGarageCid(g => g || d.choisi) } })
-      .catch(() => alive && setProviders([]))
+      .catch(() => alive && setProvidersErr(true))
     return () => { alive = false }
-  }, [isRem, motifKey, missionId, branch])
+  }, [isRem, motifKey, missionId, branch, providersEssai])
 
   // Motifs triés : suggestions en tête, « Autre » toujours en dernier.
   const ordered = (motifs || []).slice().sort((a, b) => {
@@ -387,7 +395,14 @@ export default function CloseScreen({
           <>
             {/* ── Motif (branche fixée par l'issue) ────────────────────────── */}
             <p className={sectCls}>{isRem || isDelivered || isPark ? 'Pourquoi le remorquage ?' : "Qu'est-ce que tu as fait ?"}</p>
-            {!motifs && <p className="text-ink-muted text-sm py-4 text-center">{t('cloture.motifs_loading')}</p>}
+            {!motifs && !motifsErr && <p className="text-ink-muted text-sm py-4 text-center">{t('cloture.motifs_loading')}</p>}
+            {!motifs && motifsErr && (
+              <div className="bg-red-500/10 text-red-500 rounded-xl px-3 py-3 text-sm space-y-3">
+                <p>{t('common.slow_network')}</p>
+                <button type="button" onClick={() => setMotifsEssai(n => n + 1)}
+                  className="w-full min-h-[44px] rounded-xl bg-red-500 text-white font-bold active:scale-[.99]">{t('common.retry')}</button>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2.5">
               {ordered.map(m => {
                 const sel = motifKey === m.key
@@ -426,7 +441,13 @@ export default function CloseScreen({
               ))}
             </div>
             {destMode === 'list' ? (
-              providers == null ? <p className="text-ink-muted text-xs py-2">{t('cloture.garages_loading')}</p>
+              providers == null ? (providersErr ? (
+              <div className="bg-red-500/10 text-red-500 rounded-xl px-3 py-3 text-sm space-y-3">
+                <p>{t('common.slow_network')}</p>
+                <button type="button" onClick={() => setProvidersEssai(n => n + 1)}
+                  className="w-full min-h-[44px] rounded-xl bg-red-500 text-white font-bold active:scale-[.99]">{t('common.retry')}</button>
+              </div>
+            ) : <p className="text-ink-muted text-xs py-2">{t('cloture.garages_loading')}</p>)
               : providers.length === 0 ? <p className="text-ink-muted text-xs py-2">{t('cloture.garages_none')}</p>
               : (
                 <div className="space-y-1.5 max-h-56 overflow-y-auto">

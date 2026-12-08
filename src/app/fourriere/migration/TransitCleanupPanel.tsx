@@ -106,7 +106,7 @@ export default function TransitCleanupPanel() {
         setOdooOrders(prev => ({ ...prev, [missionId]: j.orders || [] }))
         setExpandedId(missionId)
       } else {
-        alert(`Erreur Odoo : ${j.error}`)
+        alert(`Erreur ERP : ${j.error}`)
       }
     } catch (e: any) {
       alert(`Erreur réseau : ${e?.message}`)
@@ -217,10 +217,10 @@ export default function TransitCleanupPanel() {
                         onClick={() => checkOdoo(m.id)}
                         disabled={odooLoading === m.id}
                         className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-md font-medium border border-purple-200 disabled:opacity-50"
-                        title="Chercher facture/devis Odoo"
+                        title="Chercher facture/devis"
                       >
                         {odooLoading === m.id ? <Loader2 size={11} className="animate-spin" /> : <Search size={11} />}
-                        Odoo {orders && `(${orders.length})`}
+                        ERP {orders && `(${orders.length})`}
                       </button>
                       {m.external_id?.startsWith('TS-') && (
                         <a
@@ -239,7 +239,7 @@ export default function TransitCleanupPanel() {
                   {isExpanded && orders && (
                     <div className="mt-2 p-2 bg-surface-2 rounded-lg border text-xs">
                       {orders.length === 0 ? (
-                        <p className="text-ink-muted italic">❌ Aucun devis/facture Odoo trouvé pour ce véhicule</p>
+                        <p className="text-ink-muted italic">❌ Aucun devis/facture trouvé pour ce véhicule</p>
                       ) : (
                         <>
                           <p className="text-ink-secondary font-semibold mb-1">{orders.length} document(s) Odoo lié(s) :</p>

@@ -12,6 +12,7 @@
 // issue concurrente mais un marqueur de tarif, et un marqueur qu'on ne voit pas
 // sans faire défiler ne sera jamais utilisé.
 
+import { fetchWithRetry } from '@/lib/fetch-with-retry'
 import { useEffect, useState } from 'react'
 import { useT } from '@/lib/i18n/I18nProvider'
 
@@ -60,10 +61,14 @@ export default function ActionScreen({
   const { t } = useT()
   const [outcomes, setOutcomes] = useState<OutcomeItem[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [essai, setEssai] = useState(0)
 
+  // Réseau mobile faible : une réponse perdue laissait « Chargement… » à l'infini (Fred Bovy, Polo 1ELS798, 08/12/2026).
+  // 20 s par tentative, une 2e tentative automatique, puis message + bouton « Réessayer ».
   useEffect(() => {
     let alive = true
-    fetch(`/api/missions/${missionId}/cloture`, { cache: 'no-store' })
+    setErr(null)
+    fetchWithRetry(`/api/missions/${missionId}/cloture`, { cache: 'no-store', timeoutMs: 20_000, maxAttempts: 2, logPrefix: '[cloture]' })
       .then(r => r.json())
       .then(d => {
         if (!alive) return
@@ -71,9 +76,9 @@ export default function ActionScreen({
         setOutcomes(d.outcomes || [])
         if (onDprCodes) onDprCodes(d.dprCodes || [])
       })
-      .catch(() => alive && setErr(t('cloture.loading_actions')))
+      .catch(() => alive && setErr(t('common.slow_network')))
     return () => { alive = false }
-  }, [missionId])
+  }, [missionId, essai])
 
   const groups = ['repart', 'repart_pas', 'charge', 'rien']
   /** Libellé d'une issue : traduit depuis sa clé, repli sur le texte du serveur. */
@@ -111,7 +116,17 @@ export default function ActionScreen({
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
-        {err && <div className="bg-red-500/10 text-red-500 rounded-xl px-3 py-3 text-sm">{err}</div>}
+        {err && (
+          <div className="bg-red-500/10 text-red-500 rounded-xl px-3 py-3 text-sm space-y-3">
+            <p>{err}</p>
+            {!outcomes && (
+              <button type="button" onClick={() => setEssai(n => n + 1)}
+                className="w-full min-h-[44px] rounded-xl bg-red-500 text-white font-bold active:scale-[.99]">
+                {t('common.retry')}
+              </button>
+            )}
+          </div>
+        )}
         {!outcomes && !err && <p className="text-ink-muted text-sm py-6 text-center">{t('common.loading')}</p>}
 
         {outcomes && (

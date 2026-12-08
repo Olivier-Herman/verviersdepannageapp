@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 export default async function AdminVentesPage() {
   const session = await getServerSession(authOptions)
   if (!session) redirect('/login')
-  const acc = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation'] })
+  const acc = sessionAccess(session, { roles: ['admin', 'superadmin'], modules: ['ventes', 'facturation', 'domaine'] })
   if (!acc.ok) redirect('/dashboard?error=access_denied')
 
   const sb = createAdminClient()

@@ -122,7 +122,7 @@ export default function TalkieOverlay() {
       )}
       {(fabTalking || (!showReply && !speaking && !typing)) && (
         <div style={{ bottom: bottomPos }} className="fixed right-3 z-[60] flex items-center gap-2">
-          <span className={`${fabTalking || !t.audioOn ? 'inline' : 'hidden sm:inline'} text-[11px] text-ink-muted bg-surface/90 border border-slate-200 dark:border-slate-700 rounded-full px-2 py-0.5`}>{fabTalking ? `🔴 ${label(fabKey)}` : !t.audioOn ? '🔇 Touche pour activer le son' : `📻 ${label(fabKey)}`}</span>
+          <span className={`${fabTalking || !t.audioOn ? 'inline' : 'hidden sm:inline'} text-[11px] text-ink-muted bg-surface border border-slate-200 dark:border-slate-700 rounded-full px-2 py-0.5`}>{fabTalking ? `🔴 ${label(fabKey)}` : !t.audioOn ? '🔇 Touche pour activer le son' : `📻 ${label(fabKey)}`}</span>
           <button type="button" aria-label={`Talkie : maintenir pour parler sur ${label(fabKey)}, toucher pour ouvrir`}
             onPointerDown={e => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignoré */ } fabDown() }} onPointerUp={fabUp} onPointerCancel={fabUp}
             onContextMenu={e => e.preventDefault()}

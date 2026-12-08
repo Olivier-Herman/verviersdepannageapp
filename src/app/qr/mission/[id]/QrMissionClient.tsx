@@ -40,7 +40,10 @@ interface Mission {
   parked_at:          string | null
   incident_type:      string | null
   odoo_ticket_id:     number | null
+  odoo_vehicle_id?:   number | null
   scratched_at:       string | null
+  epave_demande_at?:  string | null
+  epave_decision?:    'cpr' | 'axel' | null
   closing_notes:      string | null
   driver_photos_count?: number
 }
@@ -244,16 +247,15 @@ export default function QrMissionClient({
     // Cas Scratch / Épave : endpoint VD Soft dédié (status='completed' +
     // libère parc + log + sync Odoo best-effort si fleet.vehicle dispo).
     if (toZone === SCRATCH_ACTION) {
-      if (!confirm('Mettre ce véhicule en épave ? Il sortira du parc et passera en statut clôturé.')) {
-        setActionMenu(null); setSelectedState(null)
-        return
-      }
+      // Épave à décider (Olivier 04/12/2026) : au parc, la 1re fois = demande à Axel (le véhicule reste au parc) ;
+      // une fois décidé = « Parti chez CPR / Axel » (sortie du parc).
+      const partir = !!mission.epave_decision
       setWorking(true)
       try {
         const r = await fetch(`/api/missions/${mission.id}/scratch`, {
           method:  'POST',
           headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({}),
+          body:    JSON.stringify(partir ? { partir: true } : {}),
         })
         const j = await r.json()
         if (!r.ok) { showToast('err', j.error || 'Erreur scratch'); return }
@@ -314,6 +316,23 @@ export default function QrMissionClient({
             toast.kind === 'ok' ? 'bg-success-soft border border-success/30 text-success' : 'bg-critical-soft border border-critical text-critical'
           }`}>
             {toast.kind === 'ok' ? '✅ ' : '⚠ '}{toast.msg}
+          </div>
+        )}
+
+        {/* Épave à décider (Olivier 04/12/2026) : en attente au parc, ou décidée et pas encore partie */}
+        {!mission.scratched_at && mission.epave_demande_at && (
+          <div className={`rounded-2xl p-4 border-2 ${mission.epave_decision ? 'bg-emerald-50 border-emerald-400' : 'bg-amber-50 border-amber-400'}`}>
+            <p className={`font-bold text-sm ${mission.epave_decision ? 'text-emerald-900' : 'text-amber-900'}`}>
+              {mission.epave_decision
+                ? `♻️ Épave : part chez ${mission.epave_decision === 'cpr' ? 'CPR' : 'Axel'}`
+                : '♻️ Épave en attente de la décision (CPR ou Axel)'}
+            </p>
+            <p className={`text-xs mt-1 ${mission.epave_decision ? 'text-emerald-800' : 'text-amber-800'}`}>
+              {mission.epave_decision
+                ? 'L’étiquette est sortie au parc. Quand le véhicule part, appuie sur « Parti chez … » plus bas.'
+                : `Demandé le ${new Date(mission.epave_demande_at).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' })}. L’étiquette sortira au parc dès la décision.`}
+            </p>
+            <a href={`/dispatch/epaves/${mission.id}`} className="inline-block mt-2 text-xs font-semibold underline text-ink">Voir la demande</a>
           </div>
         )}
 
@@ -602,8 +621,12 @@ export default function QrMissionClient({
         {/* Modal Scratch / Mettre en épave */}
         {actionMenu === 'scratch' && (
           <div className="bg-red-50 border-2 border-red-300 rounded-2xl p-4 space-y-3">
-            <p className="font-semibold text-red-900 text-sm">⚠️ Scratch / Mettre en épave ?</p>
-            <p className="text-red-800 text-xs">Le véhicule sera marqué comme épave. Action irréversible côté Odoo.</p>
+            <p className="font-semibold text-red-900 text-sm">{mission.epave_decision ? `⚠️ Le véhicule part chez ${mission.epave_decision === 'cpr' ? 'CPR' : 'Axel'} ?` : '⚠️ Mettre en épave ?'}</p>
+            <p className="text-red-800 text-xs">{mission.epave_decision
+              ? 'Il sortira du parc et la fiche sera clôturée, sans frais. Action irréversible.'
+              : mission.status === 'parked'
+                ? 'Axel reçoit la demande et choisit CPR ou Axel. Le véhicule reste au parc en « Épave en attente » et l’étiquette sort dès sa décision.'
+                : 'Le véhicule sera marqué comme épave, et Axel sera prévenu. Action irréversible.'}</p>
             <div className="flex gap-2">
               <button onClick={() => setActionMenu(null)} disabled={working}
                 className="flex-1 py-2 bg-surface border text-ink-secondary rounded-xl text-sm font-medium">
@@ -611,7 +634,7 @@ export default function QrMissionClient({
               </button>
               <button onClick={() => doMoveZone(SCRATCH_ACTION)} disabled={working}
                 className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold">
-                {working ? '...' : 'Confirmer scratch'}
+                {working ? '...' : mission.epave_decision ? 'Confirmer le départ' : 'Confirmer'}
               </button>
             </div>
           </div>
@@ -707,9 +730,9 @@ export default function QrMissionClient({
                   className="w-full py-3 bg-surface border-2 border-amber-400 text-amber-700 hover:bg-amber-50 rounded-2xl text-sm font-bold transition flex items-center justify-center gap-2">
                   <Building2 size={18} /> Envoyer au Domaine
                 </button>
-                <button onClick={() => setActionMenu('scratch')} disabled={working}
-                  className="w-full py-3 bg-surface border-2 border-red-400 text-red-700 hover:bg-red-50 rounded-2xl text-sm font-bold transition flex items-center justify-center gap-2">
-                  <AlertOctagon size={18} /> Scratch / Mettre en épave
+                <button onClick={() => setActionMenu('scratch')} disabled={working || (!!mission.epave_demande_at && !mission.epave_decision && mission.status === 'parked')}
+                  className="w-full py-3 bg-surface border-2 border-red-400 text-red-700 hover:bg-red-50 rounded-2xl text-sm font-bold transition flex items-center justify-center gap-2 disabled:opacity-50">
+                  <AlertOctagon size={18} /> {mission.epave_demande_at && !mission.epave_decision && mission.status === 'parked' ? 'Épave en attente de décision' : mission.epave_decision ? `Parti chez ${mission.epave_decision === 'cpr' ? 'CPR' : 'Axel'}` : 'Scratch / Mettre en épave'}
                 </button>
               </>
             )}
@@ -724,9 +747,12 @@ export default function QrMissionClient({
                     Imprimer une étiquette
                   </button>
                 )}
-                {permissions.canOpenOdoo && mission.odoo_ticket_id && (
+                {/* Plus de ticket ERP depuis le 08/12/2026 : à défaut de ticket, on ouvre le véhicule du parc ERP. */}
+                {permissions.canOpenOdoo && (mission.odoo_ticket_id || mission.odoo_vehicle_id) && (
                   <a
-                    href={`https://verviers-depannage.odoo.com/web#id=${mission.odoo_ticket_id}&model=helpdesk.ticket&view_type=form`}
+                    href={mission.odoo_ticket_id
+                      ? `https://verviers-depannage.odoo.com/web#id=${mission.odoo_ticket_id}&model=helpdesk.ticket&view_type=form`
+                      : `https://verviers-depannage.odoo.com/web#id=${mission.odoo_vehicle_id}&model=fleet.vehicle&view_type=form`}
                     target="_blank"
                     rel="noopener"
                     className="flex items-center gap-2 justify-center py-2.5 rounded-xl bg-surface-2 hover:bg-surface-hover transition border text-ink-secondary hover:text-ink text-sm font-medium">

@@ -43,7 +43,8 @@ export interface MailHit {
   from:            string                 // "Name <email>" ou juste email
   receivedAt:      string                 // ISO
   bodyPreview:     string
-  webLink:         string                 // URL Outlook web
+  webLink:         string                 // URL Outlook web (valable tant que le mail ne change pas de dossier)
+  internetMessageId?: string | null      // identique dans tous les dossiers : sert à rouvrir le mail déplacé
 }
 
 function readEnv() {
@@ -116,7 +117,7 @@ export async function searchMailbox(opts: {
   const url = new URL(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(opts.mailbox.email)}/messages`)
   url.searchParams.set('$search', `"${escapedQuery}"`)
   url.searchParams.set('$top',    String(top))
-  url.searchParams.set('$select', 'id,subject,from,receivedDateTime,bodyPreview,webLink')
+  url.searchParams.set('$select', 'id,internetMessageId,subject,from,receivedDateTime,bodyPreview,webLink')
 
   let res: Response
   try {
@@ -152,6 +153,7 @@ export async function searchMailbox(opts: {
       receivedAt:   m.receivedDateTime || '',
       bodyPreview:  (m.bodyPreview || '').slice(0, 200),
       webLink:      m.webLink || '',
+      internetMessageId: m.internetMessageId || null,
     })
   }
   return hits

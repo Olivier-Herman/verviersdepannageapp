@@ -93,7 +93,7 @@ export default function ActivityClient({ userRole, userName, userEmail, userModu
             <option value="">👤 Tous les utilisateurs</option>
             {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
           </select>
-          <input value={action} onChange={e => setAction(e.target.value)} placeholder="Action (ex: encaiss, park…)"
+          <input value={action} onChange={e => setAction(e.target.value)} placeholder="Action (ex: recherche, encaiss, park…)"
             className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink w-44" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔎 Recherche (texte)"
             className="bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink w-52" />

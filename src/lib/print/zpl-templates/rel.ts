@@ -41,6 +41,9 @@ export interface RelLabelData {
 export function buildRelLabelZPL(data: RelLabelData): string {
   const plate      = escapeZPL(data.plate)
   const brandModel = escapeZPL(data.brand_model)
+  // Texte long : on serre les lettres au lieu de déborder sous le QR code ou hors de l'étiquette (Olivier 30/11/2026,
+  // même défaut que l'étiquette parc de 2KKR811).
+  const serre = (t: string, taille: number, tient: number) => t.length <= tient ? taille : Math.max(Math.round(taille * 0.55), Math.floor(taille * tient / t.length))
   const assistance = escapeZPL(data.assistance)
   const address    = escapeZPL(data.address)
   const qrUrl      = escapeZPL(data.qrUrl)
@@ -58,7 +61,8 @@ export function buildRelLabelZPL(data: RelLabelData): string {
 ^FD${plate}^FS
 
 ^FO30,110
-^A0N,38,38
+^A0N,38,${serre(brandModel, 38, 26)}
+^FB580,1,0,L,0
 ^FD${brandModel}^FS
 
 ^FO620,30
@@ -71,7 +75,8 @@ export function buildRelLabelZPL(data: RelLabelData): string {
 ^A0N,22,22
 ^FDASSISTANCE^FS
 ^FO30,245
-^A0N,50,50
+^A0N,50,${serre(assistance, 50, 27)}
+^FB752,1,0,L,0
 ^FD${assistance}^FS
 
 ^FO30,320

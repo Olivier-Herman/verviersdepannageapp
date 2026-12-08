@@ -210,7 +210,7 @@ export default function EncaissementClient({
       <div className="bg-warning-soft border border-warning/40 rounded-xl p-3 text-xs">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-base">🚓</span>
-          <span className="font-semibold text-warning">Restitution fourrière</span>
+          <span className="font-semibold text-warning">{t('encaissement_v2.pound_return')}</span>
         </div>
         <div className="text-ink-secondary space-y-0.5">
           <div>
@@ -219,14 +219,14 @@ export default function EncaissementClient({
           </div>
           {(entryDate || days != null) && (
             <div className="text-ink-faint">
-              {entryDate && `Entrée le ${entryDate}`}
-              {days != null && ` · ${days} jour${days > 1 ? 's' : ''} de garde`}
+              {entryDate && t('encaissement_v2.entry_on', { d: entryDate })}
+              {days != null && ` · ${t(days > 1 ? 'encaissement_v2.days_n' : 'encaissement_v2.days_1', { n: days })}`}
             </div>
           )}
         </div>
       </div>
     )
-  }, [prefill])
+  }, [prefill, t])
 
   // ── Paiement SumUp en attente d'enregistrement (retour d'app sans la page) ──
   const [sumupPending, setSumupPending] = useState<SumupPending | null>(null)
@@ -242,28 +242,43 @@ export default function EncaissementClient({
       const s = await checkPaid(p.ref)
       if (s === 'PAID') {
         const r = await submitPending(p, 'Retour dans le module : transaction SumUp retrouvée')
-        setPendingMsg(r.ok ? `✅ Paiement SumUp ${p.amount.toFixed(2)} € (réf. ${p.ref}) retrouvé et enregistré.` : `⚠ Paiement retrouvé mais enregistrement impossible : ${r.error}`)
-        if (r.ok) { setSumupPending(null); if (p.return_to) setTimeout(() => { window.location.href = p.return_to! }, 2000) }
+        setPendingMsg(r.ok ? t('encaissement_v2.sumup_found_saved', { a: p.amount.toFixed(2), r: p.ref }) : t('encaissement_v2.sumup_found_fail', { e: r.error || '' }))
+        if (r.ok) { try { localStorage.removeItem(`vd_enc_brouillon:${p.payload?.mission_id || 'libre'}`) } catch {} ; setSumupPending(null); if (p.return_to) setTimeout(() => { window.location.href = p.return_to! }, 2000) }
       } else if (s === 'FAILED') { clearPending(); setSumupPending(null) }
       setPendingBusy(false)
     })()
   }, [])
+  // Brouillon de saisie (Olivier 30/11/2026 : « s'il ferme et rouvre, il va devoir tout réencoder ? ») : la saisie est
+  // gardée sur le téléphone, une par mission, et reprise à la réouverture. Effacée à la validation ou après 24 h.
+  const cleBrouillon = `vd_enc_brouillon:${prefill?.mission_id || 'libre'}`
+  const [brouillonRepris, setBrouillonRepris] = useState(false)
+  const brouillonBanner = useMemo(() => {
+    if (!brouillonRepris) return null
+    return (
+      <div className="rounded-xl border border-info/50 bg-info/10 px-3 py-2 text-sm flex flex-wrap items-center gap-2">
+        <span className="flex-1 min-w-0">{t('encaissement_v2.draft_restored')}</span>
+        <button type="button" onClick={() => { try { localStorage.removeItem(cleBrouillon) } catch {} ; window.location.reload() }}
+          className="min-h-[40px] px-3 rounded-lg border text-xs font-semibold">{t('encaissement_v2.draft_clear')}</button>
+      </div>
+    )
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brouillonRepris])
   const sumupPendingBanner = useMemo(() => {
     if (!sumupPending && !pendingMsg) return null
     return (
       <div className="rounded-xl border border-warning/50 bg-warning/10 px-3 py-2 text-sm flex flex-col gap-2">
         {pendingMsg && <p className="font-semibold">{pendingMsg}</p>}
         {sumupPending && (<>
-          <p><b>Paiement SumUp en attente d'enregistrement</b> : {sumupPending.amount.toFixed(2)} € · réf. {sumupPending.ref}{sumupPending.payload?.plate ? ` · ${sumupPending.payload.plate}` : ''}. {pendingBusy ? 'Vérification chez SumUp…' : 'Pas encore visible chez SumUp.'}</p>
+          <p><b>{t('encaissement_v2.pending_title')}</b> : {sumupPending.amount.toFixed(2)} € · {t('encaissement_v2.ref')} {sumupPending.ref}{sumupPending.payload?.plate ? ` · ${sumupPending.payload.plate}` : ''}. {pendingBusy ? t('encaissement_v2.checking') : t('encaissement_v2.not_visible_yet')}</p>
           <div className="flex flex-wrap gap-2">
-            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const r = await submitPending(sumupPending, 'Validé manuellement au retour dans le module'); setPendingBusy(false); if (r.ok) { setPendingMsg('✅ Paiement enregistré.'); setSumupPending(null); if (sumupPending.return_to) setTimeout(() => { window.location.href = sumupPending.return_to! }, 1500) } else setPendingMsg(`⚠ ${r.error}`) }} className="px-3 py-1.5 rounded-lg bg-success text-white text-xs font-semibold disabled:opacity-50">✅ Le paiement est fait — enregistrer</button>
-            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const s = await checkPaid(sumupPending.ref); if (s === 'PAID') { const r = await submitPending(sumupPending, 'Transaction SumUp retrouvée'); if (r.ok) { setPendingMsg('✅ Paiement retrouvé et enregistré.'); setSumupPending(null) } else setPendingMsg(`⚠ ${r.error}`) } else setPendingMsg(s === 'FAILED' ? 'SumUp indique un paiement refusé/annulé.' : 'Toujours pas visible chez SumUp.'); setPendingBusy(false) }} className="px-3 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-50">🔄 Revérifier</button>
-            <button disabled={pendingBusy} onClick={() => { if (window.confirm('Abandonner ce paiement en attente ? (à ne faire que s\'il n\'a pas eu lieu)')) { clearPending(); setSumupPending(null) } }} className="px-3 py-1.5 rounded-lg border text-xs text-ink-muted disabled:opacity-50">Abandonner</button>
+            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const r = await submitPending(sumupPending, 'Validé manuellement au retour dans le module'); setPendingBusy(false); if (r.ok) { try { localStorage.removeItem(`vd_enc_brouillon:${sumupPending?.payload?.mission_id || 'libre'}`) } catch {} ; setPendingMsg(t('encaissement_v2.payment_saved')); setSumupPending(null); if (sumupPending.return_to) setTimeout(() => { window.location.href = sumupPending.return_to! }, 1500) } else setPendingMsg(`⚠ ${r.error}`) }} className="px-3 py-1.5 rounded-lg bg-success text-white text-xs font-semibold disabled:opacity-50">{t('encaissement_v2.payment_done_save')}</button>
+            <button disabled={pendingBusy} onClick={async () => { setPendingBusy(true); const s = await checkPaid(sumupPending.ref); if (s === 'PAID') { const r = await submitPending(sumupPending, 'Transaction SumUp retrouvée'); if (r.ok) { try { localStorage.removeItem(`vd_enc_brouillon:${sumupPending?.payload?.mission_id || 'libre'}`) } catch {} ; setPendingMsg(t('encaissement_v2.payment_found_saved')); setSumupPending(null) } else setPendingMsg(`⚠ ${r.error}`) } else setPendingMsg(s === 'FAILED' ? t('encaissement_v2.sumup_refused') : t('encaissement_v2.still_not_visible')); setPendingBusy(false) }} className="px-3 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-50">{t('encaissement_v2.recheck')}</button>
+            <button disabled={pendingBusy} onClick={() => { if (window.confirm(t('encaissement_v2.abandon_confirm'))) { clearPending(); setSumupPending(null) } }} className="px-3 py-1.5 rounded-lg border text-xs text-ink-muted disabled:opacity-50">{t('encaissement_v2.abandon')}</button>
           </div>
         </>)}
       </div>
     )
-  }, [sumupPending, pendingBusy, pendingMsg])
+  }, [sumupPending, pendingBusy, pendingMsg, t])
 
   // Wrapper local stable : injecte les props utilisateur dans BaseShell
   // Mémoisé pour garder la même identité de composant entre rendus (sinon les
@@ -272,9 +287,9 @@ export default function EncaissementClient({
     return function Shell(props: {
       children: React.ReactNode; title: string; page: number; totalPages: number; onBack?: () => void
     }) {
-      return <BaseShell {...props} topNotice={(fourriereBanner || sumupPendingBanner) ? <>{sumupPendingBanner}{fourriereBanner}</> : undefined} userRole={userRole} userName={userName} userModules={userModules} />
+      return <BaseShell {...props} topNotice={(fourriereBanner || sumupPendingBanner || brouillonBanner) ? <>{brouillonBanner}{sumupPendingBanner}{fourriereBanner}</> : undefined} userRole={userRole} userName={userName} userModules={userModules} />
     }
-  }, [userRole, userName, userModules, fourriereBanner, sumupPendingBanner])
+  }, [userRole, userName, userModules, fourriereBanner, sumupPendingBanner, brouillonBanner])
 
   // Auto-redirect après sauvegarde
   //  - return_to explicite (passe en query) prime
@@ -394,9 +409,9 @@ export default function EncaissementClient({
     bankTaps.current = 0
     if (bankTimer.current) clearTimeout(bankTimer.current)
     const amt = parseFloat(amount)
-    if (!amt || amt <= 0) { setError('Saisis d\'abord le montant.'); return }
+    if (!amt || amt <= 0) { setError(t('encaissement_v2.err_amount_first')); return }
     const bank = bankConfigFromEnv()
-    if (!bank) { setError('IBAN non configuré (NEXT_PUBLIC_BANK_IBAN).'); return }
+    if (!bank) { setError(t('encaissement_v2.err_iban')); return }
     try {
       // Communication = plaque (bien visible) + réf VD Soft. Défensif : plaque
       // reprise du state OU du prefill, en majuscules.
@@ -406,7 +421,7 @@ export default function EncaissementClient({
       const img = await QRCode.toDataURL(payload, { width: 320, margin: 1 })
       try { navigator.vibrate?.(30) } catch { /* pas de haptique */ }
       setBankQrImg(img); setBankProofUrl(''); setBankQrOpen(true)
-    } catch (e: any) { setError('Génération QR impossible : ' + (e?.message || '')) }
+    } catch (e: any) { setError(t('encaissement_v2.err_qr', { e: e?.message || '' })) }
   }
   const uploadBankProof = async (files: FileList | null) => {
     const f = files?.[0]; if (!f) return
@@ -417,9 +432,9 @@ export default function EncaissementClient({
       fd.append('files', f, 'virement-confirmation.jpg')
       const r = await fetch('/api/missions/photos-upload', { method: 'POST', body: fd })
       const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Upload KO')
+      if (!r.ok) throw new Error(j.error || t('encaissement_v2.err_upload'))
       setBankProofUrl(j.urls?.[0] || '')
-    } catch (e: any) { setError('Photo non enregistrée : ' + (e?.message || '')) }
+    } catch (e: any) { setError(t('encaissement_v2.err_photo', { e: e?.message || '' })) }
     finally { setBankUploading(false) }
   }
 
@@ -454,6 +469,51 @@ export default function EncaissementClient({
   const [clientPhone, setClientPhone] = useState('')
   const [clientEmail, setClientEmail] = useState('')
   const [notes, setNotes] = useState('')
+
+  // Brouillon : reprise à l'ouverture (avant les données de la mission, qui ne remplissent que les champs vides),
+  // puis sauvegarde à chaque changement. Rien ne part au serveur avant la validation.
+  const brouillonPret = useRef(false)
+  useEffect(() => {
+    try {
+      const b = JSON.parse(localStorage.getItem(cleBrouillon) || 'null')
+      if (b && Date.now() - Number(b.at || 0) < 24 * 3_600_000) {
+        const v = b.v || {}
+        if (v.plate) setPlate(v.plate)
+        if (v.selectedBrand) { setSelectedBrand(v.selectedBrand); setSelectedBrandId(v.selectedBrandId ?? null) }
+        if (v.selectedModel) { setSelectedModel(v.selectedModel); setSelectedModelId(v.selectedModelId ?? null) }
+        if (v.modelOther) setModelOther(v.modelOther)
+        if (v.motif) { setMotif(v.motif); setMotifLabel(v.motifLabel || '') }
+        if (v.motifPrecision) setMotifPrecision(v.motifPrecision)
+        if (v.location) setLocation(v.location)
+        if (v.amount) setAmount(v.amount)
+        if (v.selectedClient) setSelectedClient(v.selectedClient)
+        if (v.isNewClient) setIsNewClient(true)
+        if (v.createdClientId) setCreatedClientId(v.createdClientId)
+        if (v.clientVat) setClientVat(v.clientVat)
+        if (v.clientName) setClientName(v.clientName)
+        if (v.clientAddress) setClientAddress(v.clientAddress)
+        if (v.clientStreet) setClientStreet(v.clientStreet)
+        if (v.clientZip) setClientZip(v.clientZip)
+        if (v.clientCity) setClientCity(v.clientCity)
+        if (v.clientCountryCode) setClientCountryCode(v.clientCountryCode)
+        if (v.clientPhone) setClientPhone(v.clientPhone)
+        if (v.clientEmail) setClientEmail(v.clientEmail)
+        if (v.notes) setNotes(v.notes)
+        if (typeof v.page === 'number' && v.page > 0) setPage(v.page)
+        setBrouillonRepris(true)
+      } else if (b) localStorage.removeItem(cleBrouillon)
+    } catch { /* stockage indisponible : on continue sans brouillon */ }
+    brouillonPret.current = true
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!brouillonPret.current || saved) return
+    const v = { page, plate, selectedBrand, selectedBrandId, selectedModel, selectedModelId, modelOther, motif, motifLabel, motifPrecision, location, amount, selectedClient, isNewClient, createdClientId, clientVat, clientName, clientAddress, clientStreet, clientZip, clientCity, clientCountryCode, clientPhone, clientEmail, notes }
+    const saisi = [plate && !prefill?.plate ? plate : '', clientName, clientPhone, clientEmail, clientAddress, clientVat, notes, motifPrecision, selectedClient ? 'x' : ''].some(Boolean)
+    const minuteur = setTimeout(() => { try { if (saisi) localStorage.setItem(cleBrouillon, JSON.stringify({ at: Date.now(), v })) } catch {} }, 400)
+    return () => clearTimeout(minuteur)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, plate, selectedBrand, selectedModel, modelOther, motif, motifPrecision, location, amount, selectedClient, isNewClient, createdClientId, clientVat, clientName, clientAddress, clientStreet, clientZip, clientCity, clientCountryCode, clientPhone, clientEmail, notes, saved])
   // QR client (Olivier 19/09/2026) : le client remplit ses coordonnées sur son
   // téléphone ; le formulaire les reçoit même si la modale est fermée.
   const [clientQrOpen, setClientQrOpen] = useState(false)
@@ -659,7 +719,7 @@ export default function EncaissementClient({
    * onSelect / onCreateNew selon le résultat.
    */
   const checkPlate = async () => {
-    if (plate.length < 3) { setError('Immatriculation trop courte'); return }
+    if (plate.length < 3) { setError(t('encaissement_v2.err_plate_short')); return }
     setError('')
     // Nouveau déroulé (Olivier 2026-07-13) : on N'AUTORISE le paiement QUE si une
     // fiche est trouvée pour la plaque. Le flow standalone (encaissement sans
@@ -670,7 +730,7 @@ export default function EncaissementClient({
       const j = await r.json()
       if (j.found && j.mission) { setOpenMission(j.mission); return }
     } catch (e) {
-      setError('Erreur de recherche, réessaie.')
+      setError(t('encaissement_v2.err_search'))
       return
     }
     // Aucune fiche liée → modal : scanner le QR du véhicule si présent, sinon
@@ -712,7 +772,7 @@ export default function EncaissementClient({
     const m = tx.match(/\/qr\/mission\/([^/?#]+)/i)
     if (m) { window.location.href = `/qr/mission/${m[1]}`; return }
     if (/^[\w-]+$/.test(tx)) { window.location.href = `/qr/mission/${tx}`; return }
-    setQrError('QR non reconnu')
+    setQrError(t('encaissement_v2.qr_unknown'))
   }
 
   /** Callback : un véhicule a été choisi (skip auto si 1 seul résultat exact). */
@@ -796,14 +856,14 @@ export default function EncaissementClient({
         if (data?.display_name) label = data.display_name
       } catch { /* on garde les coordonnées */ }
       setLocation(label)
-    } catch (e: any) { alert(e?.message || 'Position introuvable : tape l’adresse.') }
+    } catch (e: any) { alert(e?.message || t('encaissement_v2.position_not_found')) }
     finally { setLocationLoading(false) }
   }
 
   const handleSubmit = async () => {
     // Jamais « non payé » par défaut : sans moyen choisi ni SumUp confirmé, on
     // renvoie au choix du paiement (Matthieu 11/09/2026).
-    if (!paymentMode && sumupStatus !== 'PAID') { setError('Choisis un moyen de paiement'); setPage(4); return }
+    if (!paymentMode && sumupStatus !== 'PAID') { setError(t('encaissement_v2.err_choose_payment')); setPage(4); return }
     setSaving(true); setError('')
     const client = selectedClient || {
       name: clientName, phone: clientPhone, email: clientEmail,
@@ -856,13 +916,16 @@ export default function EncaissementClient({
           notes,
         })
       })
-      if (!res.ok) { const d = await res.json(); setError(d.error || 'Erreur'); return }
+      if (!res.ok) { const d = await res.json(); setError(d.error || t('encaissement_v2.err_generic')); return }
       clearPending()
+      try { localStorage.removeItem(cleBrouillon) } catch {}
       setSaved(true)
     } finally { setSaving(false) }
   }
 
   const resetForm = () => {
+    try { localStorage.removeItem(cleBrouillon) } catch {}
+    setBrouillonRepris(false)
     setPage(0); setSaved(false); setError('')
     setPlate(''); setOdooVehicle(null); setVehicleConfirmed(null)
     setPreviousClients([]); setSelectedClient(null); setIsNewClient(false); setCreatedClientId(null)
@@ -885,12 +948,12 @@ export default function EncaissementClient({
       return (
         <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
           <div className="text-6xl mb-6" aria-hidden="true">✅</div>
-          <h2 className="font-display text-ink text-2xl font-bold mb-2">Enregistré !</h2>
-          <p className="text-ink-muted text-sm mb-2">Paiement lié à la mission.</p>
-          <p className="text-ink-faint text-xs mb-8">Retour à la mission dans 3 secondes…</p>
+          <h2 className="font-display text-ink text-2xl font-bold mb-2">{t('encaissement_v2.saved')}</h2>
+          <p className="text-ink-muted text-sm mb-2">{t('encaissement_v2.linked')}</p>
+          <p className="text-ink-faint text-xs mb-8">{t('encaissement_v2.back_mission_in')}</p>
           <Link href={back}
             className="w-full max-w-sm bg-brand text-white font-bold rounded-xl py-3.5 shadow-brand hover:bg-brand-hover hover:shadow-brand-hover transition-all">
-            ← Retour à la mission
+            {t('encaissement_v2.back_mission')}
           </Link>
         </div>
       )
@@ -899,14 +962,14 @@ export default function EncaissementClient({
     return (
       <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
         <div className="text-6xl mb-6" aria-hidden="true">✅</div>
-        <h2 className="font-display text-ink text-2xl font-bold mb-2">Enregistré !</h2>
-        <p className="text-ink-muted text-sm mb-2">Intervention sauvegardée avec succès.</p>
-        <p className="text-ink-faint text-xs mb-8">Retour au dashboard dans 3 secondes…</p>
+        <h2 className="font-display text-ink text-2xl font-bold mb-2">{t('encaissement_v2.saved')}</h2>
+        <p className="text-ink-muted text-sm mb-2">{t('encaissement_v2.intervention_saved')}</p>
+        <p className="text-ink-faint text-xs mb-8">{t('encaissement_v2.back_dashboard_in')}</p>
         <button onClick={resetForm}
           className="w-full max-w-sm bg-brand text-white font-bold rounded-xl py-3.5 mb-3 shadow-brand hover:bg-brand-hover hover:shadow-brand-hover transition-all">
-          + Nouvelle intervention
+          {t('encaissement_v2.new_intervention')}
         </button>
-        <Link href="/dashboard" className="text-ink-muted hover:text-ink text-sm transition-colors">← Dashboard</Link>
+        <Link href="/dashboard" className="text-ink-muted hover:text-ink text-sm transition-colors">{t('encaissement_v2.back_dashboard')}</Link>
       </div>
     )
   }
@@ -924,7 +987,7 @@ export default function EncaissementClient({
           autoFocus
           className={`${inputXLCls} mb-2`}
         />
-        <p className="text-ink-muted text-xs text-center mb-4">Sans tirets ni espaces</p>
+        <p className="text-ink-muted text-xs text-center mb-4">{t('encaissement_v2.plate_hint')}</p>
 
         {/* Bandeau "Mission ouverte trouvee" — Olivier 2026-05-26 (Chantier 4).
             Si la plaque match une mission ouverte (parked/in_progress/...), on
@@ -933,7 +996,7 @@ export default function EncaissementClient({
         {openMission && (
           <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 mb-4">
             <p className="text-emerald-900 text-sm font-semibold mb-1">
-              💡 Mission ouverte trouvée pour cette plaque
+              {t('encaissement_v2.open_mission_found')}
             </p>
             <p className="text-emerald-800 text-xs leading-relaxed mb-3">
               <span className="font-mono">{openMission.mission_number != null ? `#${openMission.mission_number}` : openMission.id.slice(0, 8)}</span>
@@ -942,7 +1005,7 @@ export default function EncaissementClient({
               {' · '}<span className="capitalize">{openMission.status}</span>
               {openMission.amount_to_collect != null && (
                 <span className="block mt-0.5">
-                  Montant attendu : <strong>{openMission.amount_to_collect.toFixed(2)} €</strong>
+                  {t('encaissement_v2.expected_amount')} : <strong>{openMission.amount_to_collect.toFixed(2)} €</strong>
                 </span>
               )}
               {(openMission.vehicle_brand || openMission.vehicle_model) && (
@@ -973,14 +1036,14 @@ export default function EncaissementClient({
               }}
               className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition"
             >
-              💳 Encaisser cette mission →
+              {t('encaissement_v2.collect_this')}
             </button>
           </div>
         )}
 
         {!openMission && (
           <BigBtn
-            label="Rechercher →"
+            label={t('encaissement_v2.search')}
             onClick={checkPlate}
             disabled={plate.length < 3}
           />
@@ -1005,10 +1068,10 @@ export default function EncaissementClient({
           <div onClick={e => e.stopPropagation()}
             className="bg-surface w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl">
             <div>
-              <h3 className="text-ink font-bold text-lg select-none" onClick={handleBypassTap}>Aucune mission trouvée</h3>
+              <h3 className="text-ink font-bold text-lg select-none" onClick={handleBypassTap}>{t('encaissement_v2.no_mission')}</h3>
               <p className="text-ink-muted text-sm mt-1">
-                Aucune mission ouverte pour la plaque <span className="font-mono font-semibold">{plate}</span>.
-                Scanne le QR code s'il est présent sur le véhicule, sinon crée la mission.
+                {t('encaissement_v2.no_open_mission_for')} <span className="font-mono font-semibold">{plate}</span>.
+                {t('encaissement_v2.scan_or_create')}
               </p>
             </div>
 
@@ -1016,14 +1079,14 @@ export default function EncaissementClient({
               type="button"
               onClick={() => { setQrError(''); setNoMissionModal(false); setShowQrScanner(true) }}
               className="w-full py-3.5 bg-brand hover:bg-brand-hover text-white rounded-2xl text-sm font-bold transition flex items-center justify-center gap-2">
-              📷 Scanner le QR du véhicule
+              {t('encaissement_v2.scan_qr')}
             </button>
 
             <button
               type="button"
               onClick={() => { window.location.href = `/mission/police?plate=${encodeURIComponent(plate)}` }}
               className="w-full py-3.5 bg-surface-2 hover:bg-surface-hover border text-ink rounded-2xl text-sm font-bold transition flex items-center justify-center gap-2">
-              ➕ Créer la mission
+              {t('encaissement_v2.create_mission')}
             </button>
 
             {qrError && <p className="text-critical text-sm text-center">{qrError}</p>}
@@ -1032,7 +1095,7 @@ export default function EncaissementClient({
               type="button"
               onClick={() => setNoMissionModal(false)}
               className="w-full py-2 text-ink-muted hover:text-ink text-sm transition">
-              Annuler
+              {t('common.cancel')}
             </button>
           </div>
         </div>,
@@ -1040,7 +1103,7 @@ export default function EncaissementClient({
       )}
 
       {portalReady && showQrScanner && createPortal(
-        <QRScanner title="Scan QR — Véhicule" onScan={onQrScan} onClose={() => setShowQrScanner(false)} />,
+        <QRScanner title={t('encaissement_v2.scan_title')} onScan={onQrScan} onClose={() => setShowQrScanner(false)} />,
         document.body,
       )}
     </Shell>
@@ -1051,14 +1114,14 @@ export default function EncaissementClient({
     <Shell title={t('encaissement.step_identify_vehicle')} page={1} totalPages={TOTAL} onBack={() => setPage(0)}>
       <div className="mt-4">
         <div className="bg-surface border rounded-card shadow-card p-6 text-center mb-8">
-          <p className="text-ink-muted text-xs uppercase tracking-wider mb-3">Le véhicule est-il un :</p>
+          <p className="text-ink-muted text-xs uppercase tracking-wider mb-3">{t('encaissement_v2.is_vehicle')}</p>
           <p className="font-display text-ink text-3xl font-bold">{odooVehicle.brandName}</p>
           <p className="text-ink-secondary text-2xl mt-1">{odooVehicle.modelName}</p>
           <p className="text-ink-muted text-xs uppercase tracking-widest mt-3 font-mono">{plate}</p>
         </div>
         <div className="flex flex-col gap-3">
-          <BigBtn label="✓ Oui" onClick={() => { setVehicleConfirmed(true); setPage(2) }} />
-          <BigBtn label="✗ Non, autre véhicule" secondary onClick={() => {
+          <BigBtn label={t('encaissement_v2.yes')} onClick={() => { setVehicleConfirmed(true); setPage(2) }} />
+          <BigBtn label={t('encaissement_v2.no_other')} secondary onClick={() => {
             setVehicleConfirmed(false)
             setSelectedBrand(''); setSelectedBrandId(null)
             setSelectedModel(''); setSelectedModelId(null)
@@ -1103,12 +1166,12 @@ export default function EncaissementClient({
         <input
           value={modelOther}
           onChange={e => setModelOther(e.target.value)}
-          placeholder="Ex: 308 SW, Clio V…"
+          placeholder={t('encaissement_v2.model_ph')}
           autoFocus
           className={`${inputCls} text-base text-center font-semibold mb-2`}
         />
-        <p className="text-ink-muted text-xs text-center mb-8">Optionnel — laisse vide si inconnu</p>
-        <BigBtn label="Continuer →" onClick={() => setPage(2)} />
+        <p className="text-ink-muted text-xs text-center mb-8">{t('encaissement_v2.optional_unknown')}</p>
+        <BigBtn label={t('encaissement_v2.continue')} onClick={() => setPage(2)} />
       </div>
     </Shell>
   )
@@ -1138,12 +1201,12 @@ export default function EncaissementClient({
         <input
           value={motifPrecision}
           onChange={e => setMotifPrecision(e.target.value)}
-          placeholder="Décris l'intervention…"
+          placeholder={t('encaissement_v2.describe_ph')}
           autoFocus
           className={`${inputCls} text-base mb-2`}
         />
-        <p className="text-ink-muted text-xs text-center mb-8">Apparaîtra sur le devis</p>
-        <BigBtn label="Continuer →" onClick={() => setPage(3)} disabled={!motifPrecision.trim()} />
+        <p className="text-ink-muted text-xs text-center mb-8">{t('encaissement_v2.on_quote')}</p>
+        <BigBtn label={t('encaissement_v2.continue')} onClick={() => setPage(3)} disabled={!motifPrecision.trim()} />
       </div>
     </Shell>
   )
@@ -1157,7 +1220,7 @@ export default function EncaissementClient({
             ref={locationInputRef}
             value={location}
             onChange={e => setLocation(e.target.value)}
-            placeholder="Adresse du lieu…"
+            placeholder={t('encaissement_v2.place_ph')}
             className={`${inputCls} text-base pr-14`}
           />
           <button onClick={getMyLocation} disabled={locationLoading}
@@ -1165,15 +1228,15 @@ export default function EncaissementClient({
             {locationLoading ? '⏳' : '🎯'}
           </button>
         </div>
-        <p className="text-ink-muted text-xs mb-8">Tape une adresse ou utilise ta position GPS</p>
-        <BigBtn label="Continuer →" onClick={() => setPage(5)} disabled={!location.trim()} />
+        <p className="text-ink-muted text-xs mb-8">{t('encaissement_v2.place_hint')}</p>
+        <BigBtn label={t('encaissement_v2.continue')} onClick={() => setPage(5)} disabled={!location.trim()} />
       </div>
     </Shell>
   )
 
   // Lancer un paiement SumUp
   const startSumup = async (mode: string) => {
-    if (!amount || parseFloat(amount) <= 0) { setError('Montant requis'); return }
+    if (!amount || parseFloat(amount) <= 0) { setError(t('encaissement_v2.err_amount_required')); return }
     setSumupLoading(true); setSumupMode(mode); setError('')
     const reference = `VD${Date.now().toString(36).toUpperCase()}`
     try {
@@ -1288,13 +1351,12 @@ export default function EncaissementClient({
         {dueAmount > 0 && (
           <div className="mb-6 -mt-3 space-y-2">
             <div className="flex items-baseline justify-between gap-3 px-1">
-              <span className="text-ink-muted text-sm">Solde à encaisser</span>
+              <span className="text-ink-muted text-sm">{t('encaissement_v2.balance')}</span>
               <span className="text-ink font-bold tabular-nums">{formatEur(dueAmount)}</span>
             </div>
             {typedAmount > 0 && restAfter > 0 && (
               <div className="bg-warning-soft border border-warning rounded-xl px-4 py-3 text-warning text-sm">
-                Il restera <b>{formatEur(restAfter)}</b> à encaisser — la mission garde son solde ouvert
-                et son bouton de paiement.
+                {t('encaissement_v2.rest_before')} <b>{formatEur(restAfter)}</b> {t('encaissement_v2.rest_after')}
               </div>
             )}
           </div>
@@ -1303,17 +1365,17 @@ export default function EncaissementClient({
         {/* Statut SumUp */}
         {sumupStatus === 'PAID' && (
           <div className="bg-success-soft border border-success rounded-xl px-4 py-3 text-success text-sm text-center mb-4">
-            ✅ Paiement SumUp confirmé !
+            {t('encaissement_v2.sumup_ok')}
           </div>
         )}
         {sumupStatus === 'FAILED' && (
           <div className="bg-critical-soft border border-critical rounded-xl px-4 py-3 text-critical text-sm text-center mb-4">
-            ❌ Paiement refusé — réessaie
+            {t('encaissement_v2.sumup_refused_retry')}
           </div>
         )}
         {sumupPolling && !sumupStatus && sumupMode !== 'terminal' && sumupMode !== 'tap' && (
           <div className="bg-warning-soft border border-warning rounded-xl px-4 py-3 text-warning text-sm text-center mb-4">
-            ⏳ En attente du paiement…
+            {t('encaissement_v2.waiting_payment')}
           </div>
         )}
 
@@ -1324,10 +1386,10 @@ export default function EncaissementClient({
         {(sumupMode === 'terminal' || sumupMode === 'tap') && sumupData && !sumupStatus && (
           <div className="flex flex-col gap-3 mb-4">
             <div className="bg-info-soft border border-info rounded-xl px-4 py-3 text-info text-sm text-center">
-              📲 Paiement dans l'app SumUp… <span className="opacity-80">confirmation automatique dès validation.</span>
+              {t('encaissement_v2.in_app')} <span className="opacity-80">{t('encaissement_v2.auto_confirm')}</span>
             </div>
             <details className="text-center">
-              <summary className="text-ink-muted text-xs cursor-pointer select-none">La confirmation n'arrive pas ?</summary>
+              <summary className="text-ink-muted text-xs cursor-pointer select-none">{t('encaissement_v2.no_confirm')}</summary>
               <button
                 type="button"
                 onClick={() => {
@@ -1339,7 +1401,7 @@ export default function EncaissementClient({
                 }}
                 className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl py-3 active:scale-95 transition"
               >
-                ✅ Paiement reçu — Valider manuellement
+                {t('encaissement_v2.validate_manual')}
               </button>
             </details>
             <button
@@ -1350,7 +1412,7 @@ export default function EncaissementClient({
               }}
               className="w-full text-ink-muted text-sm py-1"
             >
-              ✕ Annuler / choisir un autre moyen
+              {t('encaissement_v2.cancel_other')}
             </button>
           </div>
         )}
@@ -1358,21 +1420,21 @@ export default function EncaissementClient({
         {/* QR Code SumUp */}
         {sumupData?.qrUrl && sumupMode === 'qr' && !sumupStatus && (
           <div className="bg-white rounded-2xl p-4 mb-4 text-center">
-            <p className="text-ink-muted text-xs mb-2">{sumupData.bancontact ? 'Le client scanne ce QR : son app bancaire s’ouvre, il confirme le paiement' : 'Montrez ce QR au client — il paye sur son téléphone'}</p>
+            <p className="text-ink-muted text-xs mb-2">{sumupData.bancontact ? t('encaissement_v2.qr_bancontact') : t('encaissement_v2.qr_show')}</p>
             <img
               src={sumupData.qrUrl}
-              alt="QR Code SumUp"
+              alt={t('encaissement_v2.qr_alt')}
               className="mx-auto w-52 h-52 pointer-events-none"
               draggable={false}
             />
-            <p className="text-ink-secondary text-xs mt-2">{sumupData.bancontact ? 'Paiement Bancontact (Payconiq, KBC, BNP, ING, Belfius…). Carte Visa / Mastercard ou Apple Pay : utilisez « Tap to Pay ».' : 'Carte, Apple Pay, Google Pay acceptés'}</p>
+            <p className="text-ink-secondary text-xs mt-2">{sumupData.bancontact ? t('encaissement_v2.qr_bc_hint') : t('encaissement_v2.qr_cards')}</p>
           </div>
         )}
 
         {/* Email envoyé */}
         {sumupData && sumupMode === 'email' && !sumupStatus && (
           <div className="bg-info-soft border border-info rounded-xl px-4 py-3 text-info text-sm text-center mb-4">
-            📧 Lien de paiement envoyé à {clientEmail}
+            {t('encaissement_v2.link_sent', { e: clientEmail })}
           </div>
         )}
 
@@ -1381,14 +1443,14 @@ export default function EncaissementClient({
         {sumupStatus !== 'PAID' && (
           <div className="flex flex-col gap-2 mb-6">
             {[
-              { mode: 'cash',          icon: '💵', label: 'Espèces',              sumup: false },
+              { mode: 'cash',          icon: '💵', label: t('encaissement_v2.pm_cash'),              sumup: false },
               { mode: 'terminal',      icon: '💳', label: 'SumUp Terminal',        sumup: true  },
               { mode: 'qr',            icon: '📱', label: 'QR Bancontact',         sumup: true  },
-              { mode: 'tap',           icon: '📲', label: 'Tap to Pay (sans contact)', sumup: true  },
-              { mode: 'email',         icon: '✉️',  label: 'Lien Email',            sumup: true, disabled: !clientEmail },
-              { mode: 'sumup_manual',  icon: '🔵', label: 'SumUp Manuel',          sumup: false },
-              { mode: 'bancontact',    icon: '🏦', label: 'Bancontact Bureau',     sumup: false },
-              { mode: 'unpaid',        icon: '📋', label: 'Non payé — À facturer', sumup: false },
+              { mode: 'tap',           icon: '📲', label: t('encaissement_v2.pm_tap'), sumup: true  },
+              { mode: 'email',         icon: '✉️',  label: t('encaissement_v2.pm_email'),            sumup: true, disabled: !clientEmail },
+              { mode: 'sumup_manual',  icon: '🔵', label: t('encaissement_v2.pm_manual'),          sumup: false },
+              { mode: 'bancontact',    icon: '🏦', label: t('encaissement_v2.pm_bc_office'),     sumup: false },
+              { mode: 'unpaid',        icon: '📋', label: t('encaissement_v2.pm_unpaid'), sumup: false },
             ].map(btn => (
               <button
                 key={btn.mode}
@@ -1418,7 +1480,7 @@ export default function EncaissementClient({
                 }`}>
                 <span className="text-xl">{btn.icon}</span>
                 <span className="flex-1">{btn.label}</span>
-                {btn.mode === 'email' && !clientEmail && <span className="text-ink-muted text-xs">Email requis</span>}
+                {btn.mode === 'email' && !clientEmail && <span className="text-ink-muted text-xs">{t('encaissement_v2.email_required')}</span>}
                 {btn.sumup && btn.mode !== 'email' && <span className="text-ink-muted text-xs">SumUp</span>}
               </button>
             ))}
@@ -1429,7 +1491,7 @@ export default function EncaissementClient({
             « Continuer » (sumupStatus = FAILED est vrai) et l'encaissement partait en
             « Non payé — à facturer » avec la référence SumUp. Un refus ramène au
             choix du moyen de paiement, rien d'autre. */}
-        <BigBtn label="Continuer →" onClick={() => setPage(9)}
+        <BigBtn label={t('encaissement_v2.continue')} onClick={() => setPage(9)}
           disabled={!amount || (!paymentMode && sumupStatus !== 'PAID')} />
       </div>
 
@@ -1441,25 +1503,25 @@ export default function EncaissementClient({
           <div onClick={e => e.stopPropagation()}
             className="bg-surface w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
             <div>
-              <h3 className="text-ink font-bold text-lg">Virement bancaire</h3>
+              <h3 className="text-ink font-bold text-lg">{t('encaissement_v2.transfer')}</h3>
               <p className="text-ink-muted text-sm mt-1">
-                Le client scanne ce QR avec son app bancaire et effectue le virement de{' '}
+                {t('encaissement_v2.transfer_intro')}{' '}
                 <span className="font-semibold text-ink">{formatEur(parseFloat(amount) || 0)}</span>.
               </p>
             </div>
 
             <div className="bg-white rounded-2xl p-4 text-center">
-              {bankQrImg && <img src={bankQrImg} alt="QR virement" className="mx-auto w-56 h-56" draggable={false} />}
+              {bankQrImg && <img src={bankQrImg} alt={t('encaissement_v2.transfer_qr_alt')} className="mx-auto w-56 h-56" draggable={false} />}
             </div>
 
             {/* Photo OBLIGATOIRE de la confirmation client */}
             <div className="border-2 border-dashed rounded-2xl p-3 text-center">
               {bankProofUrl ? (
                 <div>
-                  <img src={bankProofUrl} alt="Confirmation" className="mx-auto max-h-40 rounded-lg mb-2" />
-                  <p className="text-success text-xs font-semibold">✓ Confirmation enregistrée</p>
+                  <img src={bankProofUrl} alt={t('encaissement_v2.confirmation_alt')} className="mx-auto max-h-40 rounded-lg mb-2" />
+                  <p className="text-success text-xs font-semibold">{t('encaissement_v2.confirmation_saved')}</p>
                   <label className="text-ink-muted text-xs underline cursor-pointer">
-                    Reprendre la photo
+                    {t('encaissement_v2.retake')}
                     <input type="file" accept="image/*" capture="environment" className="hidden"
                       onChange={e => uploadBankProof(e.target.files)} />
                   </label>
@@ -1467,8 +1529,8 @@ export default function EncaissementClient({
               ) : (
                 <label className="block cursor-pointer py-3">
                   <span className="block text-3xl mb-1">📷</span>
-                  <span className="text-ink text-sm font-semibold">{bankUploading ? '⏳ Envoi…' : 'Photo de la confirmation client'}</span>
-                  <span className="block text-ink-muted text-xs mt-0.5">Obligatoire — écran du client montrant le virement effectué</span>
+                  <span className="text-ink text-sm font-semibold">{bankUploading ? t('encaissement_v2.sending') : t('encaissement_v2.proof_photo')}</span>
+                  <span className="block text-ink-muted text-xs mt-0.5">{t('encaissement_v2.proof_required')}</span>
                   <input type="file" accept="image/*" capture="environment" className="hidden" disabled={bankUploading}
                     onChange={e => uploadBankProof(e.target.files)} />
                 </label>
@@ -1480,12 +1542,12 @@ export default function EncaissementClient({
               disabled={!bankProofUrl}
               onClick={() => { setPaymentMode('virement_qr'); setSumupData(null); setSumupStatus(null); setBankQrOpen(false) }}
               className="w-full py-3.5 bg-brand hover:bg-brand-hover disabled:opacity-40 text-white rounded-2xl text-sm font-bold transition">
-              ✅ Virement confirmé
+              {t('encaissement_v2.transfer_confirmed')}
             </button>
-            {!bankProofUrl && <p className="text-ink-muted text-xs text-center">Prends la photo de confirmation pour valider.</p>}
+            {!bankProofUrl && <p className="text-ink-muted text-xs text-center">{t('encaissement_v2.take_proof')}</p>}
 
             <button type="button" onClick={() => setBankQrOpen(false)}
-              className="w-full py-2 text-ink-muted hover:text-ink text-sm transition">Annuler</button>
+              className="w-full py-2 text-ink-muted hover:text-ink text-sm transition">{t('common.cancel')}</button>
           </div>
         </div>,
         document.body,
@@ -1508,7 +1570,7 @@ export default function EncaissementClient({
         ))}
         <button onClick={() => { setSelectedClient(null); setIsNewClient(true); setPage(6) }}
           className="w-full bg-surface-2 border border-dashed border rounded-2xl p-4 text-ink-secondary font-medium text-center hover:border-ink-faint transition-all active:scale-95">
-          Pas dans cette liste
+          {t('encaissement_v2.not_in_list')}
         </button>
       </div>
     </Shell>
@@ -1530,23 +1592,23 @@ export default function EncaissementClient({
           <div className={`rounded-xl px-4 py-3 text-sm border mb-4 ${viesResult.valid ? 'bg-success-soft border-success text-success' : 'bg-critical-soft border-critical text-critical'}`}>
             {viesResult.valid
               ? viesResult.odooFound
-                ? `✓ ${viesResult.odooName} — client existant`
-                : `✓ ${viesResult.name || 'TVA valide'}`
-              : '✗ TVA invalide ou introuvable'}
+                ? t('encaissement_v2.vat_existing', { n: viesResult.odooName })
+                : `✓ ${viesResult.name || t('encaissement_v2.vat_valid')}`
+              : t('encaissement_v2.vat_invalid')}
           </div>
         )}
-        <p className="text-ink-muted text-xs text-center mb-6">Pour un particulier, passe directement</p>
+        <p className="text-ink-muted text-xs text-center mb-6">{t('encaissement_v2.vat_skip')}</p>
         {/* QR client dès cet écran (Olivier 19/09) : le client remplit ses coordonnées
             pendant que le chauffeur continue — ne bloque rien. */}
         <button type="button" onClick={() => setClientQrOpen(true)}
           className={`w-full mb-4 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 font-semibold text-sm ${clientQrToken && !clientQrReceived ? 'border-brand/60 bg-brand/5 text-brand' : clientQrReceived ? 'border-success bg-success-soft text-success' : 'border-dashed border-strong bg-surface-2 text-ink-secondary hover:text-ink'}`}>
-          {clientQrReceived ? '✓ Coordonnées reçues du client' : clientQrToken ? '⏳ QR affiché — en attente du client (revoir le QR)' : '📱 QR client — il remplit ses coordonnées lui-même'}
+          {clientQrReceived ? t('encaissement_v2.qr_client_received') : clientQrToken ? t('encaissement_v2.qr_client_waiting') : t('encaissement_v2.qr_client')}
         </button>
         {clientQrOpen && <ClientQrModal missionId={prefill?.mission_id || openMission?.id || null} plate={plate || null}
           onClose={() => setClientQrOpen(false)} onToken={setClientQrToken} onDone={applyClientCapture} />}
         <div className="flex flex-col gap-3">
           <BigBtn
-            label={viesLoading ? 'Vérification…' : 'Continuer →'}
+            label={viesLoading ? t('encaissement_v2.verifying') : t('encaissement_v2.continue')}
             disabled={viesLoading}
             onClick={async () => {
               if (clientVat.length >= 5) {
@@ -1558,7 +1620,7 @@ export default function EncaissementClient({
               setPage(7)
             }}
           />
-          <BigBtn label="Client particulier →" secondary onClick={() => { setClientVat(''); setViesResult(null); setPage(7) }} />
+          <BigBtn label={t('encaissement_v2.private_client')} secondary onClick={() => { setClientVat(''); setViesResult(null); setPage(7) }} />
         </div>
       </div>
     </Shell>
@@ -1609,11 +1671,11 @@ export default function EncaissementClient({
   if (page === 7) return (
     <Shell title={t('encaissement.step_client_name')} page={7} totalPages={TOTAL} onBack={() => setPage(6)}>
       <div className="mt-4">
-        {clientQrToken && !clientQrReceived && <p className="mb-3 text-xs text-brand font-semibold">⏳ QR client affiché — ses coordonnées arriveront ici toutes seules.</p>}
+        {clientQrToken && !clientQrReceived && <p className="mb-3 text-xs text-brand font-semibold">{t('encaissement_v2.qr_client_shown')}</p>}
         <input
           value={clientName}
           onChange={e => setClientName(e.target.value)}
-          placeholder="Nom et prénom ou société"
+          placeholder={t('encaissement_v2.name_ph')}
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
@@ -1621,7 +1683,7 @@ export default function EncaissementClient({
           className={`${inputCls} text-base font-semibold mb-8`}
         />
         <BigBtn
-          label={nameSearchLoading ? 'Recherche…' : 'Continuer →'}
+          label={nameSearchLoading ? t('encaissement_v2.searching') : t('encaissement_v2.continue')}
           disabled={!clientName.trim() || nameSearchLoading}
           onClick={async () => {
             if (!clientName.trim()) return
@@ -1645,7 +1707,7 @@ export default function EncaissementClient({
     <Shell title={t('encaissement.step_known_client')} page={7} totalPages={TOTAL} onBack={() => setPage(7)}>
       <div className="mt-2 flex flex-col gap-3">
         <p className="text-ink-muted text-xs mb-2">
-          {odooNameMatches.length} correspondance{odooNameMatches.length > 1 ? 's' : ''} trouvée{odooNameMatches.length > 1 ? 's' : ''} pour "{clientName}"
+          {t(odooNameMatches.length > 1 ? 'encaissement_v2.matches_n' : 'encaissement_v2.matches_1', { n: odooNameMatches.length, c: clientName })}
         </p>
         {odooNameMatches.map(client => (
           <button
@@ -1671,7 +1733,7 @@ export default function EncaissementClient({
             setPage(8) // coordonnées nouveau client
           }}
           className="w-full bg-surface-2 border border-dashed border rounded-2xl p-4 text-ink-secondary font-medium text-center hover:border-ink-faint transition-all active:scale-95">
-          Aucun de ces clients — créer un nouveau
+          {t('encaissement_v2.none_create')}
         </button>
       </div>
     </Shell>
@@ -1682,19 +1744,19 @@ export default function EncaissementClient({
     <Shell title={t('encaissement.step_client_coords')} page={8} totalPages={TOTAL} onBack={() => setPage(7)}>
       <div className="mt-4 flex flex-col gap-4">
         <div>
-          <label className={labelCls}>Adresse</label>
+          <label className={labelCls}>{t('encaissement_v2.address')}</label>
           <input
             ref={clientAddressInputRef}
             value={clientAddress}
             onChange={e => setClientAddress(e.target.value)}
-            placeholder="Rue, numéro, code postal, ville"
+            placeholder={t('encaissement_v2.address_ph')}
             autoCorrect="off"
             spellCheck={false}
             className={inputCls}
           />
         </div>
         <div>
-          <label className={labelCls}>Téléphone <span className="text-ink-faint text-xs">(optionnel)</span></label>
+          <label className={labelCls}>{t('encaissement_v2.phone')} <span className="text-ink-faint text-xs">({t('encaissement_v2.optional')})</span></label>
           <input
             value={clientPhone}
             onChange={e => setClientPhone(e.target.value)}
@@ -1704,7 +1766,7 @@ export default function EncaissementClient({
           />
         </div>
         <div>
-          <label className={labelCls}>Email <span className="text-ink-faint text-xs">(optionnel)</span></label>
+          <label className={labelCls}>Email <span className="text-ink-faint text-xs">({t('encaissement_v2.optional')})</span></label>
           <input
             value={clientEmail}
             onChange={e => setClientEmail(e.target.value)}
@@ -1719,7 +1781,7 @@ export default function EncaissementClient({
         {/* Olivier 2026-06-04 : telephone non obligatoire. Continuer toujours
             possible. Si telephone fourni et pas encore d adresse, on tente
             une derniere recherche Odoo par telephone. */}
-        <BigBtn label={creatingClient ? 'Enregistrement du client…' : 'Continuer →'} disabled={creatingClient} onClick={async () => {
+        <BigBtn label={creatingClient ? t('encaissement_v2.saving_client') : t('encaissement_v2.continue')} disabled={creatingClient} onClick={async () => {
           if (clientPhone.trim() && !clientStreet && !clientAddress) {
             await searchOdooByPhone()
           }
@@ -1761,17 +1823,17 @@ export default function EncaissementClient({
       <Shell title={t('encaissement.step_recap')} page={9} totalPages={TOTAL} onBack={() => setPage(4)}>
         <div className="mt-2">
           {[
-            { label: 'Immat', value: plate },
-            { label: 'Véhicule', value: vehicleDisplay.trim() },
-            { label: 'Motif', value: motifPrecision || motifLabel },
-            { label: 'Lieu', value: location },
+            { label: t('encaissement_v2.r_plate'), value: plate },
+            { label: t('encaissement_v2.r_vehicle'), value: vehicleDisplay.trim() },
+            { label: t('encaissement_v2.r_motif'), value: motifPrecision || motifLabel },
+            { label: t('encaissement_v2.r_place'), value: location },
             // Le récap doit montrer ce qui part vraiment : en « à facturer », c'est
             // le solde complet, pas le montant tapé. Olivier 2026-08-12.
-            { label: 'Montant', value: `${formatEur(paymentMode === 'unpaid' && dueAmount > 0 ? dueAmount : (parseFloat(amount || '0')))} TVAC` },
-            { label: 'Paiement', value: paymentModes.find(p => p.value === paymentMode)?.label },
-            { label: 'Client', value: client.name },
-            { label: 'Téléphone', value: client.phone },
-            { label: 'Adresse', value: client.address },
+            { label: t('encaissement_v2.r_amount'), value: `${formatEur(paymentMode === 'unpaid' && dueAmount > 0 ? dueAmount : (parseFloat(amount || '0')))} ${t('encaissement_v2.tvac')}` },
+            { label: t('encaissement_v2.r_payment'), value: paymentModes.find(p => p.value === paymentMode)?.label },
+            { label: t('encaissement_v2.r_client'), value: client.name },
+            { label: t('encaissement_v2.phone'), value: client.phone },
+            { label: t('encaissement_v2.address'), value: client.address },
           ].filter(r => r.value).map(row => (
             <div key={row.label} className="flex justify-between items-start gap-3 py-2.5 border-b border">
               <span className="text-ink-muted text-sm flex-shrink-0">{row.label}</span>
@@ -1780,15 +1842,15 @@ export default function EncaissementClient({
           ))}
 
           <div className="mt-5">
-            <label className={labelCls}>Remarques (optionnel)</label>
+            <label className={labelCls}>{t('encaissement_v2.remarks')}</label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
-              placeholder="Notes internes…"
+              placeholder={t('encaissement_v2.notes_ph')}
               rows={2}
               className={`${inputCls} resize-none mb-5`}
             />
-            <BigBtn label={saving ? 'Enregistrement…' : '✓ Enregistrer'} onClick={handleSubmit} disabled={saving} />
+            <BigBtn label={saving ? t('encaissement_v2.saving') : t('encaissement_v2.save')} onClick={handleSubmit} disabled={saving} />
             {error && <p className="text-critical text-sm text-center mt-3">{error}</p>}
           </div>
         </div>

@@ -33,7 +33,7 @@ export default function NouveauCheckClient() {
   const [err, setErr] = useState<string | null>(null)
   const [sentMsg, setSentMsg] = useState('')
 
-  const load = () => fetch('/api/truck-checks', { cache: 'no-store' }).then(r => r.json()).then(j => { setData(j); setTruckId(p => p || j.myTruckId || null) }).catch(() => setErr('Réseau indisponible.'))
+  const load = () => fetch('/api/truck-checks', { cache: 'no-store' }).then(r => r.json()).then(j => { setData(j); setTruckId(p => p || j.myTruckId || null) }).catch(() => setErr(t('truck_check.err_network')))
   useEffect(() => { load() }, [])
 
   const truck = data?.trucks?.find((x: any) => x.id === truckId)
@@ -53,7 +53,7 @@ export default function NouveauCheckClient() {
       setForm(f => ({ ...f, photos: f.photos.map(p => p.url === local ? { url: local, path: j.path } : p) }))
     } catch {
       setForm(f => ({ ...f, photos: f.photos.filter(p => p.url !== local) }))
-      setErr('Une photo n’a pas pu être envoyée. Réessaie.')
+      setErr(t('truck_check.photo_failed'))
     }
   }
 
@@ -72,7 +72,7 @@ export default function NouveauCheckClient() {
         anomalies: list.map(a => ({ title: a.title, description: a.description, level: a.level, photos: a.photos.map(p => p.path).filter(Boolean) })),
       }) })
       const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Envoi impossible')
+      if (!r.ok) throw new Error(j.error || t('truck_check.send_failed'))
       setSentMsg(list.length ? t('truck_check.sent_n', { n: list.length }) : t('truck_check.sent_ras', { plate: truck?.plate || '' }))
       setStep('sent'); load()
     } catch (e: any) { setErr(e.message) } finally { setBusy(false) }

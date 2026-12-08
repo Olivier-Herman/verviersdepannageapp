@@ -7,6 +7,7 @@ import { PAUSE_LEVEE } from '@/lib/missions/pause-transfer'
 import { NextResponse }              from 'next/server'
 import { getServerSession }          from 'next-auth'
 import { authOptions }               from '@/lib/auth'
+import { MSG_ATTENTE_PAIEMENT } from '@/lib/missions/attente-paiement'
 import { createAdminClient }         from '@/lib/supabase'
 import { sendNotification }          from '@/lib/notifications/send'
 import { rpcFsm, getFsmStageId, FSM_FIELDS } from '@/lib/odoo-fsm'
@@ -29,11 +30,13 @@ export async function POST(req: Request) {
   // Récupérer les infos de la mission (incl. odoo_task_id pour update FSM)
   const { data: mission, error: mErr } = await supabase
     .from('incoming_missions')
-    .select('id, external_id, axa_mission_order_id, source, source_format, kaze_proposal_id, dossier_number, mission_type, vehicle_brand, vehicle_model, vehicle_plate, incident_address, incident_city, odoo_task_id, status')
+    .select('id, external_id, axa_mission_order_id, source, source_format, kaze_proposal_id, dossier_number, mission_type, vehicle_brand, vehicle_model, vehicle_plate, incident_address, incident_city, odoo_task_id, status, attente_paiement_at')
     .eq('id', mission_id)
     .single()
 
   if (mErr || !mission) return NextResponse.json({ error: 'Mission introuvable' }, { status: 404 })
+  // Relivraison en attente du paiement du client (08/12/2026) : pas d'attribution avant « Paiement reçu ».
+  if (driver_id && (mission as any).attente_paiement_at) return NextResponse.json({ error: MSG_ATTENTE_PAIEMENT, attente_paiement: true }, { status: 409 })
   const wasNew = mission.status === 'new'
 
   // Résoudre l'acteur
@@ -92,6 +95,9 @@ export async function POST(req: Request) {
       metadata:  { driver_id, driver_name: driver?.name }
     })
 
+    // Agent observateur (Olivier 18/11/2026) : note ce qu'il aurait proposé, en arrière-plan, sans rien toucher.
+    try { const { waitUntil } = await import('@vercel/functions'); const { observerAttribution } = await import('@/lib/dispatch/observateur'); waitUntil(observerAttribution(mission_id, driver_id, actor?.id || null)) } catch { /* jamais bloquant */ }
+
     // AXA go&assist : au moment de l'assignation VD Soft, on AFFECTE la mission
     // à notre technicien dans go&assist (appointmentAt = assignation + 1h).
     // On cible via axa_mission_order_id (le lien go&assist) — présent seulement
@@ -125,7 +131,7 @@ export async function POST(req: Request) {
             mission_id,
             actor_id: actor?.id || null,
             action:   'odoo_synced',
-            notes:    `Dossier Odoo cree : helpdesk #${odooResult.ticketId}, task #${odooResult.taskId}`,
+            notes:    `Véhicule relié dans l’ERP (parc #${odooResult.vehicleId}) — sans ticket ni tâche`,
           })
         }
       } catch (e: any) {

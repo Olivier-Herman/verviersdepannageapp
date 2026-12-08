@@ -121,9 +121,41 @@ async function handleGET(req: Request) {
   const ref = (m: any) => (m.mission_number ?? m.external_id ?? m.id.slice(0, 8))
 
   for (const m of (candidates || [])) {
-    const check = checkAutoInvoiceEligible(m as any, rules)
+    // Relivraison dont le remorquage est DÉJÀ facturé (clôture chez l'assistance ou facture) : rien ne la regroupera
+    // plus, elle se facture seule, comme à la main (Olivier 01/12/2026 : 10240950 et 10240286, Allianz, restaient
+    // « à facturer » — « mission liée (combinée) »).
+    let relSeule = false
+    if (m.parent_mission_id && /^(relivraison|rel)$/i.test(String(m.mission_type || '')) && !/^(touring|tgr)/i.test(String(m.source || ''))) {
+      const { data: par } = await sb.from('incoming_missions').select('invoice_number, invoice_odoo_id, invoice_method, status').eq('id', m.parent_mission_id).maybeSingle()
+      relSeule = !!par && (!!(par as any).invoice_number || !!(par as any).invoice_odoo_id || ((par as any).invoice_method === 'auto' && (par as any).status === 'completed'))
+    }
+    const check = checkAutoInvoiceEligible(relSeule ? { ...(m as any), parent_mission_id: null } : (m as any), rules)
     if (!check.eligible) { details.push({ mission: ref(m), source: m.source, type: m.mission_type, outcome: 'not_eligible', reason: check.reason || undefined }); continue }
     eligible++
+    if (relSeule) {
+      if (comexMissionIds.has(m.id)) { comex++; details.push({ mission: ref(m), source: m.source, type: m.mission_type, outcome: 'comex', reason: 'présente dans COMEX BKO (→ validation Touring COMEX)' }); continue }
+      if (invoiced >= BATCH) { details.push({ mission: ref(m), source: m.source, type: m.mission_type, outcome: 'batch_skipped' }); continue }
+      try {
+        const { invoiceDossierGroups } = await import('@/lib/dossier/invoice')
+        const r: any = await invoiceDossierGroups({ anyMissionId: m.id, missionIds: [m.id], actorUserId: null })
+        const mv = r?.invoices?.[0]
+        if (!mv?.odoo_id) { failed++; details.push({ mission: ref(m), source: m.source, type: m.mission_type, outcome: 'failed', reason: 'relivraison : aucune facture créée' }); continue }
+        await sb.from('incoming_missions').update({ invoice_odoo_id: mv.odoo_id, invoice_created_at: new Date().toISOString(), auto_invoiced: true }).eq('id', m.id)
+        // Même bande d'auto-comptabilisation que les autres factures automatiques.
+        const { data: cfg } = await sb.from('app_settings').select('value').eq('key', 'auto_invoice_autopost_band').maybeSingle()
+        let band = { min: 50, max: 300 }
+        try { const v = cfg?.value ? (typeof cfg.value === 'string' ? JSON.parse(cfg.value) : cfg.value) : null; if (v && typeof v.min === 'number' && typeof v.max === 'number') band = v } catch {}
+        const { odooRpc } = await import('@/lib/odoo')
+        const [x]: any[] = await odooRpc('account.move', 'read', [[mv.odoo_id]], { fields: ['amount_untaxed', 'state'] })
+        const amt = Number(x?.amount_untaxed || 0)
+        if (x?.state === 'draft' && amt >= band.min && amt <= band.max) {
+          await odooRpc('account.move', 'action_post', [[mv.odoo_id]])
+          await sb.from('mission_logs').insert({ mission_id: m.id, actor_id: null, action: 'invoice_autoposted', notes: `Relivraison facturée seule, remorquage déjà facturé (${amt.toFixed(2)} € HTVA ∈ [${band.min},${band.max}])`, metadata: { source: 'auto_invoice', amount_untaxed: amt, band, move_id: mv.odoo_id } }).then(() => {}, () => {})
+        }
+        invoiced++; done.push(String(ref(m))); details.push({ mission: ref(m), source: m.source, type: m.mission_type, outcome: 'invoiced', reason: 'relivraison seule (remorquage déjà facturé)' })
+      } catch (e: any) { failed++; details.push({ mission: ref(m), source: m.source, type: m.mission_type, outcome: 'failed', reason: `relivraison : ${String(e?.message || e).slice(0, 160)}` }) }
+      continue
+    }
     // Présente dans COMEX BKO → validée via Touring COMEX, jamais ici.
     if (comexMissionIds.has(m.id)) {
       comex++; details.push({ mission: ref(m), source: m.source, type: m.mission_type, outcome: 'comex', reason: 'présente dans COMEX BKO (→ validation Touring COMEX)' }); continue

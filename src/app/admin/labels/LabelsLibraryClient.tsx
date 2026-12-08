@@ -14,6 +14,7 @@ interface Template {
 
 interface PrintResponse {
   ok:           boolean
+  queued?:      boolean
   error?:       string
   qty?:         number
   ok_count?:    number
@@ -134,10 +135,9 @@ function PrintModal({ template, onClose }: { template: Template; onClose: () => 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
-      onClick={onClose}>
-      <div className="bg-surface border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"
-        onClick={e => e.stopPropagation()}>
+    // Fermeture par ✕ seulement, jamais au clic sur le fond (règle des fenêtres).
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-surface border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <header className="px-5 py-4 border-b flex items-center justify-between sticky top-0 bg-surface z-10">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center text-2xl">
@@ -148,7 +148,7 @@ function PrintModal({ template, onClose }: { template: Template; onClose: () => 
               <p className="text-ink-muted text-xs">{DATA_SOURCE_LABEL[template.data_source]}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-ink-muted hover:text-ink p-1.5 rounded-md hover:bg-surface-hover">
+          <button onClick={onClose} aria-label="Fermer" className="text-ink-muted hover:text-ink min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-surface-hover">
             <X size={18} />
           </button>
         </header>
@@ -227,10 +227,12 @@ function PrintModal({ template, onClose }: { template: Template; onClose: () => 
               </div>
 
               {printRes && (
-                <div className={`rounded-xl p-3 text-sm ${printRes.ok ? 'bg-success-soft text-success border border-success/30' : 'bg-critical-soft text-critical border border-critical/30'}`}>
+                <div className={`rounded-xl p-3 text-sm ${printRes.ok ? 'bg-success-soft text-success border border-success/30' : printRes.queued ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-300/50' : 'bg-critical-soft text-critical border border-critical/30'}`}>
                   {printRes.ok
                     ? `✓ ${printRes.ok_count}/${printRes.qty} étiquette${(printRes.qty || 1) > 1 ? 's' : ''} imprimée${(printRes.qty || 1) > 1 ? 's' : ''}`
-                    : <>⚠ {printRes.error || (printRes.errors || []).join(' / ') || 'Erreur impression'}</>}
+                    : printRes.queued
+                      ? <>⏳ L’imprimante n’a pas répondu tout de suite : l’impression est en attente et sera relancée toute seule dans les 2 minutes.</>
+                      : <>⚠ {printRes.error || (printRes.errors || []).join(' / ') || 'Erreur impression'}</>}
                 </div>
               )}
             </>

@@ -49,6 +49,7 @@ export default async function MissionsDispoPage() {
     .in('status', ['new', 'dispatching'])
     .is('assigned_to', null)
     .is('touring_missing_since', null)   // retirée chez Touring : masquée (01/10/2026)
+    .is('attente_paiement_at', null)     // relivraison en attente du paiement du client (08/12/2026)
     .is('pause_released_at', null)       // en pause au dispatch : dans « Missions en pause » (29/10/2026)
     .neq('source', 'garage')
     // Olivier 2026-06-17 : ne montrer QUE les missions correctement sourcées.

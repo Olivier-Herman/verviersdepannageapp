@@ -9,6 +9,8 @@
 // autoroute). La fiche en volet arrive à l'étape 2 : en attendant, une mission
 // s'ouvre dans la fiche actuelle.
 
+import RelAttentePaiement from '@/components/dispatch/RelAttentePaiement'
+import { AppelPoliceBouton, useAppelsPolice, etatAppel, AnnulerAppel, Gyrophare } from '@/components/dispatch/AppelPolice'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@supabase/supabase-js'
@@ -18,6 +20,7 @@ import { HighwaySiabisModal, shouldOfferSiabis } from '../HighwaySiabisModal'
 import { getSourceLabel, getSourceColor, getSourceColorHex, type SourceDisplay } from '@/lib/missions/source-display'
 import { pollWhenVisible } from '@/lib/client/poll'
 import FicheComplete from './FicheComplete'
+import './dispatch-vice.css'
 import dynamic from 'next/dynamic'
 const CarteDispatch = dynamic(() => import('./CarteDispatch'), { ssr: false, loading: () => <p className="text-stone-500 text-sm">Chargement de la carte…</p> })
 
@@ -30,7 +33,7 @@ interface Props {
 }
 type M = Record<string, any>
 type Alerte = { type: string; depuis: string | null; mission: M; [k: string]: any }
-type Board = { cmd: M[]; att: M[]; alertes: Alerte[]; lances: M[]; planning?: M[] }
+type Board = { cmd: M[]; att: M[]; attente_paiement?: M[]; alertes: Alerte[]; lances: M[]; planning?: M[] }
 
 // ── Petits utilitaires d'affichage ───────────────────────────────────────────
 const hm = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' }).replace(':', ' h ')
@@ -162,13 +165,14 @@ function Planning({ missions, chauffeurs, etats, sources, now, selId, onSel, onD
     }
     const fin = finReelle || (enCours ? now : debut + 30 * 60_000)
     return <button key={m.id} type="button" onClick={() => onSel(m)} title={sansSuivi ? `${lib} (encodée sur place, sans suivi des étapes)` : lib} style={{ left: `${pct(debut)}%`, width: `${Math.max(1, pct(fin) - pct(debut))}%` }}
-      className={`absolute top-1 bottom-1 rounded-md text-white text-[11px] font-bold px-1.5 overflow-hidden whitespace-nowrap text-left ${enCours ? '' : 'opacity-45'} ${couleur(m)}${sel}`}>{lib}</button>
+      className={`absolute top-1 bottom-1 rounded-md text-white text-[11px] font-bold px-1.5 overflow-hidden whitespace-nowrap text-left ${enCours ? '' : 'opacity-60'} ${couleur(m)}${sel}`}>{lib}</button>
   })
   return (
     <div className="flex flex-col gap-1.5 pt-1">
       <div className="grid grid-cols-[170px_minmax(0,1fr)] items-center">
         <span />
-        <div className="flex justify-between text-[11px] text-stone-500 tabular-nums">{heures.map(x => <span key={x}>{x} h</span>)}</div>
+        {/* Heures sur une ligne ; une heure sur deux quand la journée est longue (Olivier 29/11 : « 2 h » coupé en deux lignes). */}
+        <div className="flex justify-between text-[11px] text-stone-500 tabular-nums whitespace-nowrap">{heures.map((x, i) => <span key={x} className={heures.length > 14 && i % 2 ? 'invisible' : ''}>{x}h</span>)}</div>
       </div>
       {lignes.length === 0 && <p className="text-stone-500 text-sm">Aucun chauffeur en service ni attribué aujourd'hui.</p>}
       {lignes.map(c => {
@@ -180,7 +184,7 @@ function Planning({ missions, chauffeurs, etats, sources, now, selId, onSel, onD
             <div onDragOver={ev => { if (ev.dataTransfer.types.includes('text/vd-mission')) { ev.preventDefault(); setCible(c.id) } }} onDragLeave={() => setCible(x => (x === c.id ? null : x))}
               onDrop={ev => { ev.preventDefault(); setCible(null); const id = ev.dataTransfer.getData('text/vd-mission'); if (id) onDepot(id, c.id) }}
               className={`relative h-10 rounded-lg ${cible === c.id ? 'ring-2 ring-emerald-600' : ''}`}
-              style={{ background: `repeating-linear-gradient(90deg,#f5f5f4 0,#f5f5f4 calc(${100 / (hFin - hDebut)}% - 1px),#e7e5e4 calc(${100 / (hFin - hDebut)}% - 1px),#e7e5e4 ${100 / (hFin - hDebut)}%)` }}>
+              style={{ background: `repeating-linear-gradient(90deg,var(--plan-a,#f5f5f4) 0,var(--plan-a,#f5f5f4) calc(${100 / (hFin - hDebut)}% - 1px),var(--plan-b,#e7e5e4) calc(${100 / (hFin - hDebut)}% - 1px),var(--plan-b,#e7e5e4) ${100 / (hFin - hDebut)}%)` }}>
               <span className="absolute -top-1 -bottom-1 w-0.5 bg-red-600 z-10 pointer-events-none" style={{ left: `${pct(now)}%` }} />
               {blocs(c)}
             </div>
@@ -238,7 +242,7 @@ function BlocChauffeur({ m, now, onReaffecter }: { m: M; now: number; onReaffect
 function Relivrer({ m, onCree }: { m: M; onCree: (id: string) => void }) {
   const [occupe, setOccupe] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [reprise, setReprise] = useState<string>('')
+  const [reprise, setReprise] = useState<string>(String((m as any).redelivery_source || ''))
   const [sources, setSources] = useState<{ key: string; label: string }[] | null>(null)
   const src = String(m.source || '').toLowerCase()
   const demandeSource = ['prive', 'police_snc', 'police_accident'].includes(src)
@@ -282,6 +286,12 @@ function Relivrer({ m, onCree }: { m: M; onCree: (id: string) => void }) {
   )
 }
 
+// Nuits passées au parc (jamais le jour d'entrée), comme le gardiennage.
+const nuitsParc = (iso: string) => {
+  const j = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })
+  const n = Math.max(0, Math.round((Date.parse(j(new Date())) - Date.parse(j(new Date(iso)))) / 864e5))
+  return n === 0 ? 'entré aujourd’hui' : `${n} nuit${n > 1 ? 's' : ''}`
+}
 // ── Morceaux d'affichage (hors du composant : pas recréés à chaque seconde) ──
 // Avancement : reçue, acceptée, en route, sur place, chargée ou réparée, livrée.
 const Avancement = ({ m }: { m: M }) => {
@@ -304,7 +314,7 @@ const Source = ({ m, sources }: { m: M; sources: SourceDisplay[] }) => (
   <span className={`px-2 py-0.5 rounded-md text-[11.5px] font-bold text-white whitespace-nowrap ${getSourceColor(m.source, sources)}`}>{getSourceLabel(m.source, sources)}</span>
 )
 const Plaque = ({ m }: { m: M }) => m.vehicle_plate
-  ? <span className="font-mono font-bold text-[12.5px] border-[1.5px] border-ink rounded px-1.5 bg-white text-stone-900 whitespace-nowrap">{m.vehicle_plate}</span>
+  ? <span className="vd-plaque font-mono font-bold text-[12.5px] border-[1.5px] border-ink rounded px-1.5 bg-white text-stone-900 whitespace-nowrap">{m.vehicle_plate}</span>
   : <span className="text-ink-muted text-xs">plaque inconnue</span>
 const Btn = ({ children, onClick, ton = 'o', disabled, grand }: { children: React.ReactNode; onClick: () => void; ton?: 'p' | 'g' | 'o' | 'd'; disabled?: boolean; grand?: boolean }) => (
   <button type="button" onClick={e => { e.stopPropagation(); onClick() }} disabled={disabled}
@@ -363,6 +373,14 @@ const ResumeBureau = ({ m }: { m: M }) => {
     </dl>
   )
 }
+// Véhicule au parc : où le relivrer (liste du téléphone et tableau, Olivier 25/11). L'adresse s'affiche dans tous
+// les onglets ; « pas encore connue » seulement dans « À relivrer », où elle est attendue.
+const LigneRelivraison = ({ m, onglet }: { m: M; onglet: boolean }) => {
+  if (m.status !== 'parked') return null
+  const adr = court(m.redelivery_address)
+  if (adr) return <div className="text-emerald-800 font-semibold text-[13px] break-words" title={adr}>Relivraison → {adr}</div>
+  return onglet ? <div className="text-amber-800 text-[12.5px]">Relivraison : adresse pas encore connue</div> : null
+}
 const DetailTel = ({ m }: { m: M }) => (
   <>
     <dl className="lg:hidden grid grid-cols-[64px_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-[13px]">
@@ -389,7 +407,7 @@ const DetailTel = ({ m }: { m: M }) => (
 const Section = ({ titre, sous, nb, vide, children }: { titre: string; sous: string; nb: number; vide: string; children: React.ReactNode }) => (
   <>
     <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-stone-100 text-[12px] font-extrabold uppercase tracking-wide text-stone-800">
-      <span>{titre} <span className="normal-case tracking-normal font-semibold text-stone-500 ml-1">{sous}</span></span>
+      <span><span style={{ fontFamily: 'var(--font-vice, inherit)', fontWeight: 400, fontSize: 15, letterSpacing: '.06em' }}>{titre}</span> <span className="normal-case tracking-normal font-semibold text-stone-500 ml-1">{sous}</span></span>
       <span className="bg-white rounded-full px-2.5 tabular-nums">{nb}</span>
     </div>
     {nb === 0 ? <p className="text-stone-500 text-[13px] px-2.5">{vide}</p> : children}
@@ -406,6 +424,8 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   const [autres, setAutres] = useState<M[] | null>(null)
   const [q, setQ] = useState('')
   const [occupe, setOccupe] = useState<string | null>(null)
+  // Relève générale des assistances (Olivier 03/12/2026) : VAB, AXA, Touring, Allianz et mails en un geste.
+  const [releve, setReleve] = useState<{ enCours: boolean; texte?: string; ko?: boolean } | null>(null)
   const [message, setMessage] = useState<{ txt: string; ton: 'ok' | 'info' | 'err' } | null>(null)
   const [picker, setPicker] = useState<M | null>(null)
   const [selId, setSelId] = useState<string | null>(null)
@@ -413,9 +433,11 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   const [ongletTel, setOngletTel] = useState<'traiter' | 'cours' | 'chauffeurs'>('traiter')
   const [etatsChauffeurs, setEtatsChauffeurs] = useState<any[] | null>(null)
   useEffect(() => {
-    if (ongletTel !== 'chauffeurs' && vueCentre === 'liste') return
+    // Grand écran sans mission ouverte : le volet de droite montre les chauffeurs (30/11/2026), donc on les charge aussi.
+    const voletChauffeurs = typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches && !selId
+    if (ongletTel !== 'chauffeurs' && vueCentre === 'liste' && !voletChauffeurs) return
     fetch('/api/users/driver-status', { cache: 'no-store' }).then(r => r.json()).then(d => setEtatsChauffeurs(Array.isArray(d) ? d : (d?.drivers || []))).catch(() => setEtatsChauffeurs([]))
-  }, [ongletTel, vueCentre, board])
+  }, [ongletTel, vueCentre, board, selId])
   const [complete, setComplete] = useState<{ id: string; titre: string } | null>(null)   // fiche complète embarquée (indépendante de la sélection)
   const choisir = (m: M) => setSelId(m.id)   // fermeture par le ✕ du volet
   // Arrivée depuis la création rapide : /dispatch?ouvrir=<id> ouvre la mission dans le volet.
@@ -471,6 +493,21 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   }, [charger])
 
   const apres = () => { charger(); if (filtre !== 'cours') chargerAutres(filtre) }
+
+  const releverMaintenant = async () => {
+    setReleve({ enCours: true })
+    try {
+      const r = await fetch('/api/dispatch/releve', { method: 'POST' })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d?.error || `HTTP ${r.status}`)
+      const ko = (d.bilans || []).filter((b: any) => !b.ok)
+      const nouv = (d.bilans || []).filter((b: any) => b.nouvelles > 0).map((b: any) => `${b.source} ${b.nouvelles}`)
+      setReleve({ enCours: false, ko: ko.length > 0,
+        texte: `${d.total ? `${d.total} nouvelle${d.total > 1 ? 's' : ''} mission${d.total > 1 ? 's' : ''} (${nouv.join(', ')})` : 'Aucune nouvelle mission'}${ko.length ? ` · non relevé : ${ko.map((b: any) => b.source).join(', ')}` : ''}` })
+      apres()
+    } catch (e: any) { setReleve({ enCours: false, ko: true, texte: `Relève impossible : ${e?.message || 'réseau'}` }) }
+    setTimeout(() => setReleve(x => (x && !x.enCours ? null : x)), 12_000)
+  }
 
   // ── Actions (mêmes routes que l'écran actuel) ─────────────────────────────
   const post = async (url: string, body: any) => {
@@ -555,6 +592,23 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
     fetch(`/api/dispatch/v2/proposition/${selId}`, { cache: 'no-store' }).then(r => r.json()).then(d => setProp(p => (p?.id === selId ? { id: selId, data: d } : p))).catch(() => setProp(p => (p?.id === selId ? { id: selId, data: { propositions: [], raison: 'La proposition n\'a pas pu être calculée.' } } : p)))
   }, [selId, aAffecter])   // eslint-disable-line react-hooks/exhaustive-deps
   const listeBrute = filtre === 'cours' ? (board?.lances || null) : autres
+  // Appels police du dispatch (Olivier 18/11) : des lignes de « En cours » tant que le chauffeur n'a pas créé la fiche.
+  const { appels: appelsPolice, annuler: annulerAppel } = useAppelsPolice()
+  const appelsVus = filtre === 'cours' ? appelsPolice.filter(a => !q || `${a.address} ${a.driver_name || ''}`.toLowerCase().includes(q.toLowerCase())) : []
+  const listeChauffeurs = () => (<>
+    {!etatsChauffeurs ? <p className="text-stone-500">Chargement…</p> : etatsChauffeurs.length === 0 ? <p className="text-stone-500">Aucun chauffeur.</p> : etatsChauffeurs.map((d: any) => {
+                const ms = (board?.lances || []).filter(m => m.assigned_to === d.id)
+                const st = d.on_conge ? ['En congé', 'bg-stone-200 text-stone-700'] : d.manual_offline ? ['Hors ligne', 'bg-red-100 text-red-800'] : d.status === 'en_mission' ? ['En mission', 'bg-amber-100 text-amber-900'] : d.status === 'en_service' ? ['Libre', 'bg-emerald-100 text-emerald-800'] : ['Hors service', 'bg-stone-200 text-stone-700']
+                return (
+                  <div key={d.id} className="rounded-xl border border-stone-200 bg-white p-2.5 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2"><b className="text-stone-900">{d.name}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${st[1]}`}>{st[0]}</span></div>
+                    {(d.schedule_day || d.schedule_night) && <span className="text-stone-500 text-[12.5px]">De garde {d.schedule_day && d.schedule_night ? 'jour et nuit' : d.schedule_day ? 'de jour' : 'de nuit'}</span>}
+                    {ms.map(m => <button key={m.id} type="button" onClick={() => choisir(m)} className="min-h-[44px] rounded-lg border border-stone-200 px-2.5 text-left text-[13px] text-stone-800"><b>{m.vehicle_plate || '—'}</b> · {etat(m).txt} · {trajetCourt(m)}</button>)}
+                  </div>
+                )
+              })}
+  </>)
+  const nCours = (board?.lances.length ?? 0) + appelsPolice.length
   const liste = useMemo(() => {
     if (!listeBrute) return null
     const s = q.trim().toLowerCase().replace(/[-\s.]/g, '')
@@ -647,10 +701,10 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
           .vd-volet { grid-area: volet; position: static !important; inset: auto !important; width: auto !important; z-index: auto !important; box-shadow: none !important; }
           .vd-volet-vide { display: flex !important; }
         }`}</style>
-      <div className="p-2.5 lg:p-3 flex flex-col gap-2.5 min-w-0 max-w-full [contain:inline-size]">
+      <div className="dispatch-vice p-2.5 lg:p-3 flex flex-col gap-2.5 min-w-0 max-w-full [contain:inline-size]">
         {/* Repères du jour */}
         <div className="flex flex-wrap gap-2 items-center rounded-2xl px-3 py-2.5 text-white" style={{ background: 'linear-gradient(135deg,#1b1220 0%,#4a1230 55%,#E11D2E 100%)' }}>
-          {([['À traiter', n, '#fca5a5'], ['En retard', enRetard, '#fcd34d'], ['En cours', board?.lances.length ?? 0, null]] as const).map(([l, v, c]) => (
+          {([['À traiter', n, '#fca5a5'], ['En retard', enRetard, '#fcd34d'], ['En cours', nCours, null]] as const).map(([l, v, c]) => (
             <span key={l} className="inline-flex items-center gap-2 min-h-[36px] px-3 rounded-full font-semibold text-sm bg-white/15 ring-1 ring-white/25 whitespace-nowrap">
               {c && <i className="w-2 h-2 rounded-full" style={{ background: c }} />}{l} <b className="text-base tabular-nums">{v}</b>
             </span>
@@ -660,10 +714,16 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
             ⚠ Alertes <b className="text-base tabular-nums">{nAlertes}</b>
           </button>
           <span className="flex-1" />
+          {releve?.texte && <span className={`text-sm font-semibold px-3 py-1.5 rounded-xl ${releve.ko ? 'bg-amber-300 text-stone-900' : 'bg-white/15 ring-1 ring-white/25'}`}>{releve.texte}</span>}
+          <button type="button" onClick={releverMaintenant} disabled={!!releve?.enCours} title="Relever tout de suite les missions de VAB, AXA, Touring, Allianz et des mails"
+            className="min-h-[44px] px-4 rounded-xl bg-white/15 ring-1 ring-white/40 text-white font-bold text-sm disabled:opacity-60 whitespace-nowrap">
+            {releve?.enCours ? '⏳ Relève en cours…' : '🔄 Relever les assistances'}
+          </button>
+          <AppelPoliceBouton className="min-h-[44px] px-4 rounded-xl bg-red-700 ring-2 ring-white/70 text-white font-extrabold text-sm" />
           <Link href="/dispatch/new" className="min-h-[44px] px-4 rounded-xl bg-white text-red-900 font-extrabold text-sm inline-flex items-center">+ Nouvelle mission</Link>
         </div>
         <div className="lg:hidden grid grid-cols-3 gap-1 bg-stone-100 rounded-xl p-1" role="tablist" aria-label="Vue">
-          {([['traiter', `À traiter · ${n}`], ['cours', `En cours · ${board?.lances.length ?? 0}${nAlertes ? ` · ⚠ ${nAlertes}` : ''}`], ['chauffeurs', 'Chauffeurs']] as const).map(([k, l]) => (
+          {([['traiter', `À traiter · ${n}`], ['cours', `En cours · ${nCours}${nAlertes ? ` · ⚠ ${nAlertes}` : ''}`], ['chauffeurs', 'Chauffeurs']] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={ongletTel === k} onClick={() => setOngletTel(k)}
               className={`min-h-[44px] rounded-lg font-bold text-[13.5px] ${ongletTel === k ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}>{l}</button>
           ))}
@@ -680,6 +740,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
               <div className="px-3 pb-3 flex flex-col gap-2 lg:overflow-y-auto min-h-0">
                 <Section titre="En commande" sous="à valider" nb={board.cmd.length} vide="Rien à valider.">{board.cmd.map(carteCmd)}</Section>
                 <Section titre="En attente" sous="à affecter" nb={board.att.length} vide="Toutes les missions ont un chauffeur.">{board.att.map(carteAtt)}</Section>
+                <RelAttentePaiement items={(board.attente_paiement || []) as any} onDone={charger} />
               </div>
             </>}
           </section>
@@ -714,7 +775,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
               <input value={q} onChange={e => setQ(e.target.value)} type="search" placeholder="Plaque, client, adresse, n° de fiche…" aria-label="Chercher une mission"
                 className={`min-h-[44px] rounded-xl border border-stone-300 bg-stone-50 px-3 text-stone-900 ${vueCentre !== 'liste' ? 'lg:hidden' : ''}`} />
               <div className={`flex gap-1.5 flex-wrap ${vueCentre !== 'liste' ? 'lg:hidden' : ''}`}>
-                {([['cours', `En cours · ${board?.lances.length ?? 0}`], ['rdv', 'Rendez-vous'], ['vhu', 'VHU'], ['parked', 'À relivrer'], ['all', 'Toutes']] as const).map(([k, l]) => (
+                {([['cours', `En cours · ${nCours}`], ['rdv', 'Rendez-vous'], ['vhu', 'VHU'], ['parked', 'À relivrer'], ['all', 'Toutes']] as const).map(([k, l]) => (
                   <button key={k} type="button" onClick={() => setFiltre(k)}
                     className={`min-h-[40px] px-3.5 rounded-full border font-semibold text-sm ${filtre === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-900 border-stone-200'}`}>{l}</button>
                 ))}
@@ -722,15 +783,23 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
               </div>
             </header>
             <div className={`overflow-auto min-h-0 px-1 ${vueCentre !== 'liste' ? 'lg:hidden' : ''}`}>
-              {!liste ? <p className="px-3 py-2 text-stone-500">Chargement…</p> : liste.length === 0 ? <p className="px-3 py-2 text-stone-500">{q ? 'Aucune mission ne correspond.' : filtre === 'cours' ? 'Aucune mission lancée pour l\'instant.' : 'Rien dans cette vue.'}</p> : (
+              {!liste ? <p className="px-3 py-2 text-stone-500">Chargement…</p> : liste.length === 0 && !appelsVus.length ? <p className="px-3 py-2 text-stone-500">{q ? 'Aucune mission ne correspond.' : filtre === 'cours' ? 'Aucune mission lancée pour l\'instant.' : 'Rien dans cette vue.'}</p> : (
                 <>
                 <div className="lg:hidden flex flex-col gap-2 px-2 pb-2">
+                  {appelsVus.map(a => { const e = etatAppel(a); return (
+                    <div key={'ap-' + a.id} className="rounded-xl border-2 border-red-200 bg-red-50 p-2.5 flex flex-col gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2"><b className="text-stone-900 text-[14px]">{a.driver_name || '?'}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${e.cls}`}>{e.txt}</span></div>
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap"><Gyrophare actif={a.status !== 'accepte'} /><span className="px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-red-700 text-white">Appel police</span><span className="text-stone-800 text-[13px] break-words">{a.address}</span></div>
+                      <span className="text-[12.5px] text-stone-700">{e.detail}</span>
+                      <AnnulerAppel onAnnuler={() => annulerAppel(a.id)} />
+                    </div>) })}
                   {liste.map(m => { const e = etat(m); return (
                     <div key={m.id} role="button" tabIndex={0} onClick={() => choisir(m)} onKeyDown={ev => { if (ev.key === 'Enter') choisir(m) }} className={`cursor-pointer text-left rounded-xl border p-2.5 flex flex-col gap-1.5 min-w-0 ${alertesPar.has(m.id) ? 'border-amber-500 border-2 vd-clignote' : `border-stone-200 ${couleurType(m).fond}`}`}>
                       {(alertesPar.get(m.id) || []).map(a => <span key={a.type} className="text-[13px] font-extrabold text-amber-900">⚠ {motifAlerte(a)}</span>)}
                       <div className="flex items-center justify-between gap-2"><b className="text-stone-900 text-[14px]">{m.assigned_user?.name || 'Sans chauffeur'}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${e.cls}`}>{e.txt}</span></div>
                       <div className="flex items-center gap-1.5 min-w-0"><Source m={m} sources={sources} /><span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span><Plaque m={m} /><span className="text-stone-600 text-[13px] truncate">{trajetCourt(m)}</span></div>
                       {m.status === 'assigned' && m.assigned_at && <span className={`text-[12.5px] font-bold ${minutesDepuis(m.assigned_at, now) >= 10 ? 'text-red-800' : 'text-amber-800'}`}>pas encore acceptée · {duree(minutesDepuis(m.assigned_at, now))}</span>}
+                      <LigneRelivraison m={m} onglet={filtre === 'parked'} />
                       <DetailTel m={m} />
                       {(m.accepted_at || m.on_way_at || m.on_site_at) && <Avancement m={m} />}
                       {m.assigned_user?.phone && (
@@ -739,12 +808,19 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                     </div>) })}
                 </div>
                 <table className="hidden lg:table w-full min-w-[520px] text-[13.5px]">
-                  <thead><tr className="text-left text-[11.5px] uppercase tracking-wide text-stone-500"><th className="px-2 py-2">État</th><th className="px-2 py-2">Mission</th><th className="px-2 py-2">Trajet</th><th className="px-2 py-2">Chauffeur</th></tr></thead>
+                  <thead><tr className="text-left text-[11.5px] uppercase tracking-wide text-stone-500"><th className="px-2 py-2">État</th><th className="px-2 py-2">Mission</th><th className="px-2 py-2">Trajet</th><th className="px-2 py-2">{filtre === 'parked' ? 'Au parc' : 'Chauffeur'}</th></tr></thead>
                   <tbody>
+                    {appelsVus.map(a => { const e = etatAppel(a); return (
+                      <tr key={'ap-' + a.id} className="border-t border-stone-200 align-top bg-red-50/60">
+                        <td className="px-2 py-2"><span className={`inline-block px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap ${e.cls}`}>{e.txt}</span></td>
+                        <td className="px-2 py-2"><span className="inline-flex items-center gap-1.5"><Gyrophare actif={a.status !== 'accepte'} /><span className="px-1.5 py-0.5 rounded-md text-[11.5px] font-bold bg-red-700 text-white">Appel police</span></span><div className="mt-1 text-[12.5px] text-stone-600">{e.detail}</div></td>
+                        <td className="px-2 py-2 text-stone-800 max-w-[420px]"><div className="break-words">{a.address}</div>{a.note && <div className="text-stone-600 text-[12.5px]">« {a.note} »</div>}<div className="mt-1"><AnnulerAppel onAnnuler={() => annulerAppel(a.id)} /></div></td>
+                        <td className="px-2 py-2 text-stone-900">{a.driver_name || '—'}</td>
+                      </tr>) })}
                     {liste.map(m => {
                       const e = etat(m)
                       return (
-                        <tr key={m.id} className={`border-t border-stone-200 hover:bg-stone-50 cursor-pointer align-top ${alertesPar.has(m.id) ? 'vd-clignote' : ''}`} onClick={() => choisir(m)} style={selId === m.id ? { background: '#f5f5f4', boxShadow: 'inset 3px 0 0 #1c1917' } : alertesPar.has(m.id) ? { boxShadow: 'inset 4px 0 0 #f59e0b' } : undefined}>
+                        <tr key={m.id} className={`border-t border-stone-200 hover:bg-stone-50 cursor-pointer align-top ${alertesPar.has(m.id) ? 'vd-clignote' : ''}`} onClick={() => choisir(m)} style={selId === m.id ? { background: 'var(--vd-sel, #f5f5f4)', boxShadow: 'inset 3px 0 0 var(--vd-sel-trait, #1c1917)' } : alertesPar.has(m.id) ? { boxShadow: 'inset 4px 0 0 #f59e0b' } : undefined}>
                           <td className="px-2 py-2"><span className={`inline-block px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap ${e.cls}`}>{e.txt}</span>
                             {(alertesPar.get(m.id) || []).map(a => <div key={a.type} className="mt-1 text-[12.5px] font-extrabold text-amber-900">⚠ {motifAlerte(a)}</div>)}
                             {m.status === 'assigned' && m.assigned_at && <div className={`mt-1 text-[12.5px] font-bold tabular-nums ${minutesDepuis(m.assigned_at, now) >= 10 ? 'text-red-800' : 'text-amber-800'}`}>{duree(minutesDepuis(m.assigned_at, now))}</div>}
@@ -752,8 +828,12 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                           </td>
                           <td className="px-2 py-2"><div className="flex gap-1.5 items-center flex-wrap"><Source m={m} sources={sources} /><span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span></div>
                             <div className="mt-1 flex gap-1.5 items-center flex-wrap"><Plaque m={m} /><span className="text-stone-600">{vehicule(m)}</span></div></td>
-                          <td className="px-2 py-2 text-stone-800 max-w-[420px]"><div className="truncate">{lieu(m) || '—'}</div>{destination(m) && <div className="text-stone-700 truncate" title={destination(m)}>→ {destination(m)}</div>}{panneUtile(m) && <div className="text-stone-500 text-[12.5px] line-clamp-1" title={m.incident_description}>{panneUtile(m)}</div>}</td>
-                          <td className="px-2 py-2 text-stone-900">{m.assigned_user?.name || <span className="text-stone-400">—</span>}</td>
+                          <td className="px-2 py-2 text-stone-800 max-w-[420px]"><div className="truncate">{lieu(m) || '—'}</div>{destination(m) && <div className="text-stone-700 truncate" title={destination(m)}>→ {destination(m)}</div>}<LigneRelivraison m={m} onglet={filtre === 'parked'} />{panneUtile(m) && <div className="text-stone-500 text-[12.5px] line-clamp-1" title={m.incident_description}>{panneUtile(m)}</div>}</td>
+                          <td className="px-2 py-2 text-stone-900">{filtre === 'parked'
+                            // Onglet « À relivrer » (Olivier 18/11) : le chauffeur du remorquage ne fera pas forcément la relivraison ;
+                            // la zone et les nuits au parc aident à préparer la tournée.
+                            ? <span className="whitespace-nowrap">{(m as any).parc_zone_key ? <b>Zone {(m as any).parc_zone_key}</b> : <span className="text-stone-400">Zone ?</span>}{(m as any).parked_at && <span className="block text-[12.5px] text-stone-600">{nuitsParc((m as any).parked_at)}</span>}</span>
+                            : (m.assigned_user?.name || <span className="text-stone-400">—</span>)}</td>
                         </tr>
                       )
                     })}
@@ -767,25 +847,25 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
           {/* Chauffeurs (téléphone) : mêmes états que l'écran actuel, missions en cours de chacun */}
           {ongletTel === 'chauffeurs' && (
             <section className="lg:hidden rounded-2xl border bg-surface p-3 flex flex-col gap-2">
-              {!etatsChauffeurs ? <p className="text-stone-500">Chargement…</p> : etatsChauffeurs.length === 0 ? <p className="text-stone-500">Aucun chauffeur.</p> : etatsChauffeurs.map((d: any) => {
-                const ms = (board?.lances || []).filter(m => m.assigned_to === d.id)
-                const st = d.on_conge ? ['En congé', 'bg-stone-200 text-stone-700'] : d.manual_offline ? ['Hors ligne', 'bg-red-100 text-red-800'] : d.status === 'en_mission' ? ['En mission', 'bg-amber-100 text-amber-900'] : d.status === 'en_service' ? ['Libre', 'bg-emerald-100 text-emerald-800'] : ['Hors service', 'bg-stone-200 text-stone-700']
-                return (
-                  <div key={d.id} className="rounded-xl border border-stone-200 bg-white p-2.5 flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2"><b className="text-stone-900">{d.name}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${st[1]}`}>{st[0]}</span></div>
-                    {(d.schedule_day || d.schedule_night) && <span className="text-stone-500 text-[12.5px]">De garde {d.schedule_day && d.schedule_night ? 'jour et nuit' : d.schedule_day ? 'de jour' : 'de nuit'}</span>}
-                    {ms.map(m => <button key={m.id} type="button" onClick={() => choisir(m)} className="min-h-[44px] rounded-lg border border-stone-200 px-2.5 text-left text-[13px] text-stone-800"><b>{m.vehicle_plate || '—'}</b> · {etat(m).txt} · {trajetCourt(m)}</button>)}
-                  </div>
-                )
-              })}
+              {listeChauffeurs()}
             </section>
           )}
 
           {/* Volet de droite : toujours présent sur grand écran, même vide (Olivier 12/11). */}
           {!sel && (
-            <aside className="vd-volet vd-volet-vide hidden xl:flex rounded-2xl border border-dashed border-stone-300 bg-surface flex-col items-center justify-center text-center gap-2 p-6 min-h-0">
-              <b className="text-stone-700">Aucune mission ouverte</b>
-              <span className="text-stone-500 text-sm max-w-[260px]">Touchez une carte à gauche ou une ligne de la liste pour voir son détail, le chauffeur proposé et les actions.</span>
+            // Sans mission ouverte : les chauffeurs et leur position (maquette du Dispatch revu ; vérification du 30/11/2026).
+            <aside className="vd-volet hidden xl:flex rounded-2xl border bg-surface flex-col min-h-0">
+              <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2"><b className="text-[16px] text-ink">Chauffeurs</b><span className="text-stone-500 text-[12.5px]">Touchez une mission pour l’ouvrir</span></header>
+              <div className="overflow-y-auto px-3 pb-3 flex flex-col gap-2 min-h-0">
+                {board && (() => {
+                  const chauffeursCarte = (etatsChauffeurs || []).filter((d: any) => d.lat != null && d.lng != null && !d.on_conge)
+                    .map((d: any) => ({ id: d.id, lat: Number(d.lat), lng: Number(d.lng), initiales: String(d.name || '?').split(' ').map((x: string) => x[0]).join('').slice(0, 2).toUpperCase(), titre: String(d.name || ''), occupe: d.status === 'en_mission' }))
+                  const missionsCarte = board.lances.filter(m => m.incident_lat != null && m.incident_lng != null)
+                    .map(m => ({ id: m.id, lat: Number(m.incident_lat), lng: Number(m.incident_lng), couleur: getSourceColorHex(m.source, sources), texte: typeCourt(m), titre: `${m.vehicle_plate || ''} · ${etat(m).txt}`, urgent: false }))
+                  return (chauffeursCarte.length || missionsCarte.length) ? <div className="shrink-0"><CarteDispatch missions={missionsCarte} chauffeurs={chauffeursCarte} onMission={id => setSelId(id)} /></div> : null
+                })()}
+                {listeChauffeurs()}
+              </div>
             </aside>
           )}
           {/* Volet de droite : le détail de la mission choisie. */}

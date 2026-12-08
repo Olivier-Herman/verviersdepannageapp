@@ -97,25 +97,25 @@ export default function AnnoncesClient({ userRole, userName, userEmail, userModu
             </div>
             <div className="flex gap-3">
               <label className="block w-20"><span className="text-ink-muted text-xs">Emoji</span>
-                <input value={editing.emoji} onChange={e => setEditing({ ...editing, emoji: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-center text-lg" /></label>
+                <input value={editing.emoji} onChange={e => setEditing({ ...editing, emoji: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-center text-lg" /></label>
               <label className="block flex-1"><span className="text-ink-muted text-xs">Titre</span>
-                <input value={editing.title} onChange={e => setEditing({ ...editing, title: e.target.value })} placeholder="Ex. Nouvelle fonctionnalité !" className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                <input value={editing.title} onChange={e => setEditing({ ...editing, title: e.target.value })} placeholder="Ex. Nouvelle fonctionnalité !" className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
             </div>
             <label className="block"><span className="text-ink-muted text-xs">Message</span>
-              <textarea value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} rows={4} placeholder="Ce que tu veux annoncer aux travailleurs…" className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink resize-none" /></label>
+              <textarea value={editing.body} onChange={e => setEditing({ ...editing, body: e.target.value })} rows={4} placeholder="Ce que tu veux annoncer aux travailleurs…" className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink resize-none" /></label>
             <div className="flex gap-3">
               <label className="block flex-1"><span className="text-ink-muted text-xs">Lien du bouton</span>
-                <input value={editing.action_url} onChange={e => setEditing({ ...editing, action_url: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink font-mono" /></label>
+                <input value={editing.action_url} onChange={e => setEditing({ ...editing, action_url: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink font-mono" /></label>
               <label className="block flex-1"><span className="text-ink-muted text-xs">Texte du bouton</span>
-                <input value={editing.cta_label} onChange={e => setEditing({ ...editing, cta_label: e.target.value })} className="w-full mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                <input value={editing.cta_label} onChange={e => setEditing({ ...editing, cta_label: e.target.value })} className="w-full mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
             </div>
 
             {/* Destinataires */}
             <div className="pt-1">
               <span className="text-ink-muted text-xs flex items-center gap-1"><Users size={13} /> Destinataires</span>
               <div className="flex gap-2 mt-1.5">
-                <button onClick={() => setEditing({ ...editing, audience: 'all' })} className={`text-xs px-3 py-1.5 rounded-lg border ${editing.audience !== 'custom' ? 'bg-brand text-white border-brand' : 'hover:bg-bg'}`}>Tous les travailleurs ({total})</button>
-                <button onClick={() => setEditing({ ...editing, audience: 'custom' })} className={`text-xs px-3 py-1.5 rounded-lg border ${editing.audience === 'custom' ? 'bg-brand text-white border-brand' : 'hover:bg-bg'}`}>Sélection…</button>
+                <button onClick={() => setEditing({ ...editing, audience: 'all' })} className={`text-xs px-3 py-1.5 rounded-lg border ${editing.audience !== 'custom' ? 'bg-brand text-white border-brand' : 'hover:bg-surface-2'}`}>Tous les travailleurs ({total})</button>
+                <button onClick={() => setEditing({ ...editing, audience: 'custom' })} className={`text-xs px-3 py-1.5 rounded-lg border ${editing.audience === 'custom' ? 'bg-brand text-white border-brand' : 'hover:bg-surface-2'}`}>Sélection…</button>
               </div>
               {editing.audience === 'custom' && (
                 <div className="mt-2 border rounded-lg p-2 max-h-52 overflow-auto">
@@ -143,7 +143,7 @@ export default function AnnoncesClient({ userRole, userName, userEmail, userModu
             {/* Programmation */}
             <div className="flex flex-wrap items-end gap-3 pt-1">
               <label className="block"><span className="text-ink-muted text-xs flex items-center gap-1"><CalendarClock size={13} /> Programmer la diffusion (optionnel)</span>
-                <input type="datetime-local" value={editing.scheduled_at || ''} onChange={e => setEditing({ ...editing, scheduled_at: e.target.value })} className="mt-1 bg-bg border rounded-lg px-3 py-2 text-sm text-ink" /></label>
+                <input type="datetime-local" value={editing.scheduled_at || ''} onChange={e => setEditing({ ...editing, scheduled_at: e.target.value })} className="mt-1 bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink" /></label>
               {editing.scheduled_at && <button onClick={() => setEditing({ ...editing, scheduled_at: '' })} className="text-xs text-ink-muted hover:text-red-500 pb-2.5">retirer</button>}
             </div>
             <label className="flex items-start gap-2 text-sm text-ink cursor-pointer min-h-[44px]">
@@ -156,7 +156,7 @@ export default function AnnoncesClient({ userRole, userName, userEmail, userModu
 
             <div className="flex gap-2 pt-1">
               <button onClick={saveEditing} disabled={busy === 'save'} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-lg bg-brand text-white hover:opacity-90 disabled:opacity-50"><Save size={15} /> {busy === 'save' ? 'Enregistrement…' : (editing.id ? 'Enregistrer' : (editing.scheduled_at ? 'Programmer' : 'Créer'))}</button>
-              <button onClick={() => { setEditing(null); setMsg('') }} className="text-sm px-3.5 py-2 rounded-lg border hover:bg-bg">Annuler</button>
+              <button onClick={() => { setEditing(null); setMsg('') }} className="text-sm px-3.5 py-2 rounded-lg border hover:bg-surface-2">Annuler</button>
             </div>
           </div>
         )}
@@ -179,7 +179,7 @@ export default function AnnoncesClient({ userRole, userName, userEmail, userModu
                       {pending
                         ? <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 flex-shrink-0 inline-flex items-center gap-1"><CalendarClock size={10} /> {fmt(a.scheduled_at)}</span>
                         : a.active
-                          ? <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 flex-shrink-0">Active</span>
+                          ? <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex-shrink-0">Active</span>
                           : <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-ink-muted/10 text-ink-muted flex-shrink-0">Inactive</span>}
                       <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-ink-muted/10 text-ink-muted flex-shrink-0 inline-flex items-center gap-1"><Users size={10} /> {audienceLabel(a)}</span>
                       {a.broadcast_at && <span className="text-[10px] text-ink-muted/70 flex-shrink-0">diffusée {fmt(a.broadcast_at)}</span>}
@@ -191,15 +191,15 @@ export default function AnnoncesClient({ userRole, userName, userEmail, userModu
                   </button>
                 </div>
 
-                <div className="w-full h-1.5 rounded-full bg-bg overflow-hidden my-3">
+                <div className="w-full h-1.5 rounded-full bg-surface-2 overflow-hidden my-3">
                   <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
                   <button onClick={() => setEditing({ id: a.id, emoji: a.emoji, title: a.title, body: a.body, action_url: a.action_url, cta_label: a.cta_label, active: a.active, audience: a.audience, target_user_ids: a.target_user_ids || [], scheduled_at: toLocalInput(a.scheduled_at) })}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border hover:bg-bg"><Pencil size={13} /> Éditer</button>
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border hover:bg-surface-2"><Pencil size={13} /> Éditer</button>
                   <button onClick={() => toggle(a)} disabled={busy === 'tg:' + a.id}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border hover:bg-bg disabled:opacity-50"><Power size={13} /> {a.active ? 'Désactiver' : 'Activer'}</button>
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border hover:bg-surface-2 disabled:opacity-50"><Power size={13} /> {a.active ? 'Désactiver' : 'Activer'}</button>
                   <button onClick={() => test(a)} disabled={busy === 'test:' + a.id}
                     className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-brand/40 text-brand hover:bg-brand/5 disabled:opacity-50"><TestTube size={13} /> {busy === 'test:' + a.id ? '…' : 'Test à moi'}</button>
                   <button onClick={() => broadcast(a)} disabled={busy === 'bc:' + a.id}

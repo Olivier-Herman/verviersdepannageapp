@@ -80,6 +80,7 @@
  <tr><td>111</td><td>Envoyer un véhicule au Domaine</td><td>p. 9</td></tr>
  <tr><td>112</td><td>Mettre un véhicule en épave / Scratch</td><td>p. 10</td></tr>
  <tr><td>113</td><td>Imprimer / réimprimer une étiquette parc</td><td>p. 10</td></tr>
+ <tr><td>113c</td><td>Épaves à décider : CPR ou Axel</td><td>p. 10</td></tr>
  <tr><td>114</td><td>Voir l'historique d'un véhicule</td><td>p. 10</td></tr>
  <tr><td>115</td><td>Calculer le gardiennage cumulé</td><td>p. 10</td></tr>
  </table>
@@ -152,10 +153,11 @@
  <p class="desc">Cherche plaque, mission #, client, encaissement, avance.</p>
  <p class="label">Comment faire</p>
  <ol>
- <li>Clique sur 🔍 ou appuie <code>Cmd+K</code></li>
+ <li>Appuie <code>Ctrl K</code> (<code>⌘K</code> sur Mac) ou touche la loupe 🔎 de l’en-tête</li>
  <li>Tape ta recherche</li>
  <li>Résultats classés par catégorie</li>
  </ol>
+ <div class="tip">🔎 <b>Un seul module de recherche</b> : <code>Ctrl K</code> (<code>⌘K</code> sur Mac), la loupe ou le champ de l’en-tête ouvrent toujours la même page Recherche. La barre du haut cherche partout : écrans de l’app, fiches, factures, mails, véhicules. Juste dessous, les champs de recherche approfondie sont toujours là : marque, modèle, morceau de plaque, fin du n° de châssis, rue ou commune, client ou assisté, policier ou n° de PV, n° de dossier, remarques, source, type d’intervention, état (au parc, terminées…) et période (du… au…). Les champs remplis s’additionnent entre eux et avec la barre : « Volkswagen » + « Verviers » + octobre donne les Volkswagen de Verviers en octobre. 200 fiches au plus, les plus récentes : ajoute un critère pour affiner. Le lien de la page garde les critères, on peut le partager.</div>
 </div>
 
 <div class="function">
@@ -225,7 +227,7 @@
  <li><strong>C’est cette fiche, il est bien ici</strong> : la fiche est confirmée et rangée dans la zone du lieu ;</li>
  <li><strong>Garder au parc</strong> : si aucune fiche n’existe, elle est créée (type à choisir), et l’étiquette s’imprime à Pepinster ;</li>
 <li><strong>À Verviers</strong> : chaque étiquette imprimée reçoit une référence qui se suit (V100, V101, V102…). Elle s’affiche en grand à l’écran : écrivez-la à la craie sur le pare-brise. La même référence est imprimée en gros sur l’étiquette (« V100 ») : au retour avec les étiquettes, il suffit de faire correspondre la craie et l’étiquette, sans rechercher le véhicule. Elle figure aussi dans le listing et dans le fichier Excel ;</li>
- <li><strong>Scratch</strong> : le véhicule passe en épave et sort du parc (deux touches pour confirmer) ;</li>
+ <li><strong>Scratch</strong> : le véhicule passe en épave et sort du parc (deux touches pour confirmer). Axel est prévenu pour noter s'il est parti chez CPR ou chez lui, sans étiquette ;</li>
  <li><strong>Juste noter</strong> : rien ne change, le véhicule est seulement inscrit dans le relevé.</li>
  </ul></li>
  <li>En fin de relevé : « Terminer le relevé », puis « Télécharger (Excel) » pour le listing de chaque véhicule et de ce qui a été fait.</li>
@@ -262,17 +264,21 @@
 
 <div class="function">
  <h3><span class="num">102b</span>Contrôle aléatoire du parc (15 véhicules, mardi, jeudi et samedi)</h3>
- <p class="desc">Plutôt qu’un inventaire complet de temps en temps, VD Soft fait contrôler 15 véhicules tirés au sort, trois fois par semaine : le mardi et le jeudi à une heure au hasard entre 10 h et 15 h, et le samedi entre 10 h et 11 h. Cela fait environ 180 véhicules contrôlés par mois.</p>
+ <p class="desc">Plutôt qu’un inventaire complet de temps en temps, VD Soft fait contrôler 15 véhicules tirés au sort, trois fois par semaine : le mardi et le jeudi à une heure au hasard entre 10 h et 15 h, et le samedi entre 10 h et 11 h. Cela fait environ 180 véhicules contrôlés par mois. Le responsable peut ajouter d’autres jours de contrôle, date par date, dans les réglages (« Contrôle aléatoire du parc — jours supplémentaires ») : ces jours-là, le contrôle arrive entre 10 h et 15 h (entre 10 h et 11 h un samedi). Objectif : 45 véhicules par semaine. Un contrôle qui n’a pas été fait du tout (aucun véhicule scanné) est rattrapé tout seul : VD Soft ajoute le premier lundi, mercredi ou vendredi libre, avec 15 véhicules.</p>
  <p class="label">Comment faire</p>
  <ol>
  <li>À l’heure prévue, une fenêtre s’ouvre au bureau, chez Jona, et chez Mobi quand son agenda indique qu’il est au bureau. Elle montre les 15 véhicules, la zone où ils doivent être et pourquoi ils ont été choisis.</li>
- <li>« 📱 Faire le contrôle avec mon téléphone » : une notification arrive sur ton téléphone. Le premier qui lance le contrôle le prend ; la fenêtre se ferme chez les autres. Occupé ? « ⏰ Repousser de 15 min » : la fenêtre revient, le contrôle doit se faire dans la journée.</li>
- <li>Sur le téléphone, un véhicule à la fois : sa plaque, sa description et sa zone. « 📷 Scanner l’étiquette » : si c’est le bon véhicule, on passe au suivant. Si tu scannes un autre véhicule, l’écran te le dit.</li>
- <li>Le véhicule est ailleurs : « Le véhicule est dans une autre zone… » puis touche la zone où il est, sa fiche est corrigée. Introuvable : « Pas trouvé ».</li>
+ <li><b>Le contrôle se fait de jour</b> : avant le lever du soleil ou après son coucher, il ne peut pas être lancé (l’écran donne l’heure à partir de laquelle c’est possible).</li>
+ <li>« 📱 Faire le contrôle avec mon téléphone » : une notification arrive sur ton téléphone. Le premier qui lance le contrôle le prend ; la fenêtre se ferme chez les autres. Occupé ? « ⏰ Repousser de 15 min » : la fenêtre revient 15 minutes plus tard, sur tous tes appareils. Tu peux repousser 3 fois. Ensuite, « 🙋 Demander 15 min de plus » : choisis le motif (avec un client, au téléphone…) ; Mobi reçoit la demande et l’accepte ou la refuse. Pendant l’attente, la fenêtre reste ouverte et tu peux commencer le contrôle. Accepté : la fenêtre revient 15 minutes plus tard, sans plus aucun report. Refusé : le contrôle se fait tout de suite. Au 3e report, Mobi est prévenu. Cette limite ne vaut que pour Jona : Mobi repousse autant qu’il veut, ou touche « ⏭ Passer pour aujourd’hui » pour ne plus voir la fenêtre de ce contrôle (il reste à faire chez Jona). Pendant chaque report, un bandeau « 🔍 Contrôle du parc reporté » reste en haut de l’écran : « Reprendre maintenant » lance le contrôle tout de suite et envoie la notification sur ton téléphone.</li>
+ <li>Sur le téléphone, un véhicule à la fois, rangés zone par zone pour ne pas courir dans tout le parc : sa plaque, sa description, sa zone et les photos prises par le chauffeur (touche une photo pour l’agrandir). « 📷 Scanner l’étiquette » : si c’est le bon véhicule, on passe au suivant. Si tu scannes un autre véhicule, l’écran te le dit. Si tu as lancé le contrôle depuis le téléphone, touche « 📷 Je suis sur le téléphone : scanner maintenant ».</li>
+ <li>Le véhicule est ailleurs : « Le véhicule est dans une autre zone… » puis touche la zone où il est, sa fiche est corrigée. Introuvable : « Pas trouvé ». <b>« Pas trouvé » se donne après une vraie recherche</b> : moins de 20 secondes après la réponse précédente (ou le début du contrôle), l’écran refuse et demande de chercher encore, derrière les autres véhicules et dans les zones voisines. Seul un véhicule déjà signalé absent à un contrôle précédent peut être répondu tout de suite.</li>
  <li>Après le 15e : « Merci ! » avec le nombre de présents et de pas trouvés. La fenêtre du bureau suit le contrôle en direct et se ferme quand il est terminé.</li>
- <li>Pas trouvé : au bureau, ouvre le contrôle (Fourrière → Contrôle aléatoire). Pour chaque véhicule pas trouvé, VD Soft montre ce qu’il sait déjà : levée de saisie, dernier contrôle où il était là, factures, mails, Domaine, dernières actions sur la fiche. Choisis ensuite : retrouvé (dans quelle zone), restitué au propriétaire (date), parti chez un épaviste, vendu ou remis au Domaine (date), ou « on cherche encore » (il passe dans les non-localisés).</li>
+ <li>Le rapport du soir de la personne qui fait les contrôles reprend ses contrôles des 30 derniers jours : durée, trouvés, pas trouvés, et combien de « pas trouvés » ont ensuite été retrouvés au parc.</li>
+ <li>Dès qu’un contrôle se termine avec au moins un véhicule pas trouvé, Mobi reçoit un mail : qui a fait le contrôle, en combien de temps (avec un avertissement s’il a été fait trop vite pour avoir été fait sur place), et pour chaque véhicule pas trouvé sa photo, sa zone, ses nuits au parc et les pistes ci-dessous, avec un bouton « Traiter les pas trouvés ». Pas de mail quand c’est Mobi qui a fait le contrôle.</li>
+ <li>Pas trouvé : au bureau, ouvre le contrôle (Fourrière → Contrôle aléatoire). Pour chaque véhicule pas trouvé, VD Soft montre ses photos et ce qu’il sait déjà : levée de saisie, dernier contrôle où il était là, factures, mails, Domaine, dernières actions sur la fiche. Choisis ensuite : retrouvé (dans quelle zone), restitué au propriétaire (date), parti chez un épaviste, vendu ou remis au Domaine (date), ou « on cherche encore » (il passe dans les non-localisés).</li>
+ <li>Tant qu’un véhicule pas trouvé n’a pas reçu l’une de ces réponses, il n’est plus jamais proposé dans un contrôle. Tous ces véhicules sont rassemblés en haut de la page Fourrière → Contrôle aléatoire, dans l’encadré rouge « Pas trouvés à analyser » : touche une ligne pour ouvrir son contrôle et le trancher.</li>
  </ol>
- <div class="tip">💡 Le tirage choisit d’abord les véhicules dont la saisie est levée depuis plus de 7 jours et qui sont toujours là, puis ceux qui traînent en Transit, ceux jamais contrôlés ou pas contrôlés depuis 2 mois. Un véhicule de plus de 15 jours sort plus souvent qu’un véhicule récent. Un véhicule vu présent n’est pas repris avant 14 jours. La zone T (chez le garagiste), les cyclos (zone S) et le dépôt de Verviers ne sont jamais tirés.</div>
+ <div class="tip">💡 Le tirage choisit d’abord les véhicules dont la saisie est levée depuis plus de 7 jours et qui sont toujours là, puis ceux qui traînent en Transit, ceux jamais contrôlés ou pas contrôlés depuis 2 mois. Un véhicule de plus de 15 jours sort plus souvent qu’un véhicule récent. Un véhicule vu présent n’est pas repris avant 14 jours. La zone T (chez le garagiste), la zone S et le dépôt de Verviers ne sont jamais tirés, ni les scooters et cyclos, même rangés dans une autre zone.</div>
 </div>
 
 <div class="function">
@@ -407,12 +413,13 @@
 
 <div class="function">
  <h3><span class="num">112</span>Mettre un véhicule en épave / Scratch</h3>
- <p class="desc">Marquer un véhicule comme épave (destruction définitive, accord obtenu).</p>
+ <p class="desc">Marquer un véhicule comme épave (destruction définitive, accord obtenu). Depuis le 04/12/2026, c'est Axel qui décide s'il part chez <b>CPR</b> ou chez <b>Axel</b> (voir 113c).</p>
  <p class="label">Comment faire</p>
  <ol>
- <li>Hub QR → bouton rouge « ⚠️ Scratch / Mettre en épave »</li>
- <li>Une fenêtre d'avertissement s'affiche (action irréversible)</li>
- <li>Confirme</li>
+ <li>Hub QR → bouton rouge « ⚠️ Scratch / Mettre en épave », puis « Confirmer »</li>
+ <li>Le véhicule ne sort pas encore : il reste au parc avec le cadre jaune « Épave en attente de la décision ». Axel reçoit la demande</li>
+ <li>Dès qu'il a choisi, l'étiquette « ÉPAVE – RECYCLAGE » sort au parc, avec la mention écartée barrée. Le cadre devient vert : « Épave : part chez CPR » (ou Axel)</li>
+ <li>Quand le véhicule part réellement : Hub QR → bouton « Parti chez CPR » (ou « Parti chez Axel »), puis « Confirmer le départ ». Il sort alors du parc et la fiche est clôturée, sans frais</li>
  </ol>
  <div class="warn">⚠️ <strong>Action irréversible.</strong> Ne jamais utiliser si tu n'as pas les documents requis (accord Ville, AVP +60j, etc.).</div>
 </div>
@@ -432,6 +439,41 @@
  <li>En haut à droite : bouton bleu « 🖨️ Imprimer l'étiquette parc »</li>
  </ol>
  <div class="tip">💡 L'étiquette contient un QR vers le Hub mission, plus toutes les infos visuelles (plaque, marque, modèle, VIN, source, date entrée, zone).</div>
+</div>
+
+<div class="function">
+ <h3><span class="num">113c</span>Épaves à décider : CPR ou Axel</h3>
+ <p class="desc">À chaque abandon volontaire et à chaque « Mettre en épave », Axel décide si le véhicule part chez CPR ou chez lui. Il reçoit une notification dans son app VD Soft et un mail, avec les photos et un lien vers la page de décision.</p>
+ <ol>
+ <li>La page montre toutes les photos du dossier (touche une photo pour l'agrandir, ✕ pour fermer), l'entrée au parc, le nombre de nuits et l'abandon signé.</li>
+ <li>Deux grands boutons : <b>CPR</b> ou <b>AXEL</b>, puis « Confirmer ».</li>
+ <li>L'étiquette sort aussitôt sur l'imprimante du parc, et Mobi est prévenu.</li>
+ <li>Sans réponse : rappel à Axel après 24 h ; après 48 h, Momo reçoit la même demande (le premier qui choisit décide) ; après 72 h, alerte à Mobi.</li>
+ <li>Fourrière → « Épaves à décider » : la liste des demandes en attente (depuis combien de temps, qui a été prévenu) et les décisions des 30 derniers jours.</li>
+ </ol>
+ <div class="tip">💡 Les personnes prévenues se règlent dans Réglages métier, rubrique Fourrière (« Épave à décider »).</div>
+</div>
+
+<div class="function">
+ <h3><span class="num">113a</span>Imprimer des étiquettes « Scratch »</h3>
+ <p class="desc">Des étiquettes avec seulement le mot SCRATCH, en très grand, à coller sur les véhicules qui partent en scratch. Elles ne sont liées à aucun véhicule : on en imprime une réserve.</p>
+ <ol>
+ <li>Réglages → Parc → Étiquettes → onglet « Modèles »</li>
+ <li>Touche la carte « ⚠️ Scratch », puis « Aperçu (sans imprimer) »</li>
+ <li>Choisis la quantité (jusqu'à 20) et touche « Imprimer »</li>
+ </ol>
+ <div class="tip">💡 Si l'imprimante ne répond pas tout de suite, l'écran le dit : l'impression est mise en attente et repart toute seule dans les 2 minutes. Inutile de relancer, sinon elles sortiraient en double.</div>
+</div>
+
+<div class="function">
+ <h3><span class="num">113b</span>Étiquette « Abandon – recyclage »</h3>
+ <p class="desc">Quand un client abandonne son véhicule en échange des frais de gardiennage, Axel reçoit la demande « Épave à décider » (voir 113c). Dès qu'il a choisi, l'étiquette sort de la Zebra du parc. Elle se lit de loin : logo de recyclage, ABANDON (ou ÉPAVE), marque et modèle, numéro de châssis, date. En bas, la bonne mention est encadrée et l'autre barrée d'une croix.</p>
+ <ol>
+ <li>Collez l'étiquette sur le véhicule.</li>
+ <li>Tant qu'Axel n'a pas choisi, aucune étiquette ne sort. Le cadre « Véhicule abandonné » de la fiche affiche « En attente de la décision CPR ou Axel ».</li>
+ <li>Étiquette perdue ou abîmée : sur la fiche, cadre « Véhicule abandonné », bouton « 🏷️ Réimprimer l'étiquette » (disponible une fois la décision prise).</li>
+ </ol>
+ <div class="tip">💡 Si l'imprimante ne répond pas, l'étiquette attend et sort toute seule dès qu'elle répond.</div>
 </div>
 
 <div class="function">
@@ -515,15 +557,16 @@
  <h3><span class="num">119</span>Restituer un véhicule (parcours unique)</h3>
  <p class="desc">Un seul bouton « 🚪 Restituer le véhicule » sur la fiche et sur l'écran de l'étiquette, pour tout véhicule au parc. Le parcours s'adapte à la source (saisie, rodéo, accident, mal garée…). Chaque geste est noté au journal avec votre nom. Dispatch, fourrière et administrateurs : toutes les sources ; chauffeurs : mal garées seulement.</p>
  <ol>
- <li><b>Qui vient le reprendre ?</b> Propriétaire, mandataire, garage, assistance ou transporteur. Puis la pièce d'identité : soit « Lire la carte eID » (le client valide sur l'écran du comptoir), soit « Photographier la pièce ». <b>Sur PC</b> : « Prendre la photo avec mon téléphone » envoie une notification sur votre téléphone ; photographiez le recto puis le verso, les photos arrivent dans le dossier et le PC se met à jour tout seul. Puis « Envoyer à l’écran comptoir pour les coordonnées » : le client tape son adresse, son téléphone et son e-mail au comptoir. <b>Sur téléphone</b> : l’appareil photo s’ouvre directement (recto puis verso) et vous complétez les données sur le téléphone. La pièce est lue pour pré-remplir le nom et l’adresse. <b>La photo du titulaire</b> (lue sur la puce de la carte eID, ou découpée sur la photo du recto) s’affiche pour comparer avec la personne présente, et elle est rangée dans la fiche, en tête des documents. Choisissez Privé ou Pro (n° de TVA vérifié, société remplie toute seule), puis « Créer le client ». <b>Transporteur</b> : « Photographier les documents » ouvre l’appareil photo en rafale pour le CMR, l’ordre d’enlèvement ou la carte du chauffeur ; chaque page rejoint le dossier. Sur PC : « Photographier avec mon téléphone » envoie une notification sur votre téléphone, et le PC compte les pages au fur et à mesure.</li>
+ <li><b>Qui vient le reprendre ?</b> Propriétaire, mandataire, garage, assistance ou transporteur. Puis la pièce d'identité : soit « Lire la carte eID » (le client valide sur l'écran du comptoir), soit « Photographier la pièce ». <b>Sur PC</b> : « Prendre la photo avec mon téléphone » envoie une notification sur votre téléphone ; photographiez le recto puis le verso, les photos arrivent dans le dossier et le PC se met à jour tout seul. Puis « Envoyer à l’écran comptoir pour les coordonnées » : le client tape son adresse, son téléphone et son e-mail au comptoir. <b>Sur téléphone</b> : l’appareil photo s’ouvre directement (recto puis verso) et vous complétez les données sur le téléphone. La pièce est lue pour pré-remplir le nom et l’adresse. <b>La photo du titulaire</b> (lue sur la puce de la carte eID, ou découpée sur la photo du recto) s’affiche pour comparer avec la personne présente, et elle est rangée dans la fiche, en tête des documents. Choisissez Privé ou Pro (n° de TVA vérifié, société remplie toute seule), puis « Créer le client ». <b>Client déjà connu</b> : « Client existant », recherchez-le puis touchez-le ; pour un propriétaire ou un mandataire, la photo de la pièce reste exigée d'abord. <b>Pas de pièce d'identité</b> : « Pas de pièce : dérogation… » ; une fois la dérogation accordée, le client existant devient sélectionnable. <b>Transporteur</b> : « Photographier les documents » ouvre l’appareil photo en rafale pour le CMR, l’ordre d’enlèvement ou la carte du chauffeur ; chaque page rejoint le dossier. Sur PC : « Photographier avec mon téléphone » envoie une notification sur votre téléphone, et le PC compte les pages au fur et à mesure.</li>
  <li><b>Peut-il sortir ?</b> L'écran montre ce qui bloque : blocage police, levée de saisie, procédure de sortie accident. Une levée absente se photographie ou se scanne ici ; une levée temporaire permet la sortie vers un garagiste. Même quand tout est au vert, relisez l’écran et touchez « Suivant ».</li>
- <li><b>Qui paie quoi ?</b> (saisie ou rodéo repris par le client) Pour le dépannage, le gardiennage jusqu'à la levée et après la levée : Client, Parquet ou Frais de justice.</li>
+ <li><b>Qui paie quoi ?</b> (saisie ou rodéo repris par le client) Pour le dépannage, le gardiennage jusqu'à la levée et après la levée : Client, Parquet ou Frais de justice. Choisir « Frais de justice » met la levée à leur charge et garde le dossier de saisie ouvert : l'état de frais final (jusqu'à la date de levée) est préparé ensuite pour les Frais de justice, même si le client n'a rien à payer au comptoir.</li>
  <li><b>Montant et paiement.</b> « Confirmer, créer la facture et l'ouvrir » crée la facture et l'ouvre dans un nouvel onglet : encaissez-la là-bas, revenez et touchez « Vérifier le paiement ». Sans accès à la facturation, « Confirmer et ouvrir l'encaissement » ouvre l'encaissement chauffeur. Reprise par un garage ou une assistance : « à facturer ». <b>Paiement</b> : encaissement direct par défaut. La case « Paiement différé » laisse partir le véhicule avec une facture à payer à réception (créée en brouillon, sans dérogation) ; elle est retenue pour ce client et cochée d’office la fois suivante. <b>Groupes au nom d’un autre client</b> (par exemple le gardiennage facturé au propriétaire) : l’étape reste ouverte tant que leur facture n’est pas créée ; touchez « Créer la facture des autres clients » (brouillon, paiement à terme), même quand il n’y a rien à payer au comptoir. Sans accès à la facturation : soit le client présent paie tout par l’encaissement chauffeur (ces montants passent à son nom, il reçoit la facture à l’ouverture des bureaux), soit départ sans paiement par dérogation. <b>Ne pas facturer un groupe</b> (accès à la facturation) : sous la ligne, « Ne pas facturer ce groupe », motif obligatoire (noté au journal avec votre nom) ; le groupe passe « sans frais » et ne bloque plus la sortie. « Facturer à nouveau ce groupe » annule ce choix tant que la restitution est en cours. Sans accès à la facturation (chauffeur) : « Ne pas facturer ce groupe : dérogation… » ; un responsable valide avec son code et le groupe passe alors « sans frais ».</li>
  <li><b>Déjà facturé et encore ouvert.</b> Si une facture du dossier a été émise plus tôt et n’est pas encore soldée (facture partielle, autre groupe…), elle s’affiche dans un cadre orange avec son reste dû. Pour chacune : « Encaisser dans Odoo » puis « Revérifier », ou « Laisser ouverte : payée plus tard » (votre nom et l’heure sont notés, « Annuler ce choix » possible). Le véhicule ne sort pas tant que chaque montant n’a pas sa décision. Les factures d’une assistance ou d’un autre client sont affichées pour information, sans décision.</li>
  <li><b>Signature et photos</b> (facultatif) : signature du client, et « Ajouter des photos » en rafale pour l’état du véhicule, les dégâts ou tout autre document (sur PC : « Photographier avec mon téléphone »). Puis <b>« Sortir le véhicule du parc »</b>.</li>
  <li>La facture est créée en brouillon et s'ouvre dans la facturation : adaptez-la si besoin, validez-la et encaissez-la, puis « Vérifier le paiement ».</li>
  <li>Mal garée : une fois la facture payée, une copie de la facture acquittée part automatiquement au policier indiqué sur la fiche (depuis la boîte fourrière), s'il est connu avec son e-mail.</li>
  <li>Si l'assistance reprend le véhicule en relivraison, pas de restitution au comptoir : la sortie se fait par la relivraison (la levée reste obligatoire si le véhicule était saisi).</li>
+ <li><b>Facture faite directement dans la facturation, sans passer par « Restituer »</b> : VD Soft la retrouve tout seul (le véhicule est choisi sur la facture) et l'écrit sur la fiche, dans les remarques, avec la date, le client et le montant. <b>Mal garée payée</b> : le véhicule sort du parc automatiquement, à l'heure de la facture. <b>Toute autre source</b> (saisie, accident, AVP…) : le véhicule reste au parc, car une facture ne veut pas dire que le véhicule est parti (en saisie, le policier veut parfois voir la facture payée avant de lever la saisie) ; faites la sortie avec « Restituer le véhicule ». Ces véhicules facturés mais toujours au parc sont rappelés au bureau du jour pendant 7 jours.</li>
  </ol>
 </div>
 
@@ -546,6 +589,7 @@
  <li>Dans le cadre « 🚓 Pas de blocage police », touchez « 🚓 Ajouter le blocage » et notez le motif (par exemple « demandé par l'inspecteur X »)</li>
  <li>Le cadre devient orange : « Bloquée par la police ». La restitution demandera la vérification au commissariat</li>
  <li>Un AVP bloqué ne peut pas partir à la destruction : il n'apparaît plus dans la sortie AVP tant que le blocage n'est pas retiré</li>
+ <li>Dans le dossier (nouvel affichage), le même cadre est dans le bloc « Police » : « Ajouter un blocage » ; quand le véhicule est bloqué, un responsable voit « Lever le blocage » (motif facultatif, puis « Confirmer la levée »), les autres « Demander le déblocage ». Le bouton rouge « Blocage » de « Ce qu'il faut pour sortir » y mène directement.</li>
  </ol>
 </div>
 
@@ -685,7 +729,7 @@
  <li>Choisis le document (PDF ou photo) et/ou écris une note (ex : « reçu par mail du Parquet »)</li>
  <li>Clique sur « Annexer »</li>
  </ol>
- <div class="tip">💡 Une pastille verte « Réquisitoire reçu le … » s'affiche ensuite, et le document apparaît dans les Remarques de la fiche.</div>
+ <div class="tip">💡 Une pastille verte « Réquisitoire reçu le … » s'affiche ensuite, et le document apparaît dans les Remarques de la fiche. Le bouton « 👁 Voir le document » l'ouvre en grand sur la fiche, PDF ou photo, sans le télécharger. On le ferme avec ✕, et « Nouvel onglet » l'ouvre à part.</div>
 </div>
 
 <div class="function">
@@ -699,8 +743,10 @@
  <li>Joins un document <strong>OU</strong> écris un commentaire (ex : « Levée par téléphone »)</li>
  <li>Clique sur « Enregistrer la levée »</li>
  </ol>
- <div class="tip">💡 Effet sur le gardiennage : jusqu'à la date de levée = tarif Parquet/saisie ; les jours <strong>au-delà</strong> de la date de levée = 20 €/jour (« hors période saisie »). Le détail est visible dans l'estimation tarif en bas de la fiche.</div>
+ <div class="tip">💡 Effet sur le gardiennage : jusqu'à la date de levée = tarif Parquet/saisie ; les jours <strong>au-delà</strong> de la date de levée = 20 €/jour (« hors période saisie »). Le détail est visible dans l'estimation tarif en bas de la fiche. Dans la Vue dossier, la ligne du gardiennage l'écrit aussi : « régime saisie jusqu'au 30/11, puis hors saisie (20,00 €/nuit) ».</div>
+ <div class="tip">💡 Une pastille verte « Levée de saisie … — date : … » s'affiche ensuite. Le bouton « 👁 Voir le document » ouvre la levée en grand sur la fiche, PDF ou photo, comme pour le réquisitoire, qu'elle ait été jointe à la main ou rattachée depuis un mail. On la ferme avec ✕, et « Nouvel onglet » l'ouvre à part. Sans document, la pastille renvoie aux Remarques de la fiche.</div>
  <div class="warn">⚠️ Il faut un document <strong>ou</strong> un commentaire <strong>et</strong> une date pour que le blocage police soit retiré.</div>
+ <div class="tip">💡 Qui paie, en haut du dossier : une saisie judiciaire (ou une levée notée « frais de justice ») affiche <strong>FRAIS DE JUSTICE</strong>, rien à réclamer à la personne. Toute autre saisie (défaut d'assurance, PV en VE.86, motif non précisé) affiche <strong>PARQUET</strong> tant qu'il n'y a pas de levée : elle part sur l'état de frais au Parquet, sauf si le propriétaire se présente ; la tuile donne alors le montant à lui encaisser.</div>
 </div>
 
 <div class="function">
@@ -732,7 +778,8 @@
  <li>Pas d'état de frais sans le réquisitoire (PDF ou photo) sur la fiche, même si le Parquet le réclame : on lui répond qu'on l'attend.</li>
  <li>Le Parquet réclame un dossier de plus de six mois : s'il existe déjà un état de frais ou une facture, on le renvoie ; sinon on répond que nous sommes hors délai.</li>
  <li>Un état de frais déjà établi peut toujours être renvoyé (« Renvoyer » sur l'état de frais).</li>
- <li><b>Le bureau de taxation demande une correction</b> (mail « besoin d'une correction ») : la demande s'affiche sur l'état de frais dans l'écran Saisies. Le dossier a déjà été validé par le Parquet : on applique la correction demandée, sans la contester. Corrige la fiche ou l'état de frais, puis touche <b>Correction JustInvoice</b> sur l'état de frais. Écris en une phrase ce qui a été corrigé. La version corrigée part dans le même dossier JustInvoice (avec le réquisitoire si tu le choisis), et le dossier passe « Correction soumise ».</li>
+ <li><b>Le bureau de taxation demande une correction</b> (mail « besoin d'une correction ») : la demande s'affiche sur l'état de frais dans l'écran Saisies. Le dossier a déjà été validé par le Parquet : on applique la correction demandée, sans la contester. Corrige la fiche ou l'état de frais, puis touche <b>Correction JustInvoice</b> sur l'état de frais. Écris en une phrase ce qui a été corrigé. La version corrigée part dans le même dossier JustInvoice (avec le réquisitoire si tu le choisis), et le dossier passe « Correction soumise ». Si la taxation demande notre <b>numéro de compte</b> pour payer, on dépose la <b>facture</b> à la place de l'état de frais : elle porte l'IBAN.</li>
+ <li><b>Numéro de compte toujours visible</b> : chaque état de frais porte, sous le total, un encadré « Paiement » (IBAN, BIC, communication = n° de l'état de frais). Au dépôt sur JustInvoice, VD Soft refait l'état de frais avec ces coordonnées, même si le Parquet a signé une version plus ancienne ; la version signée part comme approbation.</li>
  </ul>
 </div>
 
@@ -772,6 +819,7 @@
 <div class="function">
  <h3><span class="num">128</span>Remise au Domaine (État)</h3>
  <p class="desc">Quand le propriétaire ne se met pas en ordre, la police décide de remettre le véhicule au Domaine (l'État). Il sera vendu aux enchères puis enlevé par un épaviste.</p>
+ <div class="tip">💡 L’écran Domaine (Fourrière → Sorties → Domaine) et la mise en vente des véhicules abandonnés s’ouvrent avec l’accès « Domaine et ventes », à cocher dans Utilisateurs. Sans cet accès, les boutons « Domaine » et « Mettre en vente » n’apparaissent pas sur les cartes du parc. La facture du trimestre reste réservée à Mobi.</div>
  <p class="label">Comment faire</p>
  <ol>
  <li>Fiche du véhicule → encadré « 🚔 Saisie » → bouton « 🏛 Domaine »</li>
@@ -1006,6 +1054,20 @@
 </div>
 
 <div class="function">
+ <h3><span class="num">145b</span>Mettre les espèces de la caisse fourrière dans le livre de caisse</h3>
+ <p class="desc">Chaque paiement en espèces encaissé au bureau de la fourrière doit entrer dans le livre de caisse. C'est Mobi qui le valide, pas Momo.</p>
+ <p class="label">Comment faire</p>
+ <ol>
+ <li>Bouton orange « Espèces » en bas à droite de l'écran, ou la fenêtre qui s'ouvre une fois par jour ouvrable</li>
+ <li>Section « Caisse fourrière » : un paiement par ligne (n°, facture, date, client, montant)</li>
+ <li>« Encoder dans la caisse » sur une ligne, ou « Tout encoder »</li>
+ <li>Tape ton code PIN VD Soft (4 chiffres) puis « Valider »</li>
+ <li>La ligne part dans le livre de caisse avec la mention « Validation Mobi du … » et disparaît de la liste</li>
+ </ol>
+ <div class="tip">💡 Seuls les paiements en espèces apparaissent (pas le Bancontact), à partir du 22/11/2026. Ceux d'avant ont été encodés à la main. Si un encodage échoue, la ligne reste à vérifier et le message s'affiche.</div>
+</div>
+
+<div class="function">
  <h3><span class="num">146</span>Auto-détection mission ouverte par plaque</h3>
  <p class="desc">Si une mission est ouverte pour cette plaque (en parc ou en cours), un bandeau vert te le signale.</p>
  <p class="label">Comment ça marche</p>
@@ -1092,6 +1154,23 @@
  </ol>
 </div>
 
+<h2 class="subsection">Dossier : les blocs communs</h2>
+<ul class="desc">
+<li><strong>Carte du véhicule</strong> : étiquette de zone, zone de police, policier, date d’entrée au parc et nuits ; quand le véhicule est sorti, « sorti du parc le … » s’ajoute dessous.</li>
+<li><strong>Intervention</strong> (dans la carte du véhicule) : date et heure de l’intervention, sous le véhicule ; touche-les pour les corriger.</li>
+<li><strong>Remarques</strong> (dans la carte du véhicule) : « ➕ Remarque » écrit une remarque sur la fiche de départ ; elle s’affiche dans l’encadré orange des remarques du bureau, en haut du dossier.</li>
+<li><strong>Ce qu’il faut pour sortir</strong> : chaque ligne rouge est un bouton qui ouvre ce qui la règle. « Paiement » → la restitution pour encaisser ; « Blocage police » → la restitution pour demander le déblocage à un responsable ; « Levée de saisie » → le formulaire de levée s’ouvre dans le bloc Police et saisie ; « Contrôle de sortie » → son bloc ; « Scénario Siabis » → l’intervention, plus bas.</li>
+<li><strong>Paiement (à droite du véhicule)</strong> : « NON PAYÉ » = à encaisser auprès du client ; « À FACTURER » = un garage payeur (Car Avenue, EBAC, Centracar…) recevra la facture, rien à encaisser sur place et pas de paiement exigé pour sortir ; « ASSISTANCE » = pris en charge par l’assistance. Quand une assistance a repris un appel police, une tuile « PRISE EN CHARGE » dit qui paie quoi, intervention par intervention (A, B…) : le contrat et ses références, « Couvert » ou non, le plafond, et un avertissement si l’estimation dépasse ce plafond (AXA : on facture quand même, sans demander d’accord). L’assistance ne paie que ses interventions : un gardiennage facturé au propriétaire reste dû par lui, la case passe alors en « NON PAYÉ » avec ce montant et il faut l’encaisser avant la sortie. Dès que la facture est validée dans l’ERP, la case montre son numéro : « NON PAYÉ » avec le reste de la facture (les frais retirés de la facture ne comptent plus), puis « PAYÉ » avec le montant réglé. Le paiement est relu dans l’ERP à chaque ouverture du dossier : une facture acquittée débloque la sortie tout de suite. Sous cette case, une tuile « FACTURE » donne le numéro, la date, le client, les lignes de la facture, le total HTVA et TVAC, « Payée » ou le reste à payer, et le bouton « Ouvrir dans Odoo ».</li>
+<li><strong>Au parc</strong> : « Transférer de zone » et « Imprimer l’étiquette » côte à côte, puis les cases « Pas de gardiennage » et « Relivraison en attente » (elles changent la fiche directement). « Pas de gardiennage » montre et change le gardiennage en cours, celui que la facturation compte : ce que vous voyez coché est ce qui sera (ou ne sera pas) facturé. Chaque coche ou décoche est notée dans l’historique avec son auteur. Dans « Facturer », un gardiennage en cours qui n’est pas proposé affiche sa raison en rouge (par exemple « pas de gardiennage (case cochée) »). Ce bloc n’apparaît que tant que le véhicule est au parc : hors du parc ou une fois sorti, il disparaît.</li>
+<li><strong>Abandon et vente</strong> : seulement pour un véhicule au parc ; un abandon déjà fait reste affiché.</li>
+<li><strong>Visiteurs</strong> : seulement pour un véhicule au parc.</li>
+<li><strong>Police et saisie</strong> : zone de police, policier, n° de PV (modifiable, enregistré tout seul), puis réquisitoire, levée et Domaine dans le même bloc.</li>
+<li><strong>Contacts, appels et interactions</strong> : les contacts du dossier, les notes et visites, puis les appels, dans un seul bloc. Chaque note ajoutée ici entre aussi dans l’historique du dossier, avec son auteur. Les mails reçus ou envoyés par info@, administration@ et fourriere@ qui citent la plaque, le n° de dossier de l’assistance ou le n° de PV s’y ajoutent tout seuls (« E-mail », avec l’objet : touche-le pour ouvrir le mail, et ce qui l’a fait reconnaître). Les avis automatiques des assistances, leurs paiements et relevés, et nos messages internes ne sont pas repris ; rien n’est déplacé dans la boîte.</li>
+<li><strong>Adresse de relivraison</strong> (dans la carte du véhicule) : dès qu’une vraie adresse est enregistrée sur un véhicule au parc, il passe en zone K et l’étiquette de relivraison s’imprime ; si l’adresse est un de nos dépôts, il passe en K1 « en attente d’adresse », sans étiquette.</li>
+</ul>
+<h2 class="subsection">Dossier : où est la clé</h2>
+<p class="desc">Dans la carte du véhicule, en haut du dossier, sous l’étiquette de zone : l’emplacement de la clé (🚗 Dans le véhicule, 🏢 Bureau Rent A Car et son crochet, 📦 Digibox Rent A Car ou Dépannage, 🚫 Pas de clé). Si personne ne l’a indiqué (par exemple une saisie police créée sans passage du chauffeur), « 🔑 Clé non renseignée » s’affiche en orange et le bloc « Au parc » propose les choix : touche le bon, c’est enregistré sur la fiche.</p>
+<p class="desc"><strong>Clés à récupérer en digibox</strong> (écran « Véhicules arrivés au parc ») : une seule carte par véhicule, même si le dossier a une fiche de relivraison ou de gardiennage. Quand tu ranges la clé (crochet, bureau, dans le véhicule), l’emplacement est mis à jour sur toutes les fiches du dossier. Quand le véhicule quitte le parc (relivraison terminée, restitution, sortie), sa carte disparaît d’elle-même : la clé est partie avec lui.</p>
 <h2 class="subsection">E2-bis. Garantie de paiement d’une assistance</h2>
 <div class="function">
  <h3><span class="num">150c</span>Garantie reçue par mail (Allianz)</h3>
@@ -1183,6 +1262,7 @@
 
 <hr style="border: none; border-top: 1pt solid #d1d5db; margin: 24pt 0 12pt 0;">
 
+<div class="tip">💶 <strong>Prison du parc</strong> : « À encaisser » apparaît aussi pour les véhicules que le propriétaire paie lui-même (accident police, mal garée, AVP, saisie levée à charge du client) quand rien n'est encore payé ni facturé ; le montant exact se lit dans le dossier (« À encaisser · voir le dossier »). Un dossier de saisie dont la facture client est réglée affiche « PAYÉ ». En zone T (chez le garagiste), plus de compteur de nuits. L'écran Actions annonce le même nombre « au parc » que la Prison, les véhicules en sortie ou introuvables à part.</div>
 <div style="text-align: center; font-size: 9pt; color: #9ca3af; padding: 8pt;">
  <p style="margin: 0;">Mode d'emploi VD Soft — Profils Fourrière & Facturation · Version du 22/10/2026</p>
  <p style="margin: 4pt 0 0 0;">En cas de bug ou suggestion, contacte un admin.</p>

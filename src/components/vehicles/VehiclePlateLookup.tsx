@@ -231,7 +231,7 @@ export default function VehiclePlateLookup({
         {/* Body */}
         <div className="p-5 space-y-3">
           {status === 'loading' && (
-            <p className="text-ink-muted text-sm text-center py-6">⏳ Recherche dans Odoo…</p>
+            <p className="text-ink-muted text-sm text-center py-6">⏳ Recherche dans l’ERP…</p>
           )}
 
           {status === 'error' && (
@@ -271,7 +271,7 @@ export default function VehiclePlateLookup({
               {includedArchived && (
                 <p className="text-ink-muted text-xs flex items-center gap-1.5">
                   <span>⚠</span>
-                  <span>Inclut les véhicules archivés côté Odoo</span>
+                  <span>Inclut les véhicules archivés</span>
                 </p>
               )}
               {vehicles.map(v => (

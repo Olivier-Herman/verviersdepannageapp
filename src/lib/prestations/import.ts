@@ -44,9 +44,22 @@ async function autoFillFromSheet(sb: any, personnelId: string, w: any): Promise<
   if (Object.keys(patch).length) { try { await sb.from('personnel').update(patch).eq('id', personnelId) } catch {} }
 }
 
+/** Reprise à partir du dernier mois présent dans l'app (Olivier 03/12/2026 : import oublié de septembre à novembre,
+ *  le bouton ne lisait que le dernier mail). La feuille du mois P arrive avec le mail du mois P-1 : on relit donc
+ *  depuis ce mail-là (déjà importé, rien n'est écrasé) et tous les suivants. Jamais plus tard que le mois précédent. */
+async function repriseFrom(sb: any): Promise<string> {
+  const def = defaultFrom()
+  const { data } = await sb.from('prestation_sheets').select('period').order('period', { ascending: false }).limit(1)
+  const last = String((data as any[])?.[0]?.period || '')
+  if (!/^\d{4}-\d{2}$/.test(last)) return def
+  const d = new Date(`${last}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1)
+  const p = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+  return p < def ? p : def
+}
+
 export async function importPrestations(from?: string) {
   const sb = createAdminClient()
-  const mails = await fetchPayslipMails(from || defaultFrom())
+  const mails = await fetchPayslipMails(from || await repriseFrom(sb))
   const { data: pers } = await sb.from('personnel').select('id, name_key, matricule, company_code')
 
   const results: any[] = []

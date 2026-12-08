@@ -80,6 +80,8 @@ export async function PATCH(
     // Olivier 2026-06-22 : coords de l'adresse de relivraison (géocodées côté
     // navigateur par le dispatch) → tri par tournée de l'onglet À Relivrer.
     'redelivery_lat', 'redelivery_lng',
+    // Olivier 18/11/2026 : assistance qui reprend la relivraison, gardée avec l'adresse.
+    'redelivery_source', 'redelivery_driver_comments', 'redelivery_imposed_htva',
     'depot_depart_id', 'depot_depart_locked',
     'extra_addresses',
     'amount_guaranteed', 'amount_to_collect', 'amount_currency', 'special_tarif_htva',
@@ -110,6 +112,8 @@ export async function PATCH(
     'snc_scenario', 'snc_requires_balisage', 'snc_remorque', 'snc_supplements',
     // Olivier 2026-06-14 : bloc police éditable depuis la fiche dispatch.
     'police_zone', 'officer_name', 'officer_partner_id',
+    // Olivier 30/11/2026 : n° de PV modifiable dans le bloc Police du dossier revu.
+    'police_pv_number',
     // Olivier 2026-06-18 : clés (emplacement chauffeur + crochet boîte saisie bureau).
     'key_location', 'saisie_key_hook',
     // Olivier 2026-07-14 : date de réouverture d'un garage fermé (éditable dispatch).
@@ -126,7 +130,7 @@ export async function PATCH(
   // On charge l etat actuel pour comparer (source avant change + verrou tarifaire).
   const { data: before } = await supabase
     .from('incoming_missions')
-    .select('redelivery_address, status, source, external_id, snc_scenario, mission_type, incident_type, amount_to_collect, amount_to_collect_manual, amount_guaranteed, special_tarif_htva, incident_lat, incident_lng, incident_address, incident_city, incident_country, incident_borne_km, incident_sens, incident_at, destination_lat, destination_lng, destination_name, destination_address, destination_borne_km, destination_sens, redelivery_address, redelivery_lat, redelivery_lng, depot_depart_id, depot_depart_locked, snc_requires_balisage, snc_remorque, snc_supplements, intervention_date, parked_at, delivering_at, received_at, extra_addresses, billed_to_id, billed_to_name, vehicle_plate, tariff_locked, transport_vehicle_category, transport_price_per_km_htva')
+    .select('redelivery_address, status, source, external_id, snc_scenario, mission_type, incident_type, amount_to_collect, amount_to_collect_manual, amount_guaranteed, special_tarif_htva, incident_lat, incident_lng, incident_address, incident_city, incident_country, incident_borne_km, incident_sens, incident_at, destination_lat, destination_lng, destination_name, destination_address, destination_borne_km, destination_sens, redelivery_address, redelivery_lat, redelivery_lng, depot_depart_id, depot_depart_locked, snc_requires_balisage, snc_remorque, snc_supplements, intervention_date, parked_at, delivering_at, received_at, extra_addresses, billed_to_id, billed_to_name, vehicle_plate, tariff_locked, transport_vehicle_category, transport_price_per_km_htva, awaiting_payment, payment_amount, client_name, client_phone, parc_zone_key, vehicle_vin, vehicle_brand, vehicle_model, dossier_number, assigned_to')
     .eq('id', params.id)
     .maybeSingle()
 
@@ -376,7 +380,9 @@ export async function PATCH(
   // #10069724) restait faux.
   {
     const VEHICLE_FIELDS = ['vehicle_plate', 'vehicle_brand', 'vehicle_model', 'vehicle_vin', 'vehicle_color', 'vehicle_class', 'vehicle_fuel', 'vehicle_gearbox', 'vehicle_mileage']
-    const changed = Object.fromEntries(VEHICLE_FIELDS.filter(k => k in updates).map(k => [k, updates[k]]))
+    // Un champ VIDE du volet n'efface jamais la fiche racine (le volet n'a pas de châssis : la mise en épave de la Doblo
+    // 1WGX587 depuis le volet a effacé son châssis, 30/11/2026).
+    const changed = Object.fromEntries(VEHICLE_FIELDS.filter(k => k in updates && updates[k] != null && String(updates[k]).trim() !== '').map(k => [k, updates[k]]))
     if ((data as any)?.dossier_leg && (data as any)?.parent_mission_id && Object.keys(changed).length) {
       const rootId = (data as any).parent_mission_id as string
       const { error: pErr } = await supabase.from('incoming_missions').update({ ...changed, updated_at: new Date().toISOString() }).eq('id', rootId)
@@ -387,6 +393,31 @@ export async function PATCH(
           metadata: { from_leg: params.id, ...changed },
         }).then(() => {}, () => {})
       }
+    }
+  }
+
+  // Qui a changé quoi sur la fiche (Olivier 01/12/2026, 1WDU335 : une adresse de relivraison saisie puis effacée
+  // sans aucune trace de l'auteur). Champs qui pèsent sur le dossier : ancienne → nouvelle valeur, avec l'auteur.
+  {
+    const SUIVIS: Record<string, string> = {
+      redelivery_address: 'Adresse de relivraison', destination_address: 'Destination', incident_address: 'Lieu d’intervention',
+      vehicle_plate: 'Plaque', vehicle_vin: 'Châssis', vehicle_brand: 'Marque', vehicle_model: 'Modèle',
+      client_name: 'Client', client_phone: 'Téléphone client', billed_to_name: 'Facturé à', parc_zone_key: 'Zone du parc',
+      status: 'Statut', mission_type: 'Type', dossier_number: 'N° de dossier', external_id: 'N° externe',
+      amount_to_collect: 'Montant à encaisser', special_tarif_htva: 'Tarif spécial', assigned_to: 'Chauffeur',
+      storage_waived: 'Pas de gardiennage', redelivery_wait: 'Relivraison en attente',
+    }
+    const norm = (v: unknown) => (v === true ? 'oui' : v === false ? 'non' : v == null ? '' : String(v).trim())
+    const changes = Object.keys(SUIVIS).filter(k => k in updates && norm((before as any)?.[k]) !== norm(updates[k]))
+      .map(k => ({ champ: k, libelle: SUIVIS[k], avant: (before as any)?.[k] ?? null, apres: updates[k] ?? null }))
+    if (changes.length) {
+      const qui = (session.user as any)?.name || (session.user as any)?.email || 'inconnu'
+      const court = (v: unknown) => { const t = norm(v); return t ? `« ${t.slice(0, 80)} »` : '(vide)' }
+      await supabase.from('mission_logs').insert({
+        mission_id: params.id, actor_id: (session.user as any)?.id || null, action: 'fields_changed',
+        notes: `Modifié par ${qui} : ${changes.map(c => `${c.libelle} ${court(c.avant)} → ${court(c.apres)}`).join(' ; ')}`.slice(0, 1500),
+        metadata: { changes, actor: (session.user as any)?.email || null },
+      }).then(() => {}, () => {})
     }
   }
 
@@ -424,12 +455,30 @@ export async function PATCH(
     })
   }
 
+  // Paiement immédiat levé quand le dispatch change la source (Olivier 30/11/2026, 10240330 : appel privé créé par le
+  // chauffeur, passé en garage Car Avenue, « Franck a toujours mission en attente de paiement »). Une mission créée en
+  // « paiement sur place » (appel privé, Siabis non couvert, mal garée payée) ne bloque plus le chauffeur dès que sa
+  // source change : le payeur est alors décidé par le dispatch. Rien n'est levé si un encaissement a déjà commencé.
+  if (before?.awaiting_payment && before?.source && 'source' in updates && updates.source !== before.source && !Number(before.payment_amount || 0)) {
+    const { error: apErr } = await supabase.from('incoming_missions').update({ awaiting_payment: false, updated_at: new Date().toISOString() }).eq('id', params.id).eq('awaiting_payment', true)
+    if (!apErr) await supabase.from('mission_logs').insert({
+      mission_id: params.id, action: 'paiement_immediat_leve',
+      notes: `Paiement sur place levé : source changée (${before.source} → ${updates.source}), le chauffeur n'encaisse plus`,
+      metadata: { from_source: before.source, to_source: updates.source, actor: (session.user as any)?.email || null },
+    })
+  }
+
   // Olivier 2026-05-28 : auto-conversion REM -> REM+REL si on vient de saisir
   // une adresse de relivraison sur une mission parquee + REM + source eligible.
   // (Le mecanisme se declenche au update : pas besoin de bouton manuel pour la
   // plupart des cas, il suffit de saisir l adresse.)
+  // Seulement pour une VRAIE adresse de relivraison (Olivier 02/12/2026, 2HUE579 : la destination corrigée en « Rue Lefin
+  // 12, 4860 Pepinster » — notre dépôt, la destination normale d'un remorquage police — avait converti la fiche en
+  // REM+REL avec une relivraison vide). Ni vide, ni « à définir », ni un de nos dépôts.
+  const { isRealRedelivery } = await import('@/lib/parc/relivraison-zone')
+  const adresseSaisie = 'redelivery_address' in body ? (data as any).redelivery_address : ('destination_address' in body ? data.destination_address : null)
   const justGotAddress = ('destination_address' in body || 'redelivery_address' in body)
-    && !!(data.destination_address || (data as any).redelivery_address)
+    && await isRealRedelivery(supabase as any, adresseSaisie)
   if (
     justGotAddress
     && data.status === 'parked'
@@ -442,8 +491,8 @@ export async function PATCH(
       .eq('id', params.id)
     await supabase.from('mission_logs').insert({
       mission_id: params.id,
-      action:     'auto_convert_to_rem_rel',
-      notes:      `Conversion auto REM -> REM+REL apres saisie adresse de relivraison`,
+      action:     'auto_convert_to_rem_rel', actor_id: (session.user as any)?.id || null,
+      notes:      `Conversion auto REM -> REM+REL apres saisie adresse de relivraison (« ${String(adresseSaisie ?? '').slice(0, 80)} »)`,
       metadata:   { trigger: 'address_set', previous_type: data.mission_type },
     })
     ;(data as any).mission_type = 'REM+REL'

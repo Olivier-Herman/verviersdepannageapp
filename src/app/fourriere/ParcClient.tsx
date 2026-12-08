@@ -60,7 +60,7 @@ const FAMILY: { key: string; label: string; test: (s: string) => boolean }[] = [
   { key: 'legacy',     label: 'Legacy',     test: s => /^legacy/.test(s) },
 ]
 const familyOf = (s: string | null) => FAMILY.find(f => f.test(String(s || '').toLowerCase()))?.key || 'autre'
-const SOURCE_LABEL: Record<string, string> = { police_saisie: 'Saisie', police_accident: 'Accident', police_avp: 'AVP', police_snc: 'Siabis non couvert', sia_couvert: 'Siabis couvert', police_mg: 'Mal garée', police_mal_garee: 'Mal garée', police_rodeo: 'Rodéo', legacy_odoo: 'Legacy Odoo', legacy_towsoft_migration: 'Legacy TowSoft', gardiennage: 'Gardiennage', fourriere_parc: 'Parc' }
+const SOURCE_LABEL: Record<string, string> = { police_saisie: 'Saisie', police_accident: 'Accident', police_avp: 'AVP', police_snc: 'Siabis non couvert', sia_couvert: 'Siabis couvert', police_mg: 'Mal garée', police_mal_garee: 'Mal garée', police_rodeo: 'Rodéo', legacy_odoo: 'Migration', legacy_towsoft_migration: 'Legacy TowSoft', gardiennage: 'Gardiennage', fourriere_parc: 'Parc' }
 const srcLabel = (s: string | null) => SOURCE_LABEL[String(s || '')] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : '—')
 
 // ── Lecture d'un véhicule ────────────────────────────────────────────────────
@@ -105,19 +105,25 @@ export function readVehicle(v: V, opts: { zonesSeules?: boolean } = {}): Reading
     if (fam === 'accident') return { ...base, who: 'nous', headline: `Accident en transit depuis ${v.nights} j — à traiter : relivraison ou zone A`, detail: `${v.client_name ? `${v.client_name} · ` : ''}${v.redelivery_address ? `adresse de relivraison : ${v.redelivery_address}` : 'pas encore d\'adresse de relivraison'}. Programme la relivraison, ou place-le en zone A s'il reste.`, primary: { label: 'Traiter', kind: 'link', href: `/dispatch/dossier/${v.id}`, tone: 'brand' } }
     if (!legacy) return { ...base, who: 'nous', headline: `${srcLabel(v.source)} en Transit — à placer dans sa zone`, detail: 'Transit est la zone de transit accident ; ce véhicule attend une vraie place.', primary: { label: 'Placer', kind: 'place', href: '/fourriere/plan', tone: 'brand' } }
   }
-  if (opts.zonesSeules && v.zone_waiting) return { ...base, who: 'nous', headline: `En ${v.zone_label || v.zone} (zone d'attente) depuis ${v.nights} j — à ranger`, detail: 'Déplace-le dans sa zone.', primary: { label: 'Changer de zone', kind: 'zone', tone: 'brand' } }
+  if (opts.zonesSeules && v.zone_waiting) {
+    const z = String(v.zone || '').toUpperCase()
+    const detail = z === 'K' ? 'Pas d\'adresse de relivraison : sa place est en K1 (en attente d\'adresse), ou renseigne l\'adresse.'
+      : z === 'K1' ? 'L\'adresse de relivraison est connue : sa place est en K (relivraison).'
+      : 'Déplace-le dans sa zone.'
+    return { ...base, who: 'nous', headline: `En ${v.zone_label || v.zone} (zone d'attente) depuis ${v.nights} j — à ranger`, detail, primary: { label: 'Changer de zone', kind: 'zone', tone: 'brand' } }
+  }
   if (legacy) return { ...base, who: 'nous', headline: 'Fiche d\'avant VD Soft — à qualifier', detail: `Entré le ${fmtY(v.entered_at)} (${v.nights} nuits). Saisie, AVP, épave, ou déjà sorti ? Le choix se fait sur la fiche (source), le véhicule entre alors dans son circuit.`, primary: { label: 'Qualifier', kind: 'qualify', href: `/dispatch/${v.id}`, tone: 'brand' } }
   if (v.destruction) return { ...base, who: 'nous', headline: `Dossier de destruction ${v.destruction.status ? `· ${v.destruction.status}` : 'ouvert'}`, detail: 'Présentation, frais à la date de présentation, épaviste.', primary: { label: 'Ouvrir le dossier', kind: 'destruction', href: '/fourriere/destruction/dossiers', tone: 'ghost' } }
   if (opts.zonesSeules && v.domaine_remise_date && v.domaine_hors_zone) return { ...base, who: 'nous', headline: `Remis au Domaine le ${fmtY(v.domaine_remise_date)} — à mettre en zone ${v.zone_domaine || 'Domaine'}`, detail: 'Tous les véhicules remis se regroupent dans la zone Domaine. Écran Domaine › Remises : tous d\'un coup.', primary: { label: 'Changer de zone', kind: 'zone', tone: 'brand' } }
-  if (v.domaine_remise_date) return { ...base, who: 'eux', headline: `Remis au Domaine le ${fmtY(v.domaine_remise_date)} — enlèvement attendu`, detail: v.domaine_enlevement_date ? `Enlèvement prévu le ${fmtY(v.domaine_enlevement_date)}.` : 'Date d\'enlèvement pas encore connue.', primary: { label: 'Domaine', kind: 'link', href: '/fourriere/domaine', tone: 'ghost' } }
+  if (v.domaine_remise_date) return { ...base, who: 'eux', headline: `Remis au Domaine le ${fmtY(v.domaine_remise_date)} — enlèvement attendu`, detail: v.domaine_enlevement_date ? `Enlèvement prévu le ${fmtY(v.domaine_enlevement_date)}.` : 'Date d\'enlèvement pas encore connue.', primary: { label: 'Domaine', kind: 'link', href: '/fourriere/sorties?onglet=domaine', tone: 'ghost' } }
   if (v.redelivery) return { ...base, who: 'veille', headline: `Relivraison programmée${v.redelivery.at ? ` le ${fmtY(v.redelivery.at)}` : ''}`, detail: v.redelivery_address ? `Vers ${v.redelivery_address}.` : undefined }
-  if (v.abandon_at && !saisie) return { ...base, who: 'nous', headline: `Abandon signé le ${fmtY(v.abandon_at)} — épave ou vente ?`, detail: 'Le véhicule est à nous : destruction (dossier) ou mise en vente sur le site.', primary: { label: 'Mettre en vente', kind: 'sell', href: '/admin/ventes', tone: 'ghost' } }
+  if (v.abandon_at && !saisie) return { ...base, who: 'nous', headline: `Abandon signé le ${fmtY(v.abandon_at)} — épave ou vente ?`, detail: 'Le véhicule est à nous : destruction (dossier) ou mise en vente sur le site.', primary: { label: 'Mettre en vente', kind: 'sell', href: '/fourriere/sorties?onglet=ventes', tone: 'ghost' } }
   if (saisie) {
     if (!v.requisitoire_ok) {
-      if (!v.officer_partner_id) return { ...base, who: 'nous', headline: 'Réquisitoire manquant — policier non identifié', detail: `${v.nights} nuits de gardiennage bloquées${v.officer_name ? ` · nom relevé : « ${v.officer_name} »` : ''}. Lie le policier (contact Odoo) ; le robot le relance ensuite, ou il se l'attribue via son portail.`, primary: { label: 'Identifier le policier', kind: 'officer', tone: 'brand' } }
+      if (!v.officer_partner_id) return { ...base, who: 'nous', headline: 'Réquisitoire manquant — policier non identifié', detail: `${v.nights} nuits de gardiennage bloquées${v.officer_name ? ` · nom relevé : « ${v.officer_name} »` : ''}. Lie le policier (contact de l’ERP) ; le robot le relance ensuite, ou il se l'attribue via son portail.`, primary: { label: 'Identifier le policier', kind: 'officer', tone: 'brand' } }
       return { ...base, who: 'eux', headline: `Réquisitoire réclamé à ${v.officer_name || 'la police'}${v.requisitoire_reminders ? ` · ${v.requisitoire_reminders} rappel${v.requisitoire_reminders > 1 ? 's' : ''}` : ''}`, detail: `${v.requisitoire_last_reminder_at ? `Dernier rappel le ${fmtY(v.requisitoire_last_reminder_at)} · ` : ''}portail policier + rappel automatique à 7 j${v.requisitoire_stop ? ' (rappels stoppés)' : ''}.`, primary: { label: 'Relancer', kind: 'relance', tone: 'ghost' } }
     }
-    if (leveeFJ || leveeClient) return { ...base, who: 'eux', headline: `Levée le ${fmtY(v.levee_date)} — restitution attendue`, detail: `${leveeFJ ? 'Frais de justice : états de frais au Parquet jusqu\'à la levée. ' : ''}Depuis, ${v.storage_note} à charge du client (${eur(v.storage_htva)} HTVA à ce jour). À la restitution : facture, paiement dans Odoo, clés contre paiement.`, primary: { label: 'Restituer', kind: 'restitute', href: `/qr/mission/${v.id}`, tone: 'ghost' } }
+    if (leveeFJ || leveeClient) return { ...base, who: 'eux', headline: `Levée le ${fmtY(v.levee_date)} — restitution attendue`, detail: `${leveeFJ ? 'Frais de justice : états de frais au Parquet jusqu\'à la levée. ' : ''}Depuis, ${v.storage_note} à charge du client (${eur(v.storage_htva)} HTVA à ce jour). À la restitution : facture, paiement dans l’ERP, clés contre paiement.`, primary: { label: 'Restituer', kind: 'restitute', href: `/qr/mission/${v.id}`, tone: 'ghost' } }
     if (v.parquet?.paused) return { ...base, who: 'veille', headline: 'Dossier Parquet en pause', detail: 'Le robot n\'établit rien tant qu\'il est en pause (États de frais).' }
     return { ...base, who: 'robot', headline: `Saisie — états de frais au Parquet${v.parquet?.ef_number ? ` (${v.parquet.ef_number}, ${v.parquet.state.replace('_', ' ')})` : v.parquet ? ' (dossier ouvert)' : ' (dossier à venir)'}`, detail: `${v.nights} nuits · le robot établit et envoie seul ; suivi dans Facturation → États de frais.` }
   }
@@ -134,10 +140,10 @@ export function readVehicle(v: V, opts: { zonesSeules?: boolean } = {}): Reading
 // Bande de couleur à gauche de la carte (habillage, préversion ma_journee) : qui a la main.
 const BAND: Record<Who, string> = { nous: 'border-l-amber-500', robot: 'border-l-violet-500', eux: 'border-l-sky-500', veille: 'border-l-slate-300' }
 const WHO: Record<Who, { label: string; cls: string; dot: string }> = {
-  nous:   { label: 'À nous',   cls: 'bg-amber-50 border-amber-300 text-amber-900',   dot: 'bg-amber-500' },
-  robot:  { label: 'Robot',    cls: 'bg-violet-50 border-violet-300 text-violet-900', dot: 'bg-violet-500' },
-  eux:    { label: 'Chez eux', cls: 'bg-sky-50 border-sky-300 text-sky-900',         dot: 'bg-sky-500' },
-  veille: { label: 'En veille', cls: 'bg-slate-50 border-slate-200 text-slate-700',  dot: 'bg-slate-400' },
+  nous:   { label: 'À nous',   cls: 'bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-500/10 dark:border-amber-500/40 dark:text-amber-200',   dot: 'bg-amber-500' },
+  robot:  { label: 'Robot',    cls: 'bg-violet-50 border-violet-300 text-violet-900 dark:bg-violet-500/10 dark:border-violet-500/40 dark:text-violet-200', dot: 'bg-violet-500' },
+  eux:    { label: 'Chez eux', cls: 'bg-sky-50 border-sky-300 text-sky-900 dark:bg-sky-500/10 dark:border-sky-500/40 dark:text-sky-200',         dot: 'bg-sky-500' },
+  veille: { label: 'En veille', cls: 'bg-slate-50 border-slate-200 text-slate-700 dark:bg-surface-2 dark:border-default dark:text-ink-secondary',  dot: 'bg-slate-400' },
 }
 const TONE = { brand: 'bg-brand hover:bg-brand-hover text-white', ghost: 'bg-surface hover:bg-surface-hover border text-ink', sky: 'bg-sky-600 hover:bg-sky-700 text-white' }
 const STEP: Record<StepState, { dot: string; text: string }> = {
@@ -169,6 +175,11 @@ function Timeline({ steps }: { steps: Step[] }) {
 type Filter = 'all' | Who
 export default function ParcClient({ userRole, userName, userEmail, userModules, journee = false }: { userRole: string; userName: string; userEmail?: string | null; userModules: string[]; journee?: boolean }) {
   const [rows, setRows] = useState<V[]>([])
+  // Un bouton ne s'affiche que si sa page s'ouvre pour la personne (Olivier 29/11/2026) :
+  // Domaine = superadmin ou accès « Domaine et ventes » ; mise en vente = admin, ou accès ventes, facturation, Domaine et ventes.
+  const peutDomaine = userRole === 'superadmin' || userModules.includes('domaine')
+  const peutVendre  = ['admin', 'superadmin'].includes(userRole) || ['ventes', 'facturation', 'domaine'].some(m => userModules.includes(m))
+  const boutonPermis = (p: Reading['primary']) => !p ? p : (p.href?.includes('onglet=domaine') && !peutDomaine) || (p.kind === 'sell' && !peutVendre) ? undefined : p
   const [zones, setZones] = useState<{ key: string; label: string; waiting?: boolean }[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<Filter>('nous')
@@ -244,7 +255,7 @@ export default function ParcClient({ userRole, userName, userEmail, userModules,
     catch (e: any) { setMsg(`⚠ ${e.message}`) } finally { setBusy(null) }
   }
   const primary = (v: V, r: Reading) => {
-    const p = r.primary; if (!p) return
+    const p = boutonPermis(r.primary); if (!p) return
     if (p.kind === 'officer') { setOfficerFor(officerFor === v.id ? null : v.id); setOfficerName(v.officer_name || '') }
     else if (p.kind === 'relance') relance(v)
     else if (p.kind === 'fiche') setFiche(v.id)
@@ -266,7 +277,8 @@ export default function ParcClient({ userRole, userName, userEmail, userModules,
         <div className={journee ? 'rounded-3xl text-white shadow-md p-5 lg:p-7 flex items-end justify-between flex-wrap gap-4 bg-[radial-gradient(120%_160%_at_100%_0%,#0f5953_0%,#10181a_62%)]' : 'flex items-end justify-between flex-wrap gap-3'}>
           <div>
             <h1 className={journee ? 'text-2xl lg:text-3xl font-extrabold tracking-tight' : 'text-ink text-2xl font-bold leading-tight'}>{journee ? 'Parc' : '🚓 Parc'}</h1>
-            <p className={journee ? 'text-white/75 text-sm mt-1 [&_b]:text-white' : 'text-ink-muted text-sm mt-0.5'}><b className="text-ink">{rows.length}</b> véhicules · <b className="text-ink">{counts.nous || 0}</b> nous attend{(counts.nous || 0) > 1 ? 'ent' : ''}{counts.eux ? ` · ${counts.eux} chez eux` : ''}{counts.robot ? ` · ${counts.robot} au robot` : ''}{over60 ? ` · ${over60} depuis plus de 60 j` : ''}</p>
+            <p className={journee ? 'text-white/75 text-sm mt-1 [&_b]:text-white' : 'text-ink-muted text-sm mt-0.5'}>{/* Même chiffre que la Prison (véhicules au parc) ; ceux en route pour la sortie, introuvables ou en attente de paiement à part (30/11/2026). */}
+              {(() => { const au = rows.filter(r => r.status === 'parked').length, autres = rows.length - au; return <><b className="text-ink">{au}</b> au parc{autres ? ` (+ ${autres} en sortie ou introuvable${autres > 1 ? 's' : ''})` : ''} · </> })()}<b className="text-ink">{counts.nous || 0}</b> nous attend{(counts.nous || 0) > 1 ? 'ent' : ''}{counts.eux ? ` · ${counts.eux} chez eux` : ''}{counts.robot ? ` · ${counts.robot} au robot` : ''}{over60 ? ` · ${over60} depuis plus de 60 j` : ''}</p>
           </div>
           <div className={journee ? 'flex items-center gap-2 w-full sm:w-auto' : 'flex items-center gap-2'}>
             <div className={journee ? 'relative flex-1 min-w-0' : 'relative'}>
@@ -328,7 +340,7 @@ export default function ParcClient({ userRole, userName, userEmail, userModules,
           : visible.length === 0 ? (
             <div className="bg-surface border rounded-2xl p-10 text-center text-ink-muted"><p className="text-4xl mb-2">{filter === 'nous' ? '🎉' : '🚓'}</p><p className="font-medium text-ink">{q ? 'Aucun véhicule au parc pour cette recherche' : filter === 'nous' ? 'Rien ne nous attend' : 'Aucun véhicule ici'}</p>{journee && q && <Link href={`/fourriere/recherche?q=${encodeURIComponent(q)}`} className="inline-flex items-center mt-3 min-h-[44px] px-4 rounded-xl bg-brand text-white text-sm font-bold">Chercher aussi dans les véhicules sortis</Link>}</div>
           ) : visible.map(v => {
-            const r = readings.get(v.id)!; const who = WHO[r.who]; const isOpen = open.has(v.id); const p = r.primary
+            const r = readings.get(v.id)!; const who = WHO[r.who]; const isOpen = open.has(v.id); const p = boutonPermis(r.primary)
             return (
               <div key={v.id} className={journee ? `bg-surface border border-l-[8px] ${BAND[r.who]} rounded-2xl overflow-hidden shadow-sm` : 'bg-surface border rounded-2xl overflow-hidden'}>
                 <div className="px-4 pt-3.5 pb-3 flex items-start justify-between gap-3 flex-wrap">
@@ -391,7 +403,7 @@ export default function ParcClient({ userRole, userName, userEmail, userModules,
                     <div><b className="text-ink">Entrée</b> · {fmtY(v.entered_at)} · {v.nights} nuit{v.nights > 1 ? 's' : ''} · régime {v.regime}</div>
                     <div><b className="text-ink">Gardiennage</b> · {v.storage_note || '—'}{v.storage_htva > 0 ? ` = ${eur(v.storage_htva)} HTVA` : ''}</div>
                     {(v.pv || v.dossier_number) && <div><b className="text-ink">PV / dossier</b> · {v.pv || v.dossier_number}{v.motif ? ` · ${v.motif}` : ''}</div>}
-                    {(v.officer_name || v.police_zone) && <div><b className="text-ink">Police</b> · {v.officer_name || 'policier non identifié'}{v.police_zone ? ` · ${v.police_zone}` : ''}{v.officer_partner_id ? ' · contact lié' : ' · pas de contact Odoo'}</div>}
+                    {(v.officer_name || v.police_zone) && <div><b className="text-ink">Police</b> · {v.officer_name || 'policier non identifié'}{v.police_zone ? ` · ${v.police_zone}` : ''}{v.officer_partner_id ? ' · contact lié' : ' · pas de contact dans l’ERP'}</div>}
                     {familyOf(v.source) === 'saisie' && <div><b className="text-ink">Réquisitoire</b> · {v.requisitoire_ok ? `reçu le ${fmtY(v.requisitoire_at)}` : `manquant${v.requisitoire_reminders ? ` · ${v.requisitoire_reminders} rappel(s), dernier ${fmtY(v.requisitoire_last_reminder_at)}` : ''}`}{v.levee_date ? ` · levée ${fmtY(v.levee_date)} (${v.levee_payer === 'frais_justice' ? 'frais de justice' : v.levee_payer === 'client' ? 'client' : v.levee_type || ''})` : ''}</div>}
                     {v.parquet && <div><b className="text-ink">Parquet</b> · {v.parquet.ef_number || 'dossier ouvert'} · {v.parquet.state.replace('_', ' ')}{v.parquet.billed_to_date ? ` · facturé jusqu'au ${fmtY(v.parquet.billed_to_date)}` : ''}{v.parquet.paused ? ' · en pause' : ''}</div>}
                     {v.avp_asked_at && <div><b className="text-ink">Abandon (60 j)</b> · confirmation demandée le {fmtY(v.avp_asked_at)}{v.avp_asked_count > 1 ? ` (${v.avp_asked_count}×)` : ''}</div>}

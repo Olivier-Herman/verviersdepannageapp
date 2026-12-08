@@ -155,7 +155,7 @@ const CHAIN_COLS_LEGACY = `id, mission_number, external_id, dossier_number, sour
   assigned_to, received_at, intervention_date, on_way_at, on_site_at, loaded_at, delivering_at, parked_at, completed_at, cancelled_at,
   parc_zone_key, parc_row_number, parc_slot_index, key_location, keys_digibox_slot, saisie_key_hook, label_printed_at,
   requisitoire_at, requisitoire_reminder_count, levee_saisie_date, domaine_remise_date, domaine_enlevement_date,
-  storage_waived, storage_flat_htva, special_tarif_htva, estimated_htva,
+  storage_waived, storage_flat_htva, special_tarif_htva, surcharge_pct_override, redelivery_source, redelivery_driver_comments, redelivery_imposed_htva, estimated_htva,
   driver_photos, remarks_general, closing_notes, client_signature, client_signature_name, cancelled_reason,
   invoice_number, invoice_url, invoiced_at, invoice_odoo_id, invoice_created_at, payment_amount, amount_collected, payment_mode,
   snc_scenario, snc_requires_balisage, snc_remorque, snc_supplements, incident_lat, incident_lng, destination_lat, destination_lng, temp_returned_at, is_rollable`
@@ -355,7 +355,7 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
   }
   // Une facture Odoo encore en brouillon n'a pas de numéro : on la désigne par
   // son id Odoo jusqu'à ce que le cron verify-invoices ramène le numéro posté.
-  const refOf = (it: any) => it.invoice_number || (it.invoice_odoo_id ? `brouillon Odoo #${it.invoice_odoo_id}` : it.odoo_quote_id ? `devis Odoo #${it.odoo_quote_id}` : null)
+  const refOf = (it: any) => it.invoice_number || (it.invoice_odoo_id ? `brouillon ERP #${it.invoice_odoo_id}` : it.odoo_quote_id ? `devis ERP #${it.odoo_quote_id}` : null)
   const ODOO_URL = process.env.ODOO_URL || ''
   const draftUrl = (id: number) => ODOO_URL ? `${ODOO_URL}/web#id=${id}&model=account.move&view_type=form` : null
   const itemsBy: Record<string, any[]> = {}
@@ -498,7 +498,7 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
     const billedRefs = Array.from(new Set([
       // La part d'une assistance sous garantie n'est pas « la » facture du groupe : le solde client reste à facturer.
       ...billedItems.filter(it => it.kind !== 'GARANTIE').map(refOf).filter(Boolean),
-      ...(m.invoice_number ? [m.invoice_number] : (m.invoice_odoo_id && !billedItems.length ? [`brouillon Odoo #${m.invoice_odoo_id}`] : autoFact ? ['auto-facturation'] : [])),
+      ...(m.invoice_number ? [m.invoice_number] : (m.invoice_odoo_id && !billedItems.length ? [`brouillon ERP #${m.invoice_odoo_id}`] : autoFact ? ['auto-facturation'] : [])),
     ])) as string[]
 
     let amount = 0, note: string | null = null, nothing: string | null = null, days: number | null = null, amountUnknown = false
@@ -578,7 +578,9 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
       // « Sans frais » depuis le dossier (motif) ≠ abandon volontaire : les deux mettent le gardiennage à zéro,
       // mais le libellé doit dire lequel (Olivier 08/09/2026, 2CLN087 « OK Momo »).
       if (m.no_charge_at) { amount = 0; nothing = `sans frais${m.no_charge_reason ? ' : ' + String(m.no_charge_reason) : ''}` }
-      else if (m.storage_waived) { amount = 0; nothing = 'gardiennage offert (abandon volontaire)' }
+      // « Abandon volontaire » seulement s'il y a eu un abandon sur le dossier ; sinon c'est la case « Pas de gardiennage »
+      // (Olivier 03/12/2026, 2DXV402 : affiché « abandon volontaire » sans aucun abandon).
+      else if (m.storage_waived) { amount = 0; nothing = legRows.some(r => r.abandon_at) ? 'gardiennage offert (abandon volontaire)' : 'pas de gardiennage (case « Pas de gardiennage » cochée)' }
       else if (Number(m.storage_flat_htva) > 0) { amount = r2(Number(m.storage_flat_htva)); note = 'forfait gardiennage' }
       else if (days <= 0 && !open) { amount = 0; nothing = `aucune nuit facturable (${rawDays} nuit${rawDays > 1 ? 's' : ''}${freeEff > 0 ? `, ${freeEff} offerte${freeEff > 1 ? 's' : ''}${repriseAssistance ? ' : reprise par l’assistance' : ''}` : ''})` }
       else if (split) {
@@ -588,7 +590,12 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
       }
       else { amount = r2(days * dayPrice); legDayPrice = dayPrice || null; note = dayPrice ? `${days} j × ${dayPrice.toFixed(2)} €` : `${days} j · tarif journalier introuvable` }
       title = 'Gardiennage'
-      subtitle = [regimeEff !== regime ? `régime ${REGIME_LABEL[regime] || regime} → ${REGIME_LABEL[regimeEff] || regimeEff} (levée de saisie)` : `régime ${REGIME_LABEL[regime] || regime}`, m.parc_zone_key ? `zone ${m.parc_zone_key}` : null, m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null].filter(Boolean).join(' · ')
+      // Volet coupé par la levée : le dire, sinon « régime saisie » laisse croire que le tarif saisie
+      // continue après la levée (Olivier 02/12/2026, WFJXXGAJJAR08413).
+      const regimeTxt = legSplit && legSplit.autre > 0
+        ? `régime saisie jusqu'au ${legSplit.cut.slice(8, 10)}/${legSplit.cut.slice(5, 7)}, puis hors saisie (${legSplit.autrePrice.toFixed(2).replace('.', ',')} €/nuit)`
+        : null
+      subtitle = [regimeTxt || (regimeEff !== regime ? `régime ${REGIME_LABEL[regime] || regime} → ${REGIME_LABEL[regimeEff] || regimeEff} (levée de saisie)` : `régime ${REGIME_LABEL[regime] || regime}`), m.parc_zone_key ? `zone ${m.parc_zone_key}` : null, m.parc_row_number != null ? `rangée ${m.parc_row_number}` : null].filter(Boolean).join(' · ')
       started = m.parked_at || m.received_at; ended = exit ? new Date(exit).toISOString() : null
       const originName = m.parc_origin_mission_id ? (legRows.find(x => x.id === m.parc_origin_mission_id)) : null
       facts.push({ label: 'Entrée', value: `${fmtD(started)}${originName?.assigned_to ? ' — ' + (nameById[originName.assigned_to] || '') : ''}` })
@@ -830,7 +837,12 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
     const { data: us3 } = await sb.from('users').select('id, name').in('id', outActors.filter(a => !nameById[a]))
     for (const u of us3 || []) nameById[(u as any).id] = (u as any).name
   }
-  const sortie = (outLogs || []).find((l: any) => l.action !== 'levee_saisie')
+  // Un « sans frais » posé depuis le dossier (gardiennage offert, intervention non facturée) n'est PAS une sortie : seul
+  // celui de la restitution l'est, ou un véhicule qui n'est plus au parc (Olivier 01/12/2026, 2HSA883 : « au parc zone L
+  // au-dessus et un grand bandeau Sorti du parc = incohérence » après « Pas de gardiennage » mis par Momo).
+  const encoreAuParc = root.status === 'parked' || [...legRows].some((r: any) => !r.dossier_leg && r.status === 'parked')
+  const sortie = (outLogs || []).find((l: any) => l.action !== 'levee_saisie'
+    && (l.action !== 'no_charge' || !encoreAuParc || /\(restitution/.test(String(l.notes || ''))))
   if (sortie || root.scratched_at) {
     const l: any = sortie
     const mode = l?.action === 'restituted_invoice' ? 'Restitution facturée' : l?.action === 'restituted_driver_cash' ? 'Restitution encaissée' : l?.action === 'no_charge' ? 'Restitution sans frais' : 'Destruction (épave)'
@@ -924,14 +936,14 @@ async function buildDossierUncached(anyMissionId: string, light: boolean, price 
       const e = (invMap[m.invoice_number] ||= { number: m.invoice_number, covers: new Set(), client: m.billed_to_name || null, amount: 0, at: m.invoiced_at || null, url: m.invoice_url || (m.invoice_odoo_id ? draftUrl(m.invoice_odoo_id) : null), ...payOf(m.invoice_number, m.invoice_odoo_id ? Number(m.invoice_odoo_id) : null) })
       e.covers.add(l.letter); e.amount = r2(e.amount + l.amount_htva); if (!e.url && m.invoice_url) e.url = m.invoice_url
     } else if (!m?.invoice_number && m?.invoice_odoo_id && !items0.length) {
-      const ref = `brouillon Odoo #${m.invoice_odoo_id}`
+      const ref = `brouillon ERP #${m.invoice_odoo_id}`
       const e = (invMap[ref] ||= { number: ref, covers: new Set(), client: m.billed_to_name || null, amount: 0, at: m.invoice_created_at || null, url: draftUrl(m.invoice_odoo_id), ...PAY0 })
       e.covers.add(l.letter); e.amount = r2(e.amount + l.amount_htva)
     }
   }
   const invoicesOut = Object.values(invMap).map(e => ({ ...e, covers: Array.from(e.covers).sort() }))
   // Dossier payé = au moins une facture et toutes soldées (les brouillons ne comptent pas comme factures).
-  const realInv = invoicesOut.filter(i => !/^brouillon Odoo/i.test(i.number))
+  const realInv = invoicesOut.filter(i => !/^brouillon (ERP|Odoo)/i.test(i.number))
   const allPaid = realInv.length > 0 && realInv.every(i => !!i.paid_at)
   const paidAt = allPaid ? realInv.map(i => i.paid_at!).sort().pop() || null : null
 

@@ -25,7 +25,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/recherche',     label: 'Recherche',        i18nKey: 'nav.search',        icon: '🔍', moduleId: null },
   // Max, l'assistant bureau de Jona (Olivier 14/10/2026) : seulement pour qui y a accès.
   { href: '/assistant-bureau', label: 'Max',          icon: '🧭', moduleId: null, flag: 'max_assistant' },
-  { href: '/dispatch',      label: 'Dispatch',         icon: '📡', moduleId: 'missions' },
+  // Même règle que la page (rôle dispatcher ou admin) : un chauffeur qui a le module « missions » ne la voit plus (Olivier 29/11/2026).
+  { href: '/dispatch',      label: 'Dispatch',         icon: '📡', moduleId: null, role: 'dispatcher_or_admin' },
   // Olivier 2026-06-22 : module en construction → visible superadmin uniquement
   // pour l'instant (repasser sur moduleId 'relivraison' quand opérationnel).
   { href: '/relivraison',   label: 'Relivraison',      icon: '🔁', moduleId: null, role: 'superadmin' },
@@ -66,7 +67,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Module Tâches (28/09/2026) : prise en charge accident police + clés en
   // digibox. En pilote (flag taches_accident) — la page renvoie vers /fourriere
   // ceux qui ne sont pas pilotes.
-  { href: '/taches',        label: 'Accident',  icon: '✅', moduleId: 'fourriere' },
+  { href: '/taches',        label: 'Accident',  icon: '✅', moduleId: 'fourriere', flag: 'taches_accident' },
   { href: '/francofolies',  label: 'Francofolies',     icon: '🎪', moduleId: 'francofolies' },
   { href: '/check-vehicule',label: 'Check Véhicule',   i18nKey: 'nav.check',         icon: '🔧', moduleId: null, role: 'staff' },  // tout le personnel (30/09/2026)
   { href: '/garde',         label: 'Garde',            icon: '🛡️', moduleId: null, role: 'dispatcher_or_admin' },
@@ -100,8 +101,9 @@ export function filterNavItems(opts: {
 }): NavItem[] {
   const { userModules, userRole, userNavOrder, userRoles } = opts
   const roleList     = [userRole, ...(Array.isArray(userRoles) ? userRoles : [])]
-  const isAdmin      = ['admin', 'superadmin'].includes(userRole)
-  const isDispatcher = ['dispatcher', 'admin', 'superadmin'].includes(userRole)
+  // Rôles secondaires compris, comme les pages (roles[]).
+  const isAdmin      = roleList.some(r => ['admin', 'superadmin'].includes(r as string))
+  const isDispatcher = roleList.some(r => ['dispatcher', 'admin', 'superadmin'].includes(r as string))
   const isSuperadmin = userRole === 'superadmin'
   const isRH         = roleList.includes('rh')
 

@@ -77,7 +77,7 @@ export default function SigPad({ onSave }: { onSave: (d: string) => void }) {
   }
   return (
     <div>
-      <div className="border border rounded-xl overflow-hidden bg-white mb-3">
+      <div className="garder-clair border border rounded-xl overflow-hidden bg-white mb-3">
         <canvas
           ref={ref}
           width={680}

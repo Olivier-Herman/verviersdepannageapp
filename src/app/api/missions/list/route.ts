@@ -44,7 +44,7 @@ export async function GET(req: Request) {
       vehicle_plate, vehicle_brand, vehicle_model,
       incident_address, incident_city, incident_country,
       incident_lat, incident_lng,
-      destination_name, destination_address, redelivery_address,
+      destination_name, destination_address, redelivery_address, redelivery_source,
       parc_zone_key, parked_at,
       amount_guaranteed, incident_at, received_at, intervention_date, rdv_at,
       status, dispatch_mode,
@@ -57,6 +57,7 @@ export async function GET(req: Request) {
       is_rollable, transport_priorite,
       needs_siabis_decision,
       paused_at, pause_until, pause_reason, transfer_to, pause_released_at,
+      attente_paiement_at,
       assigned_user:users!assigned_to(id, name, avatar_url),
       released_by:users!pause_released_by(name)
     `)
@@ -85,7 +86,9 @@ export async function GET(req: Request) {
   // Mission Touring pas encore acceptée et absente de COMEX : masquée tant qu'elle
   // n'y revient pas (annulée après 14 min). Olivier 30/09/2026, cf. touring/cancel-detect.
   query = query.or('touring_missing_since.is.null,status.not.in.(new,dispatching)')
-  if (!estSuperadmin) query = query.not('vehicle_plate', 'ilike', 'TEST')
+  // Une plaque VIDE n'est pas « TEST » : `not ilike` écartait aussi toutes les fiches sans plaque (NULL), invisibles pour
+  // tout le monde sauf le superadmin — mission Allianz du 22/11 sans plaque jamais vue par Matthieu, affectation expirée.
+  if (!estSuperadmin) query = query.or('vehicle_plate.is.null,vehicle_plate.not.ilike.TEST')
 
   // Seuil RDV : au-delà de +12h, une intervention planifiée va dans l'onglet RDV.
   const RDV_THRESHOLD = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString()
@@ -95,6 +98,7 @@ export async function GET(req: Request) {
     // sont exclues car leurs adresses ne sont géocodées qu'à l'ouverture de la
     // fiche — donc affichage carte non pertinent à ce stade).
     query = query.in('status', ['dispatching', 'assigned', 'accepted', 'in_progress', 'parked', 'delivering'])
+      .is('attente_paiement_at', null)   // relivraison en attente du paiement : pas sur la carte (08/12/2026)
   } else if (status === 'new') {
     query = query.eq('status', 'new').neq('source', VHU_SOURCE)   // VHU → onglet dédié
   } else if (status === 'dispatching') {
@@ -134,8 +138,10 @@ export async function GET(req: Request) {
     // Onglet RDV : missions VALIDÉES (donc plus 'new') planifiées à +12h, pas
     // encore clôturées. Une mission 'new' future reste dans « En commande »
     // (avec sa date de RDV) jusqu'à ce que le dispatch la valide.
+    // Seules les missions pas encore assignées : une mission assignée est « en cours », quelle que soit sa date
+    // (Olivier 02/12/2026).
     query = query.gt('intervention_date', RDV_THRESHOLD)
-      .not('status', 'in', '("new","completed","to_invoice","cancelled","ignored","parse_error")')
+      .eq('status', 'dispatching')
       .neq('source', VHU_SOURCE)   // VHU → onglet dédié, pas dans « RDV »
   } else if (status === 'all') {
     query = query.not('status', 'in', '("parse_error","ignored")')
@@ -146,9 +152,10 @@ export async function GET(req: Request) {
   // futures RESTENT visibles dans « En commande » avec leur date de RDV.
   // 'dispatching' n'est PLUS ici : son filtre du jour est appliqué inline ci-dessus
   // (seulement sur les 'dispatching', pas sur les 'new' → toutes les new visibles).
-  const DAY_TABS = ['assigned', 'in_progress']
-  if (mapMode || DAY_TABS.includes(status)) {
-    query = query.or(`intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}`)
+  // Assignées / En cours : toutes, quelle que soit la date prévue — dès qu'une mission est assignée, elle doit se voir
+  // (Olivier 02/12/2026, 2CBN717). Sur la carte, seules les missions pas encore assignées à +12 h restent cachées.
+  if (mapMode) {
+    query = query.or(`intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD},status.neq.dispatching`)
   }
 
   if (source) query = query.eq('source', source)
@@ -331,20 +338,20 @@ export async function GET(req: Request) {
 
   // 'À Relivrer' (parked) : compteur calculé plus haut (parkedActiveCount) en
   // excluant les parents ayant déjà une REL enfant active.
-  // Les onglets "du jour" excluent les RDV planifiés à +12h (comme la liste).
-  // Onglets du jour (hors 'new') : excluent les missions validées planifiées à +12h.
+  // « En attente » exclut les missions pas encore assignées planifiées à +12h (onglet RDV) ; Assignées et En cours
+  // comptent tout, quelle que soit la date (Olivier 02/12/2026).
   // 'new' compte TOUTES les commandes (y compris futures, restées en « En commande »).
-  const exclFuture = (q: any) => q.or(`intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}`)
   const [cNew, cDisp, cAssigned, cInProg, cCompleted, cErrors, cRdv, cVhu] = await Promise.all([
     countBy(q => q.eq('status', 'new').neq('source', VHU_SOURCE)),
     // Même règle que la liste de l'onglet « En attente » : toutes les 'new' +
     // les 'dispatching' du jour (hors VHU).
-    countBy(q => q.or(`status.eq.new,and(status.eq.dispatching,or(intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}))`).neq('source', VHU_SOURCE)),
-    countBy(q => exclFuture(q.in('status', ['assigned', 'accepted']))),
-    countBy(q => exclFuture(q.in('status', ['in_progress', 'delivering']))),
+    // Les relivraisons en attente du paiement du client restent listées (bande à part) mais ne comptent pas (08/12/2026).
+    countBy(q => q.or(`status.eq.new,and(status.eq.dispatching,or(intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}))`).neq('source', VHU_SOURCE).is('attente_paiement_at', null)),
+    countBy(q => q.in('status', ['assigned', 'accepted'])),
+    countBy(q => q.in('status', ['in_progress', 'delivering'])),
     countBy(q => q.in('status', ['completed', 'to_invoice'])),
     countBy(q => q.eq('status', 'parse_error')),
-    countBy(q => q.gt('intervention_date', RDV_THRESHOLD).not('status', 'in', '("new","completed","to_invoice","cancelled","ignored","parse_error")').neq('source', VHU_SOURCE)),
+    countBy(q => q.gt('intervention_date', RDV_THRESHOLD).eq('status', 'dispatching').neq('source', VHU_SOURCE)),
     countBy(q => q.eq('source', VHU_SOURCE).in('status', ['new', 'dispatching'])),
   ])
 

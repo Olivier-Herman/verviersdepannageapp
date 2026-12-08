@@ -10,12 +10,21 @@ const SEUIL_MS = 10 * 60 * 1000
 
 type Etat = { down_since: string | null; alerted: boolean; last_error?: string | null }
 
-async function pcRepond(): Promise<{ ok: boolean; error?: string }> {
+async function pcRepond(): Promise<{ ok: boolean; error?: string; imprimante?: string | null }> {
   const url = (process.env.ZEBRA_REMOTE || '').replace(/\/$/, '')
   if (!url) return { ok: false, error: 'adresse du PC d’impression non configurée' }
   try {
     const r = await fetch(`${url}/`, { headers: { 'ngrok-skip-browser-warning': 'true' }, cache: 'no-store', signal: AbortSignal.timeout(10000) })
-    if (r.ok) return { ok: true }
+    if (r.ok) {
+      // État de l'imprimante elle-même (07/12/2026) : samedi 05/12 le PC répondait mais l'imprimante était en erreur,
+      // personne n'a été prévenu. Un PC pas encore mis à jour n'a pas /status : on l'ignore.
+      let imprimante: string | null = null
+      try {
+        const st = await fetch(`${url}/status`, { headers: { 'ngrok-skip-browser-warning': 'true' }, cache: 'no-store', signal: AbortSignal.timeout(15000) })
+        if (st.ok) { const e: any = await st.json(); if (e?.pret === false) imprimante = (e.causes || []).join(', ') || 'erreur' }
+      } catch { /* état illisible : on ne conclut rien */ }
+      return { ok: true, imprimante }
+    }
     return { ok: false, error: r.headers.get('ngrok-error-code') === 'ERR_NGROK_3200' ? 'PC hors ligne (éteint, en veille ou sans internet)' : `réponse ${r.status}` }
   } catch (e: any) { return { ok: false, error: e?.message || 'injoignable' } }
 }
@@ -30,7 +39,7 @@ export async function surveillerImprimante(): Promise<{ ok: boolean; alerte?: st
   // Étiquettes en attente depuis plus de 10 min (le PC peut répondre alors que l'impression échoue)
   const { data: vieilles } = await sb.from('print_queue').select('id, created_at, last_error').eq('status', 'pending')
     .lt('created_at', new Date(Date.now() - SEUIL_MS).toISOString()).order('created_at').limit(50)
-  const panne = !pc.ok || (vieilles || []).length > 0
+  const panne = !pc.ok || !!pc.imprimante || (vieilles || []).length > 0
   const now = new Date()
   let alerte: string | undefined
 
@@ -48,14 +57,14 @@ export async function surveillerImprimante(): Promise<{ ok: boolean; alerte?: st
     if (!etat.alerted && now.getTime() - depuis.getTime() >= SEUIL_MS) {
       const h = depuis.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })
       const n = (vieilles || []).length
-      alerte = `🖨️ Étiquettes bloquées à Pepinster depuis ${h}\n`
-        + (!pc.ok ? `Le PC d’impression ne répond plus : ${pc.error}.\n` : `Le PC répond, mais ${n} étiquette${n > 1 ? 's' : ''} n’arrive${n > 1 ? 'nt' : ''} pas à sortir (${(vieilles || [])[0]?.last_error || '?'}).\n`)
+      alerte = `🖨️ ${pc.ok && pc.imprimante && !(vieilles || []).length ? 'Imprimante en erreur' : 'Étiquettes bloquées'} à Pepinster depuis ${h}\n`
+        + (!pc.ok ? `Le PC d’impression ne répond plus : ${pc.error}.\n` : pc.imprimante ? `L’imprimante est en erreur : ${pc.imprimante}.\n` : `Le PC répond, mais ${n} étiquette${n > 1 ? 's' : ''} n’arrive${n > 1 ? 'nt' : ''} pas à sortir (${(vieilles || [])[0]?.last_error || '?'}).\n`)
         + (n ? `${n} étiquette${n > 1 ? 's' : ''} en attente : elles sortiront d’elles-mêmes au retour.\n` : '')
         + `À vérifier sur place : courant, imprimante allumée (voyant vert), PC allumé avec la session ouverte et les deux fenêtres noires.`
       await envoyer(alerte)
       etat.alerted = true
     }
-    etat.last_error = pc.ok ? (vieilles || [])[0]?.last_error || null : pc.error || null
+    etat.last_error = !pc.ok ? pc.error || null : pc.imprimante ? `imprimante : ${pc.imprimante}` : (vieilles || [])[0]?.last_error || null
   } else if (etat.down_since) {
     if (etat.alerted) {
       const d = Math.round((now.getTime() - new Date(etat.down_since).getTime()) / 60000)

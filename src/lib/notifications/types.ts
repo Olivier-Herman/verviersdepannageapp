@@ -31,6 +31,14 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
   },
   // ── Dispatcher (et admin/superadmin) ────────────────────────────────
   {
+    key:             'epave_decision',
+    label:           'Épave à décider (CPR ou Axel)',
+    description:     'Un véhicule a été abandonné ou mis en épave : choisir s’il part chez CPR ou chez Axel. L’étiquette sort au parc dès la décision.',
+    category:        'dispatcher',
+    applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
+  {
     key:             'garage_cancel_request',
     label:           'Annulation demandée par un garage',
     description:     'Un garage demande l’annulation d’une mission déjà acceptée : à décider dans Annulations garages.',
@@ -134,6 +142,24 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
     description:     'Un chauffeur n\'a pas clôturé une fiche malgré les rappels.',
     category:        'dispatcher',
     applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
+  {
+    // Appel police lancé par le dispatch (Olivier 18/11/2026) : adresse + chauffeur ; le chauffeur accepte puis complète.
+    key:             'appel_police_annule',
+    label:           'Appel police annulé',
+    description:     'La police a annulé l\'appel sur lequel le dispatch t\'avait envoyé : tu n\'as plus à y aller.',
+    category:        'driver',
+    applicableRoles: ['driver'],
+    defaultEnabled:  true,
+  },
+  {
+    // Appel police lancé par le dispatch (Olivier 18/11/2026).
+    key:             'appel_police_dispatch',
+    label:           'Appel police envoyé par le dispatch',
+    description:     'Le dispatch t\'envoie sur un appel police : accepte, va sur place, puis complète la fiche.',
+    category:        'driver',
+    applicableRoles: ['driver'],
     defaultEnabled:  true,
   },
   {
@@ -259,6 +285,15 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
     defaultEnabled:  true,
   },
 
+  // ── Appels entrants (VD Soft dans l'appel, Olivier 24/11/2026) ──────────
+  {
+    key:             'appel_entrant',
+    label:           'Appel entrant d’un service',
+    description:     'Un appel sonne sur un service suivi (essai : Fourrière service) : numéro de l’appelant et sa fiche, avant de décrocher.',
+    category:        'dispatcher',
+    applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
   // ── Dispatcher de garde (escalade) ───────────────────────────────────
   {
     key:             'escalation_call',
@@ -385,6 +420,15 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
     defaultEnabled:  true,
   },
   {
+    // Relivraison en attente du paiement du client (Olivier 08/12/2026).
+    key:             'rel_paiement_recu',
+    label:           'Relivraison payée, à attribuer',
+    description:     'Dispatch : le client a payé, la relivraison qui attendait son paiement est à attribuer.',
+    category:        'dispatcher',
+    applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
+  {
     key:             'mission_transfert',
     label:           'Mission transférée par un collègue',
     description:     'Un autre chauffeur te transfère sa mission : à accepter ou refuser.',
@@ -477,8 +521,8 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
   },
   {
     key:             'touring_close_failed',
-    label:           'Touring : clôture d’une relivraison non passée',
-    description:     "La relivraison est terminée chez nous mais VD Soft n'a pas pu la clôturer dans COMEX : Touring la voit encore « en route ». La clôturer dans COMEX ou prévenir Mobi.",
+    label:           'Touring : mission terminée chez nous, pas clôturée chez eux',
+    description:     "Une relivraison ou une mission est terminée chez nous mais n'a pas été clôturée dans COMEX : Touring la voit encore en cours. La clôturer dans COMEX ou prévenir Mobi.",
     category:        'admin',
     applicableRoles: ['dispatcher', 'admin', 'superadmin'],
     defaultEnabled:  true,
@@ -698,6 +742,15 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
     key:             'controle_parc_scan',
     label:           'Contrôle du parc : scans à faire',
     description:     'Ouvre les scans du contrôle aléatoire du parc sur le téléphone.',
+    category:        'dispatcher',
+    applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
+  {
+    // Après 3 reports, le bureau demande 15 min de plus : le responsable accepte ou refuse (Olivier 20/11/2026).
+    key:             'controle_parc_prolongation',
+    label:           'Contrôle du parc : demande de 15 min de plus',
+    description:     'Le contrôle a déjà été repoussé 3 fois : accepter ou refuser un dernier report de 15 minutes.',
     category:        'dispatcher',
     applicableRoles: ['dispatcher', 'admin', 'superadmin'],
     defaultEnabled:  true,

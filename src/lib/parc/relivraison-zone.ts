@@ -46,14 +46,27 @@ export async function isOwnDepotAddress(
   sb: ReturnType<typeof createAdminClient>,
   addr: string | null | undefined,
 ): Promise<boolean> {
+  if (!norm(addr)) return false
+  const { data } = await sb.from('depots').select('address').eq('active', true)
+  return matchDepot(addr, (data || []).map((d: any) => String(d.address || '')))
+}
+
+/**
+ * Version sans base (utilisable sur le téléphone du chauffeur) : l'adresse est-elle un de ces dépôts ?
+ * Le dépôt de Pepinster occupe les n° 12, 18 et 20 de la rue Lefin, alors que la liste des dépôts ne porte que le 12 :
+ * « Rue Lefin 18 » n'était pas reconnu (10241471, Fred Palm, 02/12/2026). Olivier : relivraison vers Lefin 12/18/20 =
+ * pas de relivraison.
+ */
+export function matchDepot(addr: string | null | undefined, depotAddresses: string[]): boolean {
   const a = norm(addr)
   if (!a) return false
-  // Repli texte : nos dépôts portent le nom « Verviers Dépannage ».
-  if (a.includes('verviers depannage')) return true
-  const { data } = await sb.from('depots').select('address').eq('active', true)
-  return (data || []).some((d: any) => {
-    const da = norm(d.address)
-    return da.length > 8 && (a.includes(da) || da.includes(a) || samePlace(addr, d.address))
+  // Repli texte : nos dépôts portent le nom « Verviers Dépannage » (accents retirés : « dépannage » ne passait pas).
+  if (a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes('verviers depannage')) return true
+  const t = placeTokens(addr)
+  if (t.words.has('lefin') && ['12', '18', '20'].some(n => t.nums.has(n))) return true
+  return depotAddresses.some(d => {
+    const da = norm(d)
+    return da.length > 8 && (a.includes(da) || da.includes(a) || samePlace(addr, d))
   })
 }
 
@@ -75,16 +88,18 @@ export async function resolveRedelivery(
   existing: string | null | undefined,
   incoming: string | null | undefined,
   incomingName?: string | null,
-): Promise<{ address: string | null; fromIncoming: boolean; changed: boolean; conflit: string | null }> {
+): Promise<{ address: string | null; fromIncoming: boolean; changed: boolean; conflit: string | null; remplace: string | null }> {
   const cur = (existing || '').trim() || null
   const inc = (incoming || '').trim() || null
   const incReal = !!inc && (await isRealRedelivery(sb, inc)) && !(await isOwnDepotAddress(sb, incomingName))
   const curReal = !!cur && (await isRealRedelivery(sb, cur))
-  if (curReal) {
-    return { address: cur, fromIncoming: false, changed: false, conflit: incReal && !samePlace(cur, inc) ? inc : null }
-  }
-  if (incReal) return { address: inc, fromIncoming: true, changed: !samePlace(cur, inc), conflit: null }
-  return { address: cur, fromIncoming: false, changed: false, conflit: null }
+  // « C'est toujours le dernier mail qui a la bonne adresse » (Olivier 30/11/2026, 2DCN251 : Touring a renvoyé la
+  // commande vers Belcar Aartselaar, la fiche gardait Embourg). Une VRAIE adresse reçue remplace l'ancienne ; notre
+  // dépôt ou une adresse vide n'écrasent jamais rien (2EXG520, 08/10/2026).
+  if (curReal && incReal && !samePlace(cur, inc)) return { address: inc, fromIncoming: true, changed: true, conflit: null, remplace: cur }
+  if (curReal) return { address: cur, fromIncoming: false, changed: false, conflit: null, remplace: null }
+  if (incReal) return { address: inc, fromIncoming: true, changed: !samePlace(cur, inc), conflit: null, remplace: null }
+  return { address: cur, fromIncoming: false, changed: false, conflit: null, remplace: null }
 }
 
 /** Zone de relivraison cible (K ou K1) selon l'adresse. */

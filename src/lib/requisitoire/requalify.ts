@@ -82,6 +82,13 @@ export async function requalifySourceFromRequisitoire(
     metadata: { source: 'requisitoire_motif', from: m.source, to: target, motif, origin: opts.origin },
   }).then(() => {}, () => {})
   await sb.from('mission_remarks').insert({ mission_id: missionId, text: `🔀 ${note}`, created_by: opts.actorId || null }).then(() => {}, () => {})
+  // Le volet gardiennage suit la nouvelle source (Olivier 30/11/2026 : mal garée, accident, rodéo et AVP = « Autre »,
+  // 20 € HTVA ; saisie = « Saisie »). Même règle que la base (dossier_gardiennage_regime). Volet déjà facturé : intouché.
+  try {
+    const { data: regime } = await sb.rpc('dossier_gardiennage_regime', { p_source: target })
+    if (regime) await sb.from('incoming_missions').update({ mission_type: regime, updated_at: new Date().toISOString() })
+      .eq('parent_mission_id', missionId).eq('dossier_leg', true).is('invoice_number', null).neq('mission_type', regime)
+  } catch { /* non bloquant */ }
 
   if (d) {
     if (!d.ef_number) {

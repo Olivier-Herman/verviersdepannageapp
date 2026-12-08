@@ -41,7 +41,7 @@ export interface AttachOptions {
  * calcul — sinon ils divergent au premier correctif.
  */
 export function buildMissionUpdateFromExtract(
-  mission: { dossier_number?: string | null; vehicle_plate?: string | null; vehicle_vin?: string | null; incident_at?: string | null },
+  mission: { dossier_number?: string | null; vehicle_plate?: string | null; vehicle_vin?: string | null; incident_at?: string | null; police_pv_number?: string | null },
   ex: RequisitoireExtract,
   opts: { docPath?: string | null; actorId?: string | null; isLevee: boolean; leveeDate?: string; leveeType?: 'definitive' | 'temporaire'; note?: string | null },
 ): { update: Record<string, any>; dateAdapted: boolean } {
@@ -63,6 +63,8 @@ export function buildMissionUpdateFromExtract(
     update.requisitoire_note     = opts.note || noteBits || null
     update.requisitoire_doc_path = opts.docPath || null
     update.requisitoire_by       = opts.actorId || null
+    // N° de PV lu sur le réquisitoire → champ « N° de PV » de la fiche s'il est vide (Olivier 30/11/2026).
+    if (pv && !String(mission.police_pv_number || '').trim()) update.police_pv_number = pv
     if (pv) {
       const current = (mission.dossier_number || '').trim()
       if (!current) update.dossier_number = pv
@@ -120,7 +122,7 @@ export async function attachRequisitoire(
   if (intake.status === 'attached') return { ok: false, error: 'Déjà rattaché' }
 
   const { data: mission, error: mErr } = await sb
-    .from('incoming_missions').select('id, dossier_number, vehicle_plate, vehicle_vin, incident_at, dossier_leg, requisitoire_doc_path').eq('id', missionId).maybeSingle()
+    .from('incoming_missions').select('id, dossier_number, vehicle_plate, vehicle_vin, incident_at, dossier_leg, requisitoire_doc_path, police_pv_number').eq('id', missionId).maybeSingle()
   if (mErr)     return { ok: false, error: mErr.message }
   if (!mission) return { ok: false, error: 'Fiche introuvable' }
   if ((mission as any).dossier_leg) return { ok: false, error: 'Cette fiche est le volet Gardiennage du dossier : rattache le réquisitoire à la fiche principale.' }
@@ -166,11 +168,23 @@ export async function attachRequisitoire(
   if (rErr) return { ok: false, error: rErr.message }
 
   if (intake.doc_path) {
+    // Type, nom et taille repris du fichier RANGÉ (Olivier 17/11/2026, BM242CK : une photo .jfif rangée en .jpg était
+    // déclarée « PDF » sous son nom d'origine → illisible à l'ouverture, et affichée « 0 o »).
+    const ext = String(intake.doc_path).split('.').pop()!.toLowerCase()
+    const mime = ext === 'html' ? 'text/html' : ext === 'pdf' ? 'application/pdf' : ['jpg', 'jpeg'].includes(ext) ? 'image/jpeg' : ext === 'png' ? 'image/png' : 'application/octet-stream'
+    const base = String(intake.file_name || (isLevee ? 'levee' : 'requisitoire')).replace(/\.[a-z0-9]{2,5}$/i, '')
+    let size = 0
+    try {
+      const dir = intake.doc_path.slice(0, intake.doc_path.lastIndexOf('/')), name = intake.doc_path.slice(intake.doc_path.lastIndexOf('/') + 1)
+      const { data: ls } = await sb.storage.from('mission-remarks').list(dir, { search: name })
+      size = Number(ls?.find((f: any) => f.name === name)?.metadata?.size || 0)
+    } catch { /* taille inconnue : la pièce reste lisible */ }
     await sb.from('mission_remark_attachments').insert({
       remark_id:   remark.id,
       file_path:   intake.doc_path,
-      file_name:   intake.file_name || (isLevee ? 'levee.html' : 'requisitoire.pdf'),
-      mime_type:   intake.file_name?.endsWith('.html') ? 'text/html' : 'application/pdf',
+      file_name:   `${base}.${ext}`,
+      file_size:   size,
+      mime_type:   mime,
       uploaded_by: actorId,
     })
   }

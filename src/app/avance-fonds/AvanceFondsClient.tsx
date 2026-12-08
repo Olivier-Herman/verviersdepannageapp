@@ -8,6 +8,7 @@ import { formatEur }           from '@/lib/format'
 import VehiclePlateLookup     from '@/components/vehicles/VehiclePlateLookup'
 import { normalizePlate }     from '@/lib/plate'
 import type { VehicleMatch }  from '@/types/vehicles'
+import { useT }             from '@/lib/i18n/I18nProvider'
 
 // ── Types ──────────────────────────────────────────────────
 interface Brand { id: number; name: string }
@@ -35,10 +36,10 @@ const EMPTY_FORM: FormState = {
 }
 
 const PAYMENT_METHODS = [
-  { value: 'cash',       label: '💵 Cash'      },
-  { value: 'bancontact', label: '💳 Bancontact' },
-  { value: 'card',       label: '💳 Carte'      },
-  { value: 'virement',   label: '🏦 Virement'   },
+  { value: 'cash',       label: 'avance_fonds.pm_cash'       },
+  { value: 'bancontact', label: 'avance_fonds.pm_bancontact' },
+  { value: 'card',       label: 'avance_fonds.pm_card'       },
+  { value: 'virement',   label: 'avance_fonds.pm_transfer'   },
 ]
 
 // ── Composants utilitaires ──────────────────────────────────
@@ -61,10 +62,11 @@ function ErrorBox({ message }: { message: string }) {
 
 // ── Bouton retour mobile ────────────────────────────────────
 function BackBtn({ onClick }: { onClick: () => void }) {
+  const { t } = useT()
   return (
     <div className="lg:hidden px-4 pt-3 pb-1">
       <button onClick={onClick} className="text-ink-secondary hover:text-ink text-sm transition-colors">
-        ← Retour
+        {t('avance_fonds.back')}
       </button>
     </div>
   )
@@ -73,6 +75,7 @@ function BackBtn({ onClick }: { onClick: () => void }) {
 // ── Composant principal ─────────────────────────────────────
 export default function AvanceFondsClient({ user }: { user: any }) {
   const router       = useRouter()
+  const { t }        = useT()
   const searchParams = useSearchParams()
   const fileRef      = useRef<HTMLInputElement>(null)
   const cameraRef    = useRef<HTMLInputElement>(null)
@@ -146,12 +149,12 @@ export default function AvanceFondsClient({ user }: { user: any }) {
         if (j.fournisseur) parts.push(j.fournisseur)
         if (j.amount_htva != null) parts.push(`HTVA ${j.amount_htva}€`)
         if (j.amount_tvac != null) parts.push(`TVAC ${j.amount_tvac}€`)
-        setOcrInfo(parts.length > 0 ? `✓ ${parts.join(' · ')} (confiance ${j.confidence || 'medium'})` : null)
+        setOcrInfo(parts.length > 0 ? `✓ ${parts.join(' · ')} ${t('avance_fonds.ocr_confidence', { c: j.confidence || 'medium' })}` : null)
       } else {
-        setOcrInfo(`⚠ OCR : ${j.error || 'echec, saisie manuelle requise'}`)
+        setOcrInfo(`⚠ OCR : ${j.error || t('avance_fonds.ocr_failed')}`)
       }
     } catch (e: any) {
-      setOcrInfo(`⚠ OCR : ${e?.message || 'erreur reseau'}`)
+      setOcrInfo(`⚠ OCR : ${e?.message || t('avance_fonds.ocr_network')}`)
     } finally {
       setOcrRunning(false)
     }
@@ -222,7 +225,7 @@ export default function AvanceFondsClient({ user }: { user: any }) {
   /** Ouvre la modal lookup véhicule (Phase 1 multi-match via composant partagé). */
   const handlePlateLookup = () => {
     const normalized = normalizePlate(form.plate)
-    if (!normalized) { setError('Veuillez saisir une immatriculation'); return }
+    if (!normalized) { setError(t('avance_fonds.err_plate')); return }
     setError(null)
     setShowLookup(true)
   }
@@ -269,7 +272,7 @@ export default function AvanceFondsClient({ user }: { user: any }) {
       body: JSON.stringify({ base64: jpegBase64, mimeType: 'image/jpeg', filename: 'photo.jpg' }),
     })
     const data = await res.json()
-    if (!res.ok) throw new Error(data.error ?? 'Upload échoué')
+    if (!res.ok) throw new Error(data.error ?? t('avance_fonds.err_upload'))
     return data.url as string
   }
 
@@ -301,7 +304,7 @@ export default function AvanceFondsClient({ user }: { user: any }) {
         body:    payload,
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Erreur')
+      if (!res.ok) throw new Error(data.error ?? t('avance_fonds.err_generic'))
       setStep('success')
     } catch (err: any) {
       const raw = err?.message || String(err)
@@ -312,43 +315,45 @@ export default function AvanceFondsClient({ user }: { user: any }) {
   }
 
   const validateDetails = (): string | null => {
-    if (!form.amountHtva)                 return 'Veuillez saisir le montant HTVA'
-    if (parseFloat(form.amountHtva) <= 0) return 'Le montant HTVA doit être supérieur à 0'
-    if (!form.amountTvac)                 return 'Veuillez saisir le montant TVAC'
-    if (parseFloat(form.amountTvac) <= 0) return 'Le montant TVAC doit être supérieur à 0'
-    if (!form.paymentMethod)              return 'Veuillez sélectionner un mode de paiement'
+    if (!form.amountHtva)                 return t('avance_fonds.err_htva')
+    if (parseFloat(form.amountHtva) <= 0) return t('avance_fonds.err_htva_pos')
+    if (!form.amountTvac)                 return t('avance_fonds.err_tvac')
+    if (parseFloat(form.amountTvac) <= 0) return t('avance_fonds.err_tvac_pos')
+    if (!form.paymentMethod)              return t('avance_fonds.err_payment')
     return null
   }
+
+  const payLabel = (v: string) => { const p = PAYMENT_METHODS.find(x => x.value === v); return p ? t(p.label) : v }
 
   // Bandeau "Liée à la mission" affiche en haut quand on vient d une fiche.
   const MissionBanner = () => missionId ? (
     <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 mb-4 text-center">
-      <p className="text-blue-700 text-xs uppercase tracking-wider font-bold">🔗 Avance liée à la mission</p>
+      <p className="text-blue-700 text-xs uppercase tracking-wider font-bold">{t('avance_fonds.linked_title')}</p>
       {missionRef && <p className="text-blue-900 text-sm font-semibold mt-0.5">{missionRef}</p>}
-      <p className="text-blue-700 text-[11px] mt-1">La facture sera ajoutée au devis lors de la facturation.</p>
+      <p className="text-blue-700 text-[11px] mt-1">{t('avance_fonds.linked_hint')}</p>
     </div>
   ) : null
 
   // ── STEP : PHOTO ───────────────────────────────────────────
   if (step === 'photo') return (
-    <AppShell title="Avance de fonds" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('avance_fonds.title')} userRole={userRole} userName={userName} userModules={userModules}>
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 gap-8 max-w-md mx-auto">
         <MissionBanner />
         <div className="text-center">
           <div className="text-6xl mb-3">📄</div>
-          <p className="text-ink font-semibold text-lg">Photographiez la facture</p>
-          <p className="text-ink-muted text-sm mt-1">Photo de la facture reçue chez le garage</p>
+          <p className="text-ink font-semibold text-lg">{t('avance_fonds.photo_title')}</p>
+          <p className="text-ink-muted text-sm mt-1">{t('avance_fonds.photo_hint')}</p>
         </div>
         <div className="w-full flex flex-col gap-3">
           <button onClick={takePhoto}
             className="w-full py-5 bg-brand hover:bg-brand/90 text-ink rounded-2xl font-semibold text-lg flex items-center justify-center gap-3">
-            <span className="text-2xl">📷</span> Prendre une photo
+            <span className="text-2xl">📷</span> {t('avance_fonds.take_photo')}
           </button>
           <input ref={cameraRef} type="file" accept="image/*" capture="environment"
             className="hidden" onChange={handlePhoto} />
           <button onClick={() => fileRef.current?.click()}
             className="w-full py-4 bg-surface border border text-ink-secondary rounded-2xl font-medium flex items-center justify-center gap-3">
-            <span className="text-xl">🗂️</span> Galerie / PDF
+            <span className="text-xl">🗂️</span> {t('avance_fonds.gallery')}
           </button>
           <input ref={fileRef} type="file" accept="image/*,application/pdf"
             className="hidden" onChange={handlePhoto} />
@@ -359,29 +364,29 @@ export default function AvanceFondsClient({ user }: { user: any }) {
 
   // ── STEP : PLAQUE ───────────────────────────────────────────
   if (step === 'plate') return (
-    <AppShell title="Immatriculation" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('avance_fonds.plate_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <BackBtn onClick={() => goBack('photo')} />
       <div className="px-4 py-6 flex flex-col gap-5 max-w-md mx-auto">
         {form.photoPreview && (
           <div className="rounded-2xl overflow-hidden border border">
-            <img src={form.photoPreview} alt="Facture" className="w-full max-h-40 object-cover" />
+            <img src={form.photoPreview} alt={t('avance_fonds.invoice')} className="w-full max-h-40 object-cover" />
           </div>
         )}
         <div>
-          <label className="block text-sm font-medium text-ink-secondary mb-2">Immatriculation *</label>
+          <label className="block text-sm font-medium text-ink-secondary mb-2">{t('avance_fonds.plate_label')}</label>
           <input type="text" inputMode="text" autoCapitalize="characters"
-            placeholder="1ABC234 ou 1-ABC-234" value={form.plate}
+            placeholder={t('avance_fonds.plate_ph')} value={form.plate}
             onChange={e => setForm(f => ({ ...f, plate: e.target.value.toUpperCase() }))}
             className="w-full bg-surface border border rounded-xl px-4 py-4
                        text-ink text-2xl font-mono tracking-widest placeholder-zinc-700
                        focus:outline-none focus:border-brand" />
-          <p className="text-ink-faint text-xs mt-1.5">Les tirets et points sont ignorés automatiquement</p>
+          <p className="text-ink-faint text-xs mt-1.5">{t('avance_fonds.plate_hint')}</p>
         </div>
         {error && <ErrorBox message={error} />}
         <button onClick={handlePlateLookup} disabled={!form.plate.trim()}
           className="w-full py-4 bg-brand hover:bg-brand/90 disabled:bg-surface-2 disabled:text-ink-faint
                      text-ink rounded-2xl font-bold text-lg transition-colors">
-          Rechercher →
+          {t('avance_fonds.search')}
         </button>
       </div>
       <VehiclePlateLookup
@@ -396,11 +401,11 @@ export default function AvanceFondsClient({ user }: { user: any }) {
 
   // ── STEP : VÉHICULE CONFIRMÉ ────────────────────────────────
   if (step === 'vehicle_confirm') return (
-    <AppShell title="Véhicule trouvé" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('avance_fonds.found_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <BackBtn onClick={() => goBack('plate')} />
       <div className="px-4 py-6 flex flex-col gap-4 max-w-md mx-auto">
         <div className="bg-surface border border rounded-2xl p-5">
-          <p className="text-ink-secondary text-xs font-semibold uppercase tracking-widest mb-3">Véhicule identifié</p>
+          <p className="text-ink-secondary text-xs font-semibold uppercase tracking-widest mb-3">{t('avance_fonds.identified')}</p>
           <div className="flex items-center gap-4">
             <div className="text-4xl">🚗</div>
             <div>
@@ -411,15 +416,15 @@ export default function AvanceFondsClient({ user }: { user: any }) {
             </div>
           </div>
         </div>
-        <p className="text-ink-secondary text-sm text-center mt-2">S'agit-il bien de ce véhicule ?</p>
+        <p className="text-ink-secondary text-sm text-center mt-2">{t('avance_fonds.is_it')}</p>
         <div className="flex flex-col gap-3 mt-2">
           <button onClick={() => setStep('details')}
             className="w-full py-4 bg-green-700 hover:bg-green-600 text-ink rounded-2xl font-bold text-lg">
-            ✅ Oui, c'est ce véhicule
+            {t('avance_fonds.yes_it_is')}
           </button>
           <button onClick={() => { setForm(f => ({ ...f, vehicleMatch: null })); setStep('vehicle_create') }}
             className="w-full py-3 bg-surface border border text-ink-secondary rounded-2xl font-medium">
-            Non, saisir manuellement
+            {t('avance_fonds.no_manual')}
           </button>
         </div>
       </div>
@@ -430,15 +435,15 @@ export default function AvanceFondsClient({ user }: { user: any }) {
   if (step === 'vehicle_create' && !form.brandName) {
     if (brands.length === 0 && !loadingBrands) loadBrands()
     return (
-      <AppShell title="Quelle est la marque ?" userRole={userRole} userName={userName} userModules={userModules}>
+      <AppShell title={t('avance_fonds.brand_title')} userRole={userRole} userName={userName} userModules={userModules}>
         <BackBtn onClick={() => goBack('plate')} />
         <div className="px-4 py-6 flex flex-col gap-3 max-w-md mx-auto overflow-y-auto pb-10">
           <div className="bg-surface border border rounded-xl px-4 py-3 mb-2">
-            <p className="text-ink-secondary text-xs mb-1">Immatriculation</p>
+            <p className="text-ink-secondary text-xs mb-1">{t('avance_fonds.plate')}</p>
             <p className="text-ink font-mono text-xl font-bold">{normalizePlate(form.plate)}</p>
           </div>
           {loadingBrands ? (
-            <p className="text-ink-muted text-sm text-center py-8">Chargement…</p>
+            <p className="text-ink-muted text-sm text-center py-8">{t('avance_fonds.loading')}</p>
           ) : (
             <div className="flex flex-col gap-2">
               {brands.map(b => (
@@ -459,15 +464,15 @@ export default function AvanceFondsClient({ user }: { user: any }) {
 
   // ── STEP : NOUVEAU VÉHICULE — MODÈLE ───────────────────────
   if (step === 'vehicle_create' && form.brandName) return (
-    <AppShell title="Quel est le modèle ?" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('avance_fonds.model_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <div className="px-4 py-6 flex flex-col gap-3 max-w-md mx-auto pb-10">
         <div className="bg-surface border border rounded-xl px-4 py-3 mb-2 flex items-center justify-between">
           <div>
-            <p className="text-ink-secondary text-xs mb-0.5">Marque sélectionnée</p>
+            <p className="text-ink-secondary text-xs mb-0.5">{t('avance_fonds.brand_selected')}</p>
             <p className="text-ink font-bold">{form.brandName}</p>
           </div>
           <button onClick={() => setForm(f => ({ ...f, brandName: '', modelName: '' }))}
-            className="text-ink-muted hover:text-ink text-sm">Changer</button>
+            className="text-ink-muted hover:text-ink text-sm">{t('avance_fonds.change')}</button>
         </div>
         <div className="flex flex-col gap-2">
           {models.map(m => (
@@ -482,7 +487,7 @@ export default function AvanceFondsClient({ user }: { user: any }) {
           {!models.some(m => /^autres?$/i.test(m.name.trim())) && (
             <button onClick={() => { setForm(f => ({ ...f, modelName: 'Autre' })); setError(null); setStep('details') }}
               className="w-full text-left px-5 py-4 rounded-2xl border border-dashed border bg-surface text-ink-secondary font-medium">
-              Autre <span className="block text-xs font-normal text-ink-muted">Pas dans la liste → le bureau créera le véhicule</span>
+              {t('avance_fonds.other')} <span className="block text-xs font-normal text-ink-muted">{t('avance_fonds.other_hint')}</span>
             </button>
           )}
         </div>
@@ -493,7 +498,7 @@ export default function AvanceFondsClient({ user }: { user: any }) {
 
   // ── STEP : DÉTAILS ─────────────────────────────────────────
   if (step === 'details') return (
-    <AppShell title="Détails de la facture" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('avance_fonds.details_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <BackBtn onClick={() => goBack(form.vehicleMatch ? 'vehicle_confirm' : 'vehicle_create')} />
       <div className="px-4 py-6 flex flex-col gap-5 max-w-md mx-auto pb-10">
         {/* Recap véhicule */}
@@ -518,12 +523,12 @@ export default function AvanceFondsClient({ user }: { user: any }) {
             : ocrInfo?.startsWith('⚠') ? 'bg-warning-50 text-warning-800 border border-warning-200'
             : 'bg-success-50 text-success-800 border border-success-200'
           }`}>
-            {ocrRunning ? '🔍 Analyse OCR de la facture...' : ocrInfo}
+            {ocrRunning ? t('avance_fonds.ocr_running') : ocrInfo}
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-ink-secondary mb-1.5">Montant HTVA *</label>
+            <label className="block text-sm font-medium text-ink-secondary mb-1.5">{t('avance_fonds.htva')}</label>
             <div className="relative">
               <input type="number" inputMode="decimal" step="0.01" min="0"
                 placeholder="0.00" value={form.amountHtva}
@@ -533,10 +538,10 @@ export default function AvanceFondsClient({ user }: { user: any }) {
                            focus:outline-none focus:border-brand" />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted text-sm font-medium">€</span>
             </div>
-            <p className="text-[10px] text-ink-muted mt-1">→ PU ligne facturation</p>
+            <p className="text-[10px] text-ink-muted mt-1">{t('avance_fonds.htva_hint')}</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-ink-secondary mb-1.5">Montant TVAC *</label>
+            <label className="block text-sm font-medium text-ink-secondary mb-1.5">{t('avance_fonds.tvac')}</label>
             <div className="relative">
               <input type="number" inputMode="decimal" step="0.01" min="0"
                 placeholder="0.00" value={form.amountTvac}
@@ -546,13 +551,13 @@ export default function AvanceFondsClient({ user }: { user: any }) {
                            focus:outline-none focus:border-brand" />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted text-sm font-medium">€</span>
             </div>
-            <p className="text-[10px] text-ink-muted mt-1">→ mouvement caisse</p>
+            <p className="text-[10px] text-ink-muted mt-1">{t('avance_fonds.tvac_hint')}</p>
           </div>
         </div>
 
         {/* Mode de paiement */}
         <div>
-          <label className="block text-sm font-medium text-ink-secondary mb-2">Mode de paiement *</label>
+          <label className="block text-sm font-medium text-ink-secondary mb-2">{t('avance_fonds.payment')}</label>
           <div className="grid grid-cols-2 gap-2">
             {PAYMENT_METHODS.map(pm => (
               <button key={pm.value}
@@ -562,7 +567,7 @@ export default function AvanceFondsClient({ user }: { user: any }) {
                     ? 'bg-brand text-white ring-2 ring-brand/50'
                     : 'bg-surface text-ink-secondary border border hover:border-zinc-500'
                 }`}>
-                {pm.label}
+                {t(pm.label)}
               </button>
             ))}
           </div>
@@ -571,9 +576,9 @@ export default function AvanceFondsClient({ user }: { user: any }) {
         {/* Notes */}
         <div>
           <label className="block text-sm font-medium text-ink-secondary mb-1.5">
-            Notes <span className="text-ink-faint">(optionnel)</span>
+            {t('avance_fonds.notes')} <span className="text-ink-faint">({t('avance_fonds.optional')})</span>
           </label>
-          <textarea rows={2} placeholder="Nom du garage, remarques…" value={form.notes}
+          <textarea rows={2} placeholder={t('avance_fonds.notes_ph')} value={form.notes}
             onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
             className="w-full bg-surface border border rounded-xl px-4 py-3
                        text-ink placeholder-zinc-700 focus:outline-none focus:border-brand resize-none" />
@@ -588,7 +593,7 @@ export default function AvanceFondsClient({ user }: { user: any }) {
             setError(null); setStep('confirm')
           }}
           className="w-full py-4 bg-brand hover:bg-brand/90 text-ink rounded-2xl font-bold text-lg">
-          Vérifier →
+          {t('avance_fonds.verify')}
         </button>
       </div>
     </AppShell>
@@ -596,32 +601,32 @@ export default function AvanceFondsClient({ user }: { user: any }) {
 
   // ── STEP : CONFIRMATION ────────────────────────────────────
   if (step === 'confirm') return (
-    <AppShell title="Confirmation" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('avance_fonds.confirm_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <BackBtn onClick={() => goBack('details')} />
       <div className="px-4 py-6 flex flex-col gap-4 max-w-md mx-auto pb-10">
         <div className="bg-surface border border rounded-2xl overflow-hidden">
           {form.photoPreview && (
-            <img src={form.photoPreview} alt="Facture"
+            <img src={form.photoPreview} alt={t('avance_fonds.invoice')}
               className="w-full max-h-56 object-cover border-b border" />
           )}
           <div className="p-4 space-y-3">
-            <Row label="Immatriculation" value={normalizePlate(form.plate)} mono />
+            <Row label={t('avance_fonds.plate')} value={normalizePlate(form.plate)} mono />
             {(form.vehicleMatch?.model || form.modelName) && (
-              <Row label="Véhicule" value={form.vehicleMatch?.model ?? `${form.brandName} ${form.modelName}`} />
+              <Row label={t('avance_fonds.vehicle')} value={form.vehicleMatch?.model ?? `${form.brandName} ${form.modelName}`} />
             )}
-            <Row label="Montant HTVA"    value={formatEur(parseFloat(form.amountHtva))} />
-            <Row label="Mode de paiement"
-              value={PAYMENT_METHODS.find(p => p.value === form.paymentMethod)?.label ?? form.paymentMethod} />
-            {form.notes && <Row label="Notes" value={form.notes} />}
+            <Row label={t('avance_fonds.amount_htva')} value={formatEur(parseFloat(form.amountHtva))} />
+            <Row label={t('avance_fonds.payment_mode')}
+              value={payLabel(form.paymentMethod)} />
+            {form.notes && <Row label={t('avance_fonds.notes_short')} value={form.notes} />}
           </div>
         </div>
 
         <div className="bg-blue-950/40 border border-blue-900 rounded-xl p-4 space-y-1.5">
-          <p className="font-semibold text-blue-200 text-sm mb-2">Actions automatiques</p>
-          <p className="text-blue-300 text-sm">✉️ Facture transmise au service comptable</p>
-          <p className="text-blue-300 text-sm">📋 Ajout au dossier client du véhicule</p>
-          <p className="text-blue-300 text-sm">🚗 Véhicule renseigné sur le devis</p>
-          <p className="text-blue-300 text-sm">💾 Enregistré dans l'application</p>
+          <p className="font-semibold text-blue-200 text-sm mb-2">{t('avance_fonds.auto_actions')}</p>
+          <p className="text-blue-300 text-sm">{t('avance_fonds.auto_1')}</p>
+          <p className="text-blue-300 text-sm">{t('avance_fonds.auto_2')}</p>
+          <p className="text-blue-300 text-sm">{t('avance_fonds.auto_3')}</p>
+          <p className="text-blue-300 text-sm">{t('avance_fonds.auto_4')}</p>
         </div>
 
         {error && <ErrorBox message={error} />}
@@ -630,8 +635,8 @@ export default function AvanceFondsClient({ user }: { user: any }) {
           className="w-full py-4 bg-green-700 hover:bg-green-600 disabled:bg-surface-2
                      disabled:text-ink-faint text-ink rounded-2xl font-bold text-lg transition-colors">
           {loading
-            ? <span className="flex items-center justify-center gap-2"><span className="animate-spin">⏳</span> Envoi…</span>
-            : '✅ Confirmer et envoyer'}
+            ? <span className="flex items-center justify-center gap-2"><span className="animate-spin">⏳</span> {t('avance_fonds.sending')}</span>
+            : t('avance_fonds.confirm_send')}
         </button>
       </div>
     </AppShell>
@@ -639,38 +644,38 @@ export default function AvanceFondsClient({ user }: { user: any }) {
 
   // ── STEP : SUCCÈS ──────────────────────────────────────────
   return (
-    <AppShell title="Avance enregistrée" userRole={userRole} userName={userName} userModules={userModules}>
+    <AppShell title={t('avance_fonds.done_title')} userRole={userRole} userName={userName} userModules={userModules}>
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center gap-7 max-w-md mx-auto">
         <div className="text-8xl">✅</div>
         <div>
-          <h2 className="text-2xl font-bold text-ink">Avance enregistrée</h2>
+          <h2 className="text-2xl font-bold text-ink">{t('avance_fonds.done_title')}</h2>
           <p className="text-ink-muted mt-2 text-sm max-w-xs mx-auto">
             {missionId
-              ? `La facture est liée à la mission${missionRef ? ` ${missionRef}` : ''} et sera ajoutée au devis lors de la facturation.`
-              : 'La facture a été transmise au service comptable et le dossier véhicule mis à jour.'}
+              ? t('avance_fonds.done_linked', { r: missionRef ? ` ${missionRef}` : '' })
+              : t('avance_fonds.done_sent')}
           </p>
         </div>
         <div className="bg-surface border border rounded-2xl p-4 w-full max-w-xs text-left space-y-3">
-          {missionId && missionRef && <Row label="Mission" value={missionRef} />}
-          <Row label="Plaque"   value={normalizePlate(form.plate)} mono />
-          <Row label="Montant"  value={`${formatEur(parseFloat(form.amountHtva))} HTVA`} />
-          <Row label="Paiement" value={PAYMENT_METHODS.find(p => p.value === form.paymentMethod)?.label ?? form.paymentMethod} />
+          {missionId && missionRef && <Row label={t('avance_fonds.mission')} value={missionRef} />}
+          <Row label={t('avance_fonds.plate_short')} value={normalizePlate(form.plate)} mono />
+          <Row label={t('avance_fonds.amount')} value={`${formatEur(parseFloat(form.amountHtva))} ${t('avance_fonds.htva_suffix')}`} />
+          <Row label={t('avance_fonds.payment_short')} value={payLabel(form.paymentMethod)} />
         </div>
         <div className="flex flex-col w-full max-w-xs gap-3">
           {missionId ? (
             <button onClick={() => router.push(`/mission/${missionId}`)}
               className="w-full py-3 bg-brand hover:bg-brand/90 text-ink rounded-xl font-semibold">
-              ← Retour à la mission
+              {t('avance_fonds.back_mission')}
             </button>
           ) : (
             <button onClick={() => router.push('/dashboard')}
               className="w-full py-3 bg-brand hover:bg-brand/90 text-ink rounded-xl font-semibold">
-              Tableau de bord
+              {t('avance_fonds.dashboard')}
             </button>
           )}
           <button onClick={() => { setForm(EMPTY_FORM); setError(null); setStep('photo') }}
             className="w-full py-3 bg-surface border border text-ink-secondary rounded-xl font-medium">
-            Nouvelle avance
+            {t('avance_fonds.new_advance')}
           </button>
         </div>
       </div>

@@ -26,7 +26,7 @@ export default function PersonnelHub({ userRole, userName, userEmail, userModule
 
   const CARDS = [
     { href: '/personnel/repertoire', icon: Users, tint: 'brand',
-      title: 'Répertoire', desc: 'Travailleurs, fiches de paie, congés, contacts Odoo',
+      title: 'Répertoire', desc: 'Travailleurs, fiches de paie, congés, contacts de l’ERP',
       metric: stats ? `${stats.people} personne${stats.people > 1 ? 's' : ''}` : '…',
       badge: stats?.alerts ? { n: stats.alerts, label: 'à vérifier' } : null },
     { href: '/prestations', icon: Clock, tint: 'violet',
@@ -72,12 +72,12 @@ export default function PersonnelHub({ userRole, userName, userEmail, userModule
         {stats && (stats.alerts > 0 || stats.pending > 0) && (
           <div className="flex flex-wrap gap-2 mt-5">
             {stats.alerts > 0 && (
-              <a href="/personnel/repertoire" className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 border border-amber-400/50">
+              <a href="/personnel/repertoire" className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-400/50">
                 <AlertTriangle size={13} /> {stats.alerts} fiche{stats.alerts > 1 ? 's' : ''} à vérifier
               </a>
             )}
             {stats.pending > 0 && (
-              <a href="/personnel/repertoire" className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 border border-amber-400/50">
+              <a href="/personnel/repertoire" className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-400/50">
                 <Send size={13} /> {stats.pending} modif{stats.pending > 1 ? 's' : ''} à transmettre
               </a>
             )}
@@ -92,7 +92,7 @@ export default function PersonnelHub({ userRole, userName, userEmail, userModule
               <div className="flex items-start justify-between">
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${tintCls[c.tint]}`}><c.icon size={24} /></div>
                 {c.badge && (
-                  <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 border border-amber-400/50">
+                  <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-400/50">
                     <AlertTriangle size={11} /> {c.badge.n}
                   </span>
                 )}

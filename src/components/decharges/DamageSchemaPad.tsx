@@ -204,7 +204,7 @@ export default function DamageSchemaPad({ initial, onSave, onCancel }: Props) {
       {/* Zone de dessin */}
       <div className="flex-1 overflow-hidden flex flex-col items-center justify-center p-4 bg-surface-2">
         <p className="text-ink-muted text-xs mb-3">Dessine au doigt pour annoter les dégâts</p>
-        <div className="relative w-full max-w-md aspect-[5/3] bg-white rounded-2xl shadow-md overflow-hidden">
+        <div className="garder-clair relative w-full max-w-md aspect-[5/3] bg-white rounded-2xl shadow-md overflow-hidden">
           {/* SVG silhouettes (toutes rendues mais une seule visible — preserve les refs canvas) */}
           {VIEWS.map(v => (
             <div key={v} className="absolute inset-0" style={{ display: activeView === v ? 'block' : 'none' }}>

@@ -1,6 +1,7 @@
 'use client'
 // src/app/mission/police/PoliceClient.tsx
 
+import AddressSuggestions from '@/components/AddressSuggestions'
 import { getPosition } from '@/lib/geo/get-position'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -14,6 +15,7 @@ import { useT } from '@/lib/i18n/I18nProvider'
 import { T }    from '@/lib/i18n/T'
 import { normalizePlate } from '@/lib/plate'
 import { pluginHorsLigne, type FicheHorsLigne } from '@/lib/client/fiches-hors-ligne'
+import { openNavigation } from '@/lib/open-navigation'
 
 type MissionType = 'accident' | 'saisie' | 'rodeo' | 'mal_garee' | 'snc' | 'sc' | 'siabis' | 'appel_prive' | 'avp'
 
@@ -30,6 +32,12 @@ const TYPE_CONFIG: Record<MissionType, { label: string; icon: string; color: str
   sc:          { label: 'Siabis Couvert',     icon: '🛣️', color: 'bg-cyan-600',   colorLight: 'bg-cyan-50 border-cyan-200', hidePolice: true, hideOwner: true, hidden: true },
   appel_prive: { label: 'Appel Privé',        icon: '📞', color: 'bg-green-800',  colorLight: 'bg-green-50 border-green-200', hidePolice: true },
   avp:         { label: 'AVP',                icon: '🔲', color: 'bg-black',     colorLight: 'bg-gray-50 border-gray-200',  hideOwner: true },
+}
+
+const TYPE_LABEL_KEYS: Record<MissionType, string> = {
+  accident: 'police_v2.type_accident', saisie: 'police_v2.type_saisie', rodeo: 'police_v2.type_rodeo',
+  mal_garee: 'police_v2.type_mal_garee', siabis: 'police_v2.type_siabis', snc: 'police_v2.type_snc',
+  sc: 'police_v2.type_sc', appel_prive: 'police_v2.type_appel_prive', avp: 'police_v2.type_avp',
 }
 
 // « Appel police » = sous-types où un policier est réellement sur place → Zone de
@@ -108,6 +116,27 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     const p = searchParams.get('plate')
     if (p) setPlate(normalizePlate(p))
   }, [searchParams])
+  // Appel police envoyé par le dispatch (Olivier 18/11/2026) : le chauffeur accepte et voit l'adresse AVANT de choisir
+  // le motif (il doit être sur place pour le connaître) ; ensuite, son formulaire habituel avec l'adresse déjà encodée.
+  const appelId = searchParams.get('appel')
+  const [appel, setAppel] = useState<null | { id: string; address: string; lat: number | null; lng: number | null; note: string | null; status: string }>(null)
+  const [appelErr, setAppelErr] = useState<string | null>(null)
+  const [appelEtape, setAppelEtape] = useState<'accepter' | 'route' | 'formulaire'>('accepter')
+  const [appelBusy, setAppelBusy] = useState(false)
+  useEffect(() => {
+    if (!appelId) return
+    fetch(`/api/appels-police/${appelId}`, { cache: 'no-store' }).then(async r => {
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { setAppelErr(j.error || t('police_v2.appel_not_found')); return }
+      const a = j.appel
+      setAppel(a)
+      setAppelEtape(a.status === 'envoye' ? 'accepter' : 'route')
+    }).catch(() => setAppelErr(t('police_v2.err_network')))
+  }, [appelId])
+  const lierAppel = async (missionId: string | null) => {
+    if (!appel) return
+    try { await fetch(`/api/appels-police/${appel.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lier', mission_id: missionId }) }) } catch { /* le lien se refera à la main */ }
+  }
   const [brand,          setBrand]          = useState('')
   const [model,          setModel]          = useState('')
   const [location,       setLocation]       = useState('')
@@ -248,8 +277,6 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
   const locationRef = useRef<HTMLInputElement>(null)
   const destinationRef = useRef<HTMLInputElement>(null)
   const photoRef    = useRef<HTMLInputElement>(null)
-  const acRef       = useRef<any>(null)
-  const destAcRef   = useRef<any>(null)
 
   // Load brands on mount
   useEffect(() => {
@@ -279,6 +306,9 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     setRemarks(r => (r ? `${r}\n${line}` : line))
   }
 
+  // Zone reprise d'une fiche en cours : la zone par défaut, chargée ensuite, ne l'écrase pas.
+  const zoneReprise = useRef(false)
+
   // Google Maps autocomplete — réinitialiser quand le formulaire apparaît
   // Olivier 2026-06-02 : zones de police dynamiques (gerees dans /admin/police-zones)
   useEffect(() => {
@@ -293,48 +323,23 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
           list.forEach((z: any) => { map[z.name] = z.odoo_company_id ?? null })
           setZoneCompanyMap(map)
           const def = list.find((z: any) => z.is_default)
-          if (def) setPoliceZone(def.name)
+          if (def && !zoneReprise.current) setPoliceZone(def.name)
         }
       })
       .catch(() => {/* fallback hardcode garde */})
   }, [])
 
   useEffect(() => {
-    if (!selectedType) return
-    acRef.current = null // Reset pour forcer la réinit
-    const init = () => {
-      if (!window.google?.maps?.places || !locationRef.current) return
-      // Pas de restriction 'types' pour autoriser adresses ET etablissements
-      // (ex: "Garage Untel", "McDonald s Verviers", etc.)
-      acRef.current = new window.google.maps.places.Autocomplete(locationRef.current, {
-      })
-      acRef.current.addListener('place_changed', () => {
-        const place = acRef.current.getPlace()
-        if (place?.formatted_address) setLocation(place.formatted_address)
-        // Capture lat/lng pour le preview tarif SNC (Google Distance Matrix)
-        if (place?.geometry?.location) {
-          setLocationLat(place.geometry.location.lat())
-          setLocationLng(place.geometry.location.lng())
-        }
-      })
-    }
-    if (window.google?.maps?.places) {
-      init()
-    } else {
-      const existing = document.getElementById('gmaps-script')
-      if (!existing) {
-        const script = document.createElement('script')
-        script.id = 'gmaps-script'
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}&libraries=places&region=BE`
-        script.async = true
-        script.onload = init
-        document.head.appendChild(script)
-      } else {
-        if (window.google?.maps?.places) init()
-        else existing.addEventListener('load', init)
-      }
-    }
-  }, [selectedType])
+    if (!selectedType || !appel || location) return
+    setLocation(appel.address)
+    if (appel.lat != null && appel.lng != null) { setLocationLat(appel.lat); setLocationLng(appel.lng) }
+  }, [selectedType, appel])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Adresses : suggestions Google en gros boutons sous chaque champ (AddressSuggestions), plus le widget Autocomplete
+  // (Olivier 01/12/2026, Fred Bovy sur iPhone : « l'autocomplete n'a pas l'air de fonctionner ») — le widget était
+  // accroché une seule fois : rien quand « Remorquage » était choisi après le type, ni après « Livraison directe » ↔
+  // « Passage par dépôt » (nouveau champ) ; et sa liste réagit mal au toucher sur iPhone. Destination sans position =
+  // km à 0 dans le tarif.
 
   // ──────────── Chargement des motifs de saisie (au passage en type 'saisie') ────────────
   useEffect(() => {
@@ -353,43 +358,6 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
   useEffect(() => {
     if (selectedType !== 'saisie') setSaisieMotifCode('')
   }, [selectedType])
-
-  // ──────────── Autocomplete destination (SNC rem_client / rem_depot + Prive REM depot) ────────────
-  // Initialise une seule fois quand le champ est rendu (= scenario qui requiert
-  // une destination). Olivier 2026-05-26 : ajout Appel Prive REM depot pour
-  // saisir adresse de relivraison directement (pre-remplit la note etiquette).
-  useEffect(() => {
-    destAcRef.current = null  // reset au changement de scenario
-    const isSiabis = selectedType === 'snc' || selectedType === 'sc'
-    // Olivier 2026-05-27 : autocomplete destination pour tous les REM Appel Prive
-    // (client direct ET depot), pas seulement depot.
-    const isPriveRem = selectedType === 'appel_prive' && appelPriveType === 'REM'
-    if (!isSiabis && !isPriveRem) return
-    if (isSiabis && sncScenario !== 'rem_client' && sncScenario !== 'rem_depot') return
-
-    const init = () => {
-      if (!window.google?.maps?.places || !destinationRef.current) return
-      if (destAcRef.current) return  // deja init
-      // Pas de restriction 'types' pour autoriser adresses ET etablissements
-      destAcRef.current = new window.google.maps.places.Autocomplete(destinationRef.current, {
-      })
-      destAcRef.current.addListener('place_changed', () => {
-        const place = destAcRef.current.getPlace()
-        if (place?.formatted_address) setDestination(place.formatted_address)
-        if (place?.geometry?.location) {
-          setDestinationLat(place.geometry.location.lat())
-          setDestinationLng(place.geometry.location.lng())
-        }
-      })
-    }
-    if (window.google?.maps?.places) {
-      // Petit delai pour s assurer que le champ est rendu dans le DOM
-      setTimeout(init, 100)
-    } else {
-      // Script Google deja chargé pour location, juste attendre
-      setTimeout(init, 500)
-    }
-  }, [selectedType, sncScenario])
 
   // ──────────── Preview tarif SNC/SC en live ────────────
   // Quand SNC/SC + scenario + coords sont presents, debounce et appel
@@ -513,7 +481,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
       } catch { /* adresse lisible indisponible : on garde les coordonnées */ }
       setLocation(label)
     } catch (e: any) {
-      alert(e?.message || 'Position introuvable : tape l’adresse.')
+      alert(e?.message || t('police_v2.position_not_found'))
     } finally { setGpsBusy(false) }
   }, [])
 
@@ -586,10 +554,108 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
       }
     } catch (e: any) {
       const msg = String(e?.message || '').toLowerCase()
-      if (!/cancel|dismiss|no image/.test(msg)) setErr(`Appareil photo : ${e?.message || 'indisponible'}`)
+      if (!/cancel|dismiss|no image/.test(msg)) setErr(t('police_v2.camera_err', { m: e?.message || t('police_v2.unavailable') }))
     } finally { setShooting(false) }
   }
 
+
+  // ── Fiche en cours gardée dans le téléphone (Olivier 04/12/2026, Fred Bovy) ──
+  // Siabis non couvert commencé, chauffeur parti faire son dépannage : au retour, l'iPhone avait rechargé la page et
+  // tout était à refaire. Textes et choix dans le petit stockage, photos (déjà réduites) dans le stockage des gros
+  // fichiers ; reprise à la réouverture avec « Fiche reprise · Tout effacer » ; effacée dès que la fiche est créée ou
+  // gardée hors ligne, et au-delà de 24 h. Rien ne part au serveur avant « Envoyer », comme pour l'encaissement.
+  const CLE_BROUILLON = 'vd_police_brouillon'
+  const FILE_PHOTOS = 'police-brouillon'
+  const brouillonPret = useRef(false)
+  const [brouillonAt, setBrouillonAt] = useState<number | null>(null)
+  const [brouillonRepris, setBrouillonRepris] = useState(false)
+  const effacerBrouillon = () => {
+    try { localStorage.removeItem(CLE_BROUILLON) } catch { /* stockage indisponible */ }
+    import('@/lib/photos/attente').then(m => m.remplacer(FILE_PHOTOS, [])).catch(() => {})
+  }
+  useEffect(() => {
+    (async () => {
+      try {
+        const b = JSON.parse(localStorage.getItem(CLE_BROUILLON) || 'null')
+        const plateParam = searchParams.get('plate')
+        const memeContexte = b && (b.appelId || null) === (appelId || null)
+          && (!plateParam || normalizePlate(plateParam) === b.v?.plate)
+        if (b && Date.now() - Number(b.at || 0) >= 24 * 3_600_000) effacerBrouillon()
+        else if (memeContexte && b.v?.selectedType) {
+          const v = b.v
+          if (v.date) setDate(v.date)
+          if (v.time) setTime(v.time)
+          if (v.plate) setPlate(v.plate)
+          if (v.vin) setVin(v.vin)
+          if (v.brand) setBrand(v.brand)
+          if (v.model) setModel(v.model)
+          if (v.selectedBrandId != null) setSelectedBrandId(v.selectedBrandId)
+          if (v.vehicleFromOdoo) setVehicleFromOdoo(true)
+          if (v.location) setLocation(v.location)
+          if (v.locationLat != null) { setLocationLat(v.locationLat); setLocationLng(v.locationLng ?? null) }
+          if (v.policeZone) { zoneReprise.current = true; setPoliceZone(v.policeZone) }
+          if (v.officerName) setOfficerName(v.officerName)
+          if (v.officerPartnerId != null) setOfficerPartnerId(v.officerPartnerId)
+          if (v.ownerFirstName) setOwnerFirstName(v.ownerFirstName)
+          if (v.ownerLastName) setOwnerLastName(v.ownerLastName)
+          if (v.ownerPhone) setOwnerPhone(v.ownerPhone)
+          if (v.remarks) setRemarks(v.remarks)
+          if (v.policeBlocked) setPoliceBlocked(true)
+          if (v.saisieMotifCode) setSaisieMotifCode(v.saisieMotifCode)
+          if (v.malGareeScenario) setMalGareeScenario(v.malGareeScenario)
+          if (v.sncRequiresBalisage) setSncRequiresBalisage(true)
+          if (v.sncScenario) setSncScenario(v.sncScenario)
+          if (v.scAssistanceName) setScAssistanceName(v.scAssistanceName)
+          if (v.siabisAuto) setSiabisAuto(true)
+          if (v.amountToCollect) setAmountToCollect(v.amountToCollect)
+          if (v.appelPriveType) setAppelPriveType(v.appelPriveType)
+          if (v.appelPriveDestination) setAppelPriveDestination(v.appelPriveDestination)
+          if (v.destination) setDestination(v.destination)
+          if (v.destinationLat != null) { setDestinationLat(v.destinationLat); setDestinationLng(v.destinationLng ?? null) }
+          if (appelId && v.appelEtape === 'formulaire') setAppelEtape('formulaire')
+          setSelectedType(v.selectedType)
+          setBrouillonAt(Number(b.at) || Date.now())
+          setBrouillonRepris(true)
+          const { lister } = await import('@/lib/photos/attente')
+          const gardees = await lister(FILE_PHOTOS)
+          if (gardees.length) {
+            const enUrl = (bl: Blob) => new Promise<string>(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result || '')); r.onerror = () => ok(''); r.readAsDataURL(bl) })
+            const urls = await Promise.all(gardees.map(p => enUrl(p.blob)))
+            setPhotos(gardees.map((p, i) => new File([p.blob], `police-${p.at}-${i}.jpg`, { type: 'image/jpeg' })))
+            setPreviews(urls)
+          }
+        } else if (!b) {
+          // Pas de brouillon : des photos restées d'une fiche abandonnée ne doivent pas revenir sur la suivante.
+          import('@/lib/photos/attente').then(m => m.remplacer(FILE_PHOTOS, [])).catch(() => {})
+        }
+      } catch { /* stockage indisponible : on continue sans brouillon */ }
+      brouillonPret.current = true
+    })()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!brouillonPret.current || done || gardee || !selectedType) return
+    const saisi = [plate, vin, location, officerName, ownerFirstName, ownerLastName, ownerPhone, remarks, destination, amountToCollect].some(s => s && String(s).trim()) || photos.length > 0
+    if (!saisi) return
+    const v = {
+      selectedType, date, time, plate, vin, brand, model, selectedBrandId, vehicleFromOdoo,
+      location, locationLat, locationLng, policeZone, officerName, officerPartnerId,
+      ownerFirstName, ownerLastName, ownerPhone, remarks, policeBlocked, saisieMotifCode, malGareeScenario,
+      sncRequiresBalisage, sncScenario, scAssistanceName, siabisAuto, amountToCollect,
+      appelPriveType, appelPriveDestination, destination, destinationLat, destinationLng, appelEtape,
+    }
+    const minuteur = setTimeout(() => { try { localStorage.setItem(CLE_BROUILLON, JSON.stringify({ at: brouillonAt || Date.now(), appelId: appelId || null, v })) } catch { /* plein ou indisponible */ } }, 400)
+    return () => clearTimeout(minuteur)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedType, date, time, plate, vin, brand, model, selectedBrandId, vehicleFromOdoo, location, locationLat, policeZone, officerName, officerPartnerId, ownerFirstName, ownerLastName, ownerPhone, remarks, policeBlocked, saisieMotifCode, malGareeScenario, sncRequiresBalisage, sncScenario, scAssistanceName, siabisAuto, amountToCollect, appelPriveType, appelPriveDestination, destination, destinationLat, appelEtape, photos.length])
+  // Photos : la file du téléphone suit la liste à l'écran (ajout, suppression).
+  useEffect(() => {
+    if (!brouillonPret.current || done || gardee || !selectedType) return
+    import('@/lib/photos/attente').then(m => m.remplacer(FILE_PHOTOS, photos)).catch(() => {})
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photos])
+  // Heure de début gardée d'un enregistrement à l'autre (affichée dans le bandeau de reprise).
+  useEffect(() => { if (brouillonPret.current && selectedType && brouillonAt == null && (plate || location || photos.length)) setBrouillonAt(Date.now()) }, [selectedType, plate, location, photos.length, brouillonAt])
 
   // ── Fiche gardée dans le téléphone quand le réseau manque (Olivier 12/11/2026) ──
   const [horsLigneDispo, setHorsLigneDispo] = useState(false)
@@ -618,9 +684,9 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         },
         photos: photosB64,
       })
-      setGardee(true); setErr('')
+      setGardee(true); setErr(''); effacerBrouillon()
     } catch (e: any) {
-      setErr(`La fiche n’a pas pu être gardée dans le téléphone : ${e?.message || 'erreur inconnue'}. Note les infos et appelle le dispatch.`)
+      setErr(t('police_v2.offline_err', { m: e?.message || t('police_v2.unknown_error') }))
     } finally { setGardeEnCours(false) }
   }
 
@@ -629,17 +695,17 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     // contre le double-tap mobile (2 'click' avant le re-render) → 2 fiches créées.
     if (submittingRef.current) return
     if (!selectedType) return
-    if (!location.trim()) { setErr('Le lieu d\'intervention est requis'); return }
-    if (!plate && !vin)   { setErr('Plaque ou VIN requis'); return }
-    if (!brand)           { setErr('La marque du véhicule est requise'); return }
-    if (!model)           { setErr('Le modèle du véhicule est requis'); return }
+    if (!location.trim()) { setErr(t('police_v2.err_place')); return }
+    if (!plate && !vin)   { setErr(t('police_v2.err_plate')); return }
+    if (!brand)           { setErr(t('police_v2.err_brand')); return }
+    if (!model)           { setErr(t('police_v2.err_model')); return }
     // 3 photos minimum obligatoires à la création (preuve terrain).
-    if (photos.length < 3) { setErr('Ajoute au moins 3 photos (obligatoire).'); return }
+    if (photos.length < 3) { setErr(t('police_v2.err_photos')); return }
     // Appel police (accident/saisie/rodéo/mal garée/avp) : zone + nom du policier
     // OBLIGATOIRES (Olivier 2026-08-09 — nécessaires à la relance réquisitoire).
     if (POLICE_CALL_TYPES.includes(selectedType)) {
-      if (!policeZone.trim())  { setErr('La zone de police est obligatoire'); return }
-      if (!officerName.trim()) { setErr('Le nom du policier est obligatoire'); return }
+      if (!policeZone.trim())  { setErr(t('police_v2.err_zone')); return }
+      if (!officerName.trim()) { setErr(t('police_v2.err_officer')); return }
     }
     // Siabis (SNC / SC) : le scénario est obligatoire — sans lui, pas de montant
     // ni de clôture possible (Olivier 20/09/2026, 10154068 créée sans scénario).
@@ -654,18 +720,18 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     // sur la fiche, sur place, avec l'encaissement ou la mise en parc qui suit.
     // Saisie : motif obligatoire (demande Franck 2026-06-01).
     if (selectedType === 'saisie' && !saisieMotifCode) {
-      setErr('Le motif de la saisie est obligatoire'); return
+      setErr(t('police_v2.err_motif')); return
     }
     // Appel Privé : DSP/REM obligatoire, et pour REM le scenario destination
     // doit etre choisi explicitement.
     if (selectedType === 'appel_prive') {
-      if (!appelPriveType) { setErr('Choisis le type d\'intervention (DSP ou REM)'); return }
+      if (!appelPriveType) { setErr(t('police_v2.err_type')); return }
       if (appelPriveType === 'REM' && !appelPriveDestination) {
-        setErr('Choisis la destination du remorquage (client direct ou dépôt)'); return
+        setErr(t('police_v2.err_dest_choice')); return
       }
       // REM client direct : adresse destination OBLIGATOIRE (calcul tarif + livraison).
       if (appelPriveType === 'REM' && appelPriveDestination === 'client' && !destination.trim()) {
-        setErr('Adresse de destination obligatoire pour une REM client direct'); return
+        setErr(t('police_v2.err_dest_required')); return
       }
       // Owner : plus jamais obligatoire dans le form chauffeur (Olivier 2026-05-27).
       // Le client sera recupere via le module encaissement (recherche/creation
@@ -748,10 +814,12 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
       })
       const draftData = await draftRes.json()
       if (!draftRes.ok || !draftData.ok) {
-        setErr(draftData.error || 'Erreur création mission en mode encaissement')
+        setErr(draftData.error || t('police_v2.err_create_payment'))
         return
       }
       // Redirection directe vers la fiche mission qui pilotera l encaissement
+      await lierAppel(draftData.missionId || null)
+      effacerBrouillon()
       window.location.href = `/mission/${draftData.missionId}`
       return
     }
@@ -800,6 +868,8 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     const data = await res.json()
 
     if (data.ok) {
+      await lierAppel(data.missionId || null)
+      effacerBrouillon()
       // SNC : droit sur la fiche, où l'écran « Qu'est-ce qu'on fait ? » attend le
       // chauffeur (DSP / REM client / REM dépôt → encaissement ou parc). 24/09/2026.
       if (selectedType === 'snc' && data.missionId) { router.push(`/mission/${data.missionId}`); return }
@@ -856,12 +926,12 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         setTimeout(() => router.push('/dashboard'), 2000)
       }
     } else {
-      setErr(data.error || 'Erreur création')
+      setErr(data.error || t('police_v2.err_create'))
     }
     } catch (e: any) {
       // Erreur reseau / serveur non-JSON / timeout
       console.error('[PoliceClient] handleSubmit echec:', e?.message || e)
-      setErr(`Erreur reseau : ${e?.message || 'impossible de joindre le serveur'}. Verifie ta connexion et reessaie.`)
+      setErr(t('police_v2.err_network_detail', { m: e?.message || t('police_v2.err_server') }))
       // Pas de réseau (Olivier 12/11/2026) : l'app peut garder la fiche et l'envoyer plus tard.
       if (pluginHorsLigne()) setHorsLigneDispo(true)
     } finally {
@@ -939,15 +1009,15 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
       <div className="bg-surface rounded-3xl shadow-lg p-8 text-center max-w-sm w-full space-y-4">
         <div className="text-6xl">✅</div>
         <h1 className="text-ink text-2xl font-bold"><T k="create_mission.mission_created" /></h1>
-        <p className="text-ink-muted text-sm">Email envoyé — TowSoft en cours de mise à jour</p>
+        <p className="text-ink-muted text-sm">{t('police_v2.email_sent')}</p>
 
         {needsPayment && encaissementUrl && (
           <div className="pt-2 space-y-2">
             {needsImmediatePaymentSuccess && (
               <div className="bg-red-50 border-2 border-red-300 rounded-xl p-3 mb-2">
-                <p className="text-red-900 text-sm font-bold">⚠️ Encaissement obligatoire</p>
+                <p className="text-red-900 text-sm font-bold">{t('police_v2.payment_required')}</p>
                 <p className="text-red-800 text-xs mt-1">
-                  Redirection automatique vers l&apos;encaissement... Le client doit payer avant de partir.
+                  {t('police_v2.payment_redirect')}
                 </p>
               </div>
             )}
@@ -956,7 +1026,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
               onClick={() => router.push(encaissementUrl)}
               className="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-2xl shadow-md flex items-center justify-center gap-2"
             >
-              💳 Encaisser maintenant
+              {t('police_v2.collect_now')}
               {prefillAmount != null && (
                 <span className="font-normal opacity-90 text-sm">— {prefillAmount.toFixed(2)} €</span>
               )}
@@ -970,7 +1040,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                 onClick={() => router.push('/dashboard')}
                 className="w-full bg-surface-hover hover:bg-page text-ink-muted text-sm py-2 rounded-xl"
               >
-                Plus tard, retour au dashboard
+                {t('police_v2.later_back')}
               </button>
             )}
           </div>
@@ -982,7 +1052,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
             onClick={() => router.push('/dashboard')}
             className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-2xl shadow-md"
           >
-            Retour au dashboard
+            {t('police_v2.back_dashboard')}
           </button>
         )}
 
@@ -993,6 +1063,45 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         )}
       </div>
     </div>
+    )
+  }
+
+  // ── Appel police du dispatch : accepter, puis la route, puis le motif ─────
+  if (appelId && !selectedType && (appelErr || !appel || appel.status === 'annule' || appelEtape !== 'formulaire')) {
+    const nav = (app: 'waze' | 'gmaps') => openNavigation(app, appel?.lat ?? null, appel?.lng ?? null, appel?.address || '')
+    return (
+      <div className="min-h-screen bg-page px-4 pt-12 pb-8 flex flex-col gap-4">
+        <button onClick={() => router.push('/dashboard')} className="self-start text-ink-muted text-sm flex items-center gap-1 min-h-[44px]">← <T k="encaissement.btn_back" /></button>
+        <h1 className="text-ink text-2xl font-bold"><T k="create_mission.appel_titre" /></h1>
+        {appelErr && <p className="rounded-xl bg-red-50 text-red-800 font-semibold px-4 py-3">{appelErr === 'Cet appel est confié à un autre chauffeur.' ? <T k="create_mission.appel_autre" /> : appelErr}</p>}
+        {!appel && !appelErr && <p className="text-ink-muted flex items-center gap-2"><Loader2 className="animate-spin" size={16} /> …</p>}
+        {appel?.status === 'annule' && <p className="rounded-xl bg-amber-50 text-amber-900 font-semibold px-4 py-3"><T k="create_mission.appel_annule" /></p>}
+        {appel && appel.status !== 'annule' && (<>
+          <div className="rounded-2xl border-2 border-red-600 bg-surface p-4 flex flex-col gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-red-700"><T k="create_mission.appel_adresse" /></span>
+            <span className="text-ink text-lg font-bold">{appel.address}</span>
+            {appel.note && <span className="text-ink-secondary text-sm"><b><T k="create_mission.appel_mot_dispatch" /> :</b> {appel.note}</span>}
+          </div>
+          {appelEtape === 'accepter' ? (<>
+            <p className="text-ink-secondary text-sm"><T k="create_mission.appel_intro" /></p>
+            <button disabled={appelBusy} onClick={async () => {
+              setAppelBusy(true)
+              try {
+                const r = await fetch(`/api/appels-police/${appel.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'accepter' }) })
+                const j = await r.json().catch(() => ({}))
+                if (!r.ok) { setAppelErr(j.error || t('police_v2.err_generic')); return }
+                setAppelEtape('route')
+              } catch { setAppelErr(t('police_v2.err_network')) } finally { setAppelBusy(false) }
+            }} className="min-h-[56px] rounded-2xl bg-red-700 text-white font-bold text-lg disabled:opacity-50">{appelBusy ? '…' : <T k="create_mission.appel_accepter" />}</button>
+          </>) : (<>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => nav('waze')} className="min-h-[52px] rounded-xl bg-sky-700 text-white font-bold">🧭 Waze</button>
+              <button onClick={() => nav('gmaps')} className="min-h-[52px] rounded-xl border-2 border-sky-700 text-sky-800 font-bold">🗺️ Google Maps</button>
+            </div>
+            <button onClick={() => setAppelEtape('formulaire')} className="min-h-[56px] rounded-2xl bg-ink text-surface font-bold text-lg"><T k="create_mission.appel_sur_place" /></button>
+          </>)}
+        </>)}
+      </div>
     )
   }
 
@@ -1009,7 +1118,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
           <button key={type} onClick={() => setSelectedType(type)}
             className={`w-full flex items-center gap-4 p-5 ${conf.color} rounded-2xl text-left active:scale-[0.98] transition shadow-md`}>
             <span className="text-3xl">{conf.icon}</span>
-            <span className="text-white font-bold text-lg">{conf.label}</span>
+            <span className="text-white font-bold text-lg">{t(TYPE_LABEL_KEYS[type])}</span>
             <span className="ml-auto text-white/70 text-xl">›</span>
           </button>
         ))}
@@ -1022,17 +1131,25 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
     <div className="min-h-screen bg-page pb-32">
       {/* Header */}
       <div className={`${cfg!.color} px-4 pt-12 pb-5 shadow-md`}>
-        <button onClick={() => setSelectedType(null)} className="mb-3 text-white/80 text-sm">← Changer de type</button>
-        <h1 className="text-white text-xl font-bold">{cfg!.icon} {cfg!.label}</h1>
+        <button onClick={() => setSelectedType(null)} className="mb-3 text-white/80 text-sm">{t('police_v2.change_type')}</button>
+        <h1 className="text-white text-xl font-bold">{cfg!.icon} {t(TYPE_LABEL_KEYS[selectedType])}</h1>
       </div>
+
+      {brouillonRepris && (
+        <div className="mx-4 mt-4 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 flex flex-wrap items-center gap-2">
+          <span className="flex-1 min-w-0">{t('police_v2.draft_restored', { h: new Date(brouillonAt || Date.now()).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') })}</span>
+          <button type="button" onClick={() => { try { localStorage.removeItem(CLE_BROUILLON) } catch { /* indisponible */ } ; window.location.reload() }}
+            className="min-h-[44px] px-3 rounded-lg border border-blue-300 bg-white text-blue-900 text-xs font-semibold">{t('police_v2.draft_clear')}</button>
+        </div>
+      )}
 
       <div className="px-4 py-5 space-y-4">
 
         {/* Date/Heure */}
         <Section title={t('create_mission.section_datetime')}>
           <div className="grid grid-cols-2 gap-3">
-            <LInput label="Date" value={date} onChange={setDate} placeholder="DD-MM-YYYY" />
-            <LInput label="Heure" value={time} onChange={setTime} placeholder="HH:MM" />
+            <LInput label={t('police_v2.date')} value={date} onChange={setDate} placeholder="DD-MM-YYYY" />
+            <LInput label={t('police_v2.time')} value={time} onChange={setTime} placeholder="HH:MM" />
           </div>
         </Section>
 
@@ -1098,7 +1215,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         <Section title={t('create_mission.section_vehicle')}>
           <div>
             <label className="block text-ink-secondary text-xs font-medium mb-1">
-              Plaque<span className="text-critical ml-0.5">*</span>
+              {t('police_v2.plate')}<span className="text-critical ml-0.5">*</span>
             </label>
             <div className="flex gap-2">
               <input type="text" value={plate}
@@ -1116,7 +1233,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
           <div>
             <label className="block text-ink-secondary text-xs font-medium mb-1">VIN</label>
             <div className="flex gap-2">
-              <input value={vin} onChange={e => setVin(e.target.value.toUpperCase())} placeholder="Optionnel"
+              <input value={vin} onChange={e => setVin(e.target.value.toUpperCase())} placeholder={t('police_v2.optional')}
                 className="flex-1 bg-surface border border-strong rounded-xl px-3 py-2.5 text-ink text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft" />
               <ScanButton mode="vin" value={vin} onScan={setVin}
                 className="px-3 bg-brand/10 text-brand rounded-xl text-sm flex items-center justify-center min-w-[48px]" label="📷" />
@@ -1125,10 +1242,10 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
 
           {/* Marque */}
           <div>
-            <label className="block text-ink-secondary text-xs font-medium mb-1">Marque</label>
+            <label className="block text-ink-secondary text-xs font-medium mb-1">{t('police_v2.brand')}</label>
             <button onClick={() => setShowBrands(true)}
               className="w-full bg-surface border border-strong rounded-xl px-3 py-2.5 text-left text-sm text-ink flex items-center justify-between">
-              <span className={brand ? 'text-ink' : 'text-ink-faint'}>{brand || 'Sélectionner une marque'}</span>
+              <span className={brand ? 'text-ink' : 'text-ink-faint'}>{brand || t('police_v2.pick_brand')}</span>
               <span className="text-ink-faint">▼</span>
             </button>
           </div>
@@ -1136,10 +1253,10 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
           {/* Modèle */}
           {brand && (
             <div>
-              <label className="block text-ink-secondary text-xs font-medium mb-1">Modèle</label>
+              <label className="block text-ink-secondary text-xs font-medium mb-1">{t('police_v2.model')}</label>
               <button onClick={() => setShowModels(true)}
                 className="w-full bg-surface border border-strong rounded-xl px-3 py-2.5 text-left text-sm text-ink flex items-center justify-between">
-                <span className={model ? 'text-ink' : 'text-ink-faint'}>{model || 'Sélectionner un modèle'}</span>
+                <span className={model ? 'text-ink' : 'text-ink-faint'}>{model || t('police_v2.pick_model')}</span>
                 <span className="text-ink-faint">▼</span>
               </button>
             </div>
@@ -1147,7 +1264,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
 
           {vehicleFromOdoo && (
             <div className="bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 text-orange-800 text-xs leading-relaxed">
-              ✓ Véhicule existant Odoo utilisé. Modifier marque/modèle ne créera pas de doublon — la plaque pointe déjà sur cette fiche.
+              {t('police_v2.vehicle_existing')}
             </div>
           )}
         </Section>
@@ -1155,19 +1272,23 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         {/* Intervention */}
         <Section title={t('create_mission.section_intervention')}>
           <div>
-            <label className="block text-ink-secondary text-xs font-medium mb-1">Lieu d&apos;intervention <span className="text-critical">*</span></label>
+            <label className="block text-ink-secondary text-xs font-medium mb-1">{t('police_v2.place')} <span className="text-critical">*</span></label>
             <div className="flex gap-2">
-              <input ref={locationRef} value={location} onChange={e => setLocation(e.target.value)}
-                placeholder="Rue, autoroute..."
+              <input ref={locationRef} value={location} onChange={e => { setLocation(e.target.value); if (locationLat != null) { setLocationLat(null); setLocationLng(null) } }}
+                placeholder={t('police_v2.place_ph')}
                 className="flex-1 bg-surface border border-strong rounded-xl px-3 py-2.5 text-ink text-sm outline-none focus:border-blue-500" />
-              <button onClick={getGPS} disabled={gpsBusy} aria-label="Utiliser ma position"
+              <button onClick={getGPS} disabled={gpsBusy} aria-label={t('police_v2.use_position')}
                 className="min-w-[44px] min-h-[44px] px-3 py-2.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-600 text-sm font-medium disabled:opacity-60">
                 {gpsBusy ? '⏳' : '🎯'}
               </button>
             </div>
+            {locationLat == null && location.trim().length >= 4 && (
+              <div className="mt-2"><AddressSuggestions text={location} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+                onPick={a => { setLocation(a.label); setLocationLat(a.lat); setLocationLng(a.lng) }} /></div>
+            )}
           </div>
-          {!cfg!.hidePolice && <LSelect label="Zone de police" value={policeZone} onChange={setPoliceZone} options={policeZones} required={POLICE_CALL_TYPES.includes(selectedType)} />}
-          {!cfg!.hidePolice && <OfficerAutocomplete label="Nom du policier" value={officerName} onChange={setOfficerName} onPickPartner={setOfficerPartnerId} companyId={zoneCompanyMap[policeZone] ?? null} required={POLICE_CALL_TYPES.includes(selectedType)} />}
+          {!cfg!.hidePolice && <LSelect label={t('police_v2.zone')} value={policeZone} onChange={setPoliceZone} options={policeZones} required={POLICE_CALL_TYPES.includes(selectedType)} />}
+          {!cfg!.hidePolice && <OfficerAutocomplete label={t('police_v2.officer')} value={officerName} onChange={setOfficerName} onPickPartner={setOfficerPartnerId} companyId={zoneCompanyMap[policeZone] ?? null} required={POLICE_CALL_TYPES.includes(selectedType)} />}
         </Section>
 
         {/* Propriétaire — toujours optionnel. Pour les sources avec paiement
@@ -1186,15 +1307,14 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
             <Section title={t('create_mission.section_owner_optional')}>
               {autoLinkViaPayment && (
                 <p className="text-blue-800 text-xs bg-blue-50 border border-blue-200 rounded-lg px-2 py-1.5">
-                  💡 Le client sera lié automatiquement à la mission lors de l&apos;encaissement
-                  (recherche / création depuis le module paiement).
+                  {t('police_v2.owner_autolink')}
                 </p>
               )}
               <div className="grid grid-cols-2 gap-3">
-                <LInput label="Prénom" value={ownerFirstName} onChange={setOwnerFirstName} />
-                <LInput label="Nom" value={ownerLastName} onChange={setOwnerLastName} />
+                <LInput label={t('police_v2.first_name')} value={ownerFirstName} onChange={setOwnerFirstName} />
+                <LInput label={t('police_v2.last_name')} value={ownerLastName} onChange={setOwnerLastName} />
               </div>
-              <LInput label="Téléphone" value={ownerPhone} onChange={setOwnerPhone} type="tel" />
+              <LInput label={t('police_v2.phone')} value={ownerPhone} onChange={setOwnerPhone} type="tel" />
             </Section>
           )
         })()}
@@ -1207,12 +1327,12 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
               {/* Type d intervention */}
               <div>
                 <label className="text-xs font-medium text-ink-secondary mb-1.5 block">
-                  Type d&apos;intervention *
+                  {t('police_v2.interv_type')}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {([
-                    { key: 'DSP', label: '🔧 DSP', desc: 'Dépannage sur place' },
-                    { key: 'REM', label: '🚛 REM', desc: 'Remorquage' },
+                    { key: 'DSP', label: '🔧 DSP', desc: t('police_v2.dsp_desc') },
+                    { key: 'REM', label: '🚛 REM', desc: t('police_v2.rem_desc') },
                   ] as const).map(opt => (
                     <button
                       key={opt.key}
@@ -1242,12 +1362,12 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
               {appelPriveType === 'REM' && (
                 <div>
                   <label className="text-xs font-medium text-ink-secondary mb-1.5 block">
-                    Destination du remorquage *
+                    {t('police_v2.tow_dest')}
                   </label>
                   <div className="grid grid-cols-1 gap-2">
                     {([
-                      { key: 'client', label: '🏠 Livraison directe client', desc: 'Vers l\'adresse client. Paiement immédiat, pas d\'étiquette parc. Coordonnées client obligatoires.' },
-                      { key: 'depot',  label: '🏢 Passage par dépôt Pepinster', desc: 'Mise en parc Transit. Étiquette imprimée. Coordonnées client optionnelles (passera au bureau).' },
+                      { key: 'client', label: t('police_v2.dest_client'), desc: t('police_v2.dest_client_desc') },
+                      { key: 'depot',  label: t('police_v2.dest_depot'), desc: t('police_v2.dest_depot_desc') },
                     ] as const).map(opt => (
                       <button
                         key={opt.key}
@@ -1275,20 +1395,24 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                 <div>
                   <label className="text-xs font-medium text-ink-secondary mb-1.5 block">
                     {appelPriveDestination === 'client'
-                      ? <>Adresse de destination <span className="text-critical">*</span></>
-                      : 'Adresse de relivraison (optionnelle)'}
+                      ? <>{t('police_v2.dest_addr')} <span className="text-critical">*</span></>
+                      : t('police_v2.redelivery_addr')}
                   </label>
                   <input
                     ref={destinationRef}
                     value={destination}
-                    onChange={e => setDestination(e.target.value)}
-                    placeholder="Rue, n°, code postal, ville…"
+                    onChange={e => { setDestination(e.target.value); if (destinationLat != null) { setDestinationLat(null); setDestinationLng(null) } }}
+                    placeholder={t('police_v2.addr_ph')}
                     className="w-full bg-surface border border-strong rounded-xl px-3 py-2.5 text-ink text-sm outline-none focus:border-green-500"
                   />
+                  {destinationLat == null && destination.trim().length >= 4 && (
+                    <div className="mt-2"><AddressSuggestions text={destination} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+                      onPick={a => { setDestination(a.label); setDestinationLat(a.lat); setDestinationLng(a.lng) }} /></div>
+                  )}
                   <p className="text-xs text-ink-muted mt-1">
                     {appelPriveDestination === 'client'
-                      ? '💡 Adresse où le véhicule sera livré. Permet aussi le calcul de tarif km exact.'
-                      : '💡 Si renseignée, sera imprimée sur l\'étiquette parc. Sinon : "En attente d\'info adresse de relivraison".'}
+                      ? t('police_v2.dest_hint_client')
+                      : t('police_v2.dest_hint_depot')}
                   </p>
                 </div>
               )}
@@ -1296,11 +1420,10 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
               {/* Forfait negocie */}
               <div className="bg-amber-500/10 border-2 border-amber-500/60 rounded-2xl p-3">
                 <label className="block text-ink text-sm font-bold mb-1">
-                  💳 Paiement à réclamer au client (TVAC)
+                  {t('police_v2.pay_title')}
                 </label>
                 <p className="text-ink-muted text-xs leading-relaxed mb-2">
-                  Forfait négocié au téléphone, montant <strong>TVAC</strong>.
-                  Laisse vide si pas de forfait — on appliquera le tarif Privé en vigueur.
+                  {t('police_v2.pay_hint')}
                 </p>
                 <div className="flex items-center gap-2">
                   <input
@@ -1313,7 +1436,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                     placeholder="0.00"
                     className="flex-1 bg-surface border border-strong rounded-xl px-3 py-2.5 text-ink text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
                   />
-                  <span className="text-ink-muted text-sm font-medium">€ TVAC</span>
+                  <span className="text-ink-muted text-sm font-medium">{t('police_v2.eur_tvac')}</span>
                 </div>
               </div>
 
@@ -1323,7 +1446,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                   {priveEstimateLoading && (
                     <div className="text-green-800 text-xs flex items-center gap-2">
                       <Loader2 className="w-3 h-3 animate-spin" />
-                      Calcul du tarif estimé...
+                      {t('police_v2.calc_estimate')}
                     </div>
                   )}
                   {!priveEstimateLoading && priveEstimateError && (
@@ -1331,7 +1454,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                   )}
                   {!priveEstimateLoading && priveEstimate && (
                     <div className="space-y-1">
-                      <div className="text-green-900 text-xs font-semibold uppercase tracking-wide">Tarif estimé</div>
+                      <div className="text-green-900 text-xs font-semibold uppercase tracking-wide">{t('police_v2.estimate')}</div>
                       {priveEstimate.lines?.map((ln, i) => (
                         <div key={i} className="flex justify-between text-green-800 text-xs">
                           <span>{ln.name}{ln.qty > 1 ? ` × ${ln.qty}` : ''}</span>
@@ -1339,11 +1462,11 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                         </div>
                       ))}
                       <div className="flex justify-between text-green-900 text-sm font-bold pt-1 border-t border-green-200">
-                        <span>Total TVAC</span>
+                        <span>{t('police_v2.total_tvac')}</span>
                         <span className="tabular-nums">{priveEstimate.total_tvac.toFixed(2)} €</span>
                       </div>
                       <div className="flex justify-between text-green-700 text-xs">
-                        <span>HTVA</span>
+                        <span>{t('police_v2.htva')}</span>
                         <span className="tabular-nums">{priveEstimate.total_htva.toFixed(2)} €</span>
                       </div>
                     </div>
@@ -1361,8 +1484,8 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
           <Section title={t('create_mission.section_mal_garee')}>
             <div className="grid grid-cols-1 gap-2">
               {([
-                { key: 'chargement',      label: '🚛 Chargement et mise en parc',  desc: 'Workflow standard : véhicule chargé et mis en zone L. Restitution ultérieure au propriétaire (avec gardiennage).' },
-                { key: 'deplacement_paye', label: '💳 Déplacement avec paiement',    desc: 'Le client arrive AVANT chargement. Paye 125€ TVAC pour le déplacement de la dépanneuse. Véhicule pas chargé, pas de parc.' },
+                { key: 'chargement',      label: t('police_v2.mg_load'),  desc: t('police_v2.mg_load_desc') },
+                { key: 'deplacement_paye', label: t('police_v2.mg_paid'),    desc: t('police_v2.mg_paid_desc') },
               ] as const).map(opt => (
                 <button
                   key={opt.key}
@@ -1387,11 +1510,11 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         {selectedType === 'saisie' && (
           <Section title={t('create_mission.section_saisie_motif')}>
             {loadingSaisieMotifs ? (
-              <p className="text-ink-faint text-sm text-center py-4">Chargement…</p>
+              <p className="text-ink-faint text-sm text-center py-4">{t('police_v2.loading')}</p>
             ) : saisieMotifs.length === 0 ? (
               <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-4 text-center">
-                <p className="text-amber-900 font-semibold">⚠️ Aucun motif configuré</p>
-                <p className="text-amber-700 text-xs mt-1">L admin doit configurer la liste via /admin/saisie-motifs avant que tu puisses créer cette mission.</p>
+                <p className="text-amber-900 font-semibold">{t('police_v2.no_motif')}</p>
+                <p className="text-amber-700 text-xs mt-1">{t('police_v2.no_motif_hint')}</p>
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto p-1">
@@ -1430,10 +1553,10 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
               />
               <div className="flex-1">
                 <div className="text-ink text-sm font-medium">
-                  Le policier exige que le propriétaire passe au commissariat avant restitution
+                  {t('police_v2.block_title')}
                 </div>
                 <div className="text-ink-muted text-xs mt-1">
-                  Active ce toggle si le policier sur place le demande (souvent pour les véhicules étrangers, parfois pour les belges). À la restitution, on demandera confirmation que le propriétaire s&apos;est bien présenté à la police.
+                  {t('police_v2.block_hint')}
                 </div>
               </div>
             </label>
@@ -1443,7 +1566,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         {/* Remarques */}
         <Section title={t('create_mission.section_remarks')}>
           <textarea value={remarks} onChange={e => setRemarks(e.target.value)} rows={3}
-            placeholder="Observations..."
+            placeholder={t('police_v2.remarks_ph')}
             className="w-full bg-surface border border-strong rounded-xl px-3 py-3 text-ink text-sm outline-none resize-none focus:border-blue-500" />
         </Section>
 
@@ -1458,7 +1581,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
               )}
 
               <div className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs text-blue-900">
-                Le scénario (DSP, remorquage vers le client ou vers le dépôt) se choisit sur la fiche, une fois la fiche créée : tu es déjà « sur place ».
+                {t('police_v2.scenario_notice')}
               </div>
               <div hidden>
                 <label className="text-xs font-medium text-ink-secondary mb-1.5 block">
@@ -1496,10 +1619,10 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                 />
                 <div className="flex-1">
                   <div className="text-ink text-sm font-medium">
-                    Intervention avec balisage (véhicule de sécurité)
+                    {t('police_v2.balisage')}
                   </div>
                   <div className="text-ink-muted text-xs mt-1">
-                    Active si un véhicule de sécurité a dû être placé avant l&apos;incident. Génère un supplément SIABAL à la facturation (150 € HTVA normal / 175,21 € HTVA majoré).
+                    {t('police_v2.balisage_hint')}
                   </div>
                 </div>
               </label>
@@ -1509,8 +1632,8 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-ink-secondary block">
                     {sncScenario === 'rem_client'
-                      ? 'Adresse de destination (livraison) *'
-                      : 'Adresse de relivraison future (optionnelle)'}
+                      ? t('police_v2.snc_dest_req')
+                      : t('police_v2.snc_dest_opt')}
                   </label>
                   <input
                     ref={destinationRef}
@@ -1521,12 +1644,16 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                       if (destinationLat != null) { setDestinationLat(null); setDestinationLng(null) }
                     }}
                     placeholder={sncScenario === 'rem_client'
-                      ? 'Ex: Rue de la Gare 10, 4800 Verviers'
-                      : 'Si déjà connue (optionnel)'}
+                      ? t('police_v2.snc_ph_req')
+                      : t('police_v2.snc_ph_opt')}
                     className="w-full bg-surface border border-strong rounded-xl px-3 py-3 text-ink text-sm outline-none focus:border-blue-500"
                   />
                   {sncScenario === 'rem_client' && destinationLat == null && destination.trim() && (
-                    <p className="text-xs text-warning">⚠ Sélectionne la destination dans les suggestions Google pour calculer le tarif.</p>
+                    <p className="text-xs text-warning">{t('police_v2.pick_suggestion')}</p>
+                  )}
+                  {destinationLat == null && destination.trim().length >= 4 && (
+                    <AddressSuggestions text={destination} gmKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''}
+                      onPick={a => { setDestination(a.label); setDestinationLat(a.lat); setDestinationLng(a.lng) }} />
                   )}
                 </div>
               )}
@@ -1536,7 +1663,7 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                 (sncScenario !== 'rem_client' || (destinationLat != null && destinationLng != null)) && (
                 <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <div className="text-sm font-bold text-blue-900">💰 Tarif estimé</div>
+                    <div className="text-sm font-bold text-blue-900">{t('police_v2.estimate_icon')}</div>
                     {previewLoading && <Loader2 size={14} className="animate-spin text-blue-600" />}
                   </div>
                   {previewError && (
@@ -1556,16 +1683,16 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                       </div>
                       <div className="border-t border-blue-300 pt-2 space-y-0.5 text-xs">
                         <div className="flex justify-between text-blue-700">
-                          <span>Total HTVA</span>
+                          <span>{t('police_v2.total_htva')}</span>
                           <span className="font-mono">{sncPreview.total_htva.toFixed(2)} €</span>
                         </div>
                         <div className="flex justify-between font-bold text-blue-900 text-sm">
-                          <span>Total TVAC à encaisser</span>
+                          <span>{t('police_v2.total_tvac_collect')}</span>
                           <span className="font-mono">{sncPreview.total_tvac.toFixed(2)} €</span>
                         </div>
                       </div>
                       {sncPreview.metrics?.is_majored && (
-                        <div className="text-xs text-orange-700 font-medium">⏰ Plage horaire majorée appliquée</div>
+                        <div className="text-xs text-orange-700 font-medium">{t('police_v2.majored')}</div>
                       )}
                       <div className="text-[10px] text-blue-700 italic">{sncPreview.metrics?.note}</div>
                     </>
@@ -1603,24 +1730,24 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
                   className={`flex-1 py-3 border-2 border-dashed rounded-xl text-sm font-semibold disabled:opacity-50 ${
                     photos.length < 3 ? 'border-amber-400 text-amber-600' : 'border-strong text-ink-secondary'
                   }`}>
-                  {shooting ? '📷 Rafale en cours…' : '📷 Prendre les photos'}
+                  {shooting ? t('police_v2.burst_busy') : t('police_v2.take_photos')}
                 </button>
                 <button type="button" disabled={shooting} onClick={() => shootBurst('gallery')}
                   className="px-4 py-3 border-2 border-dashed border-strong rounded-xl text-sm text-ink-secondary disabled:opacity-50">🖼️</button>
               </div>
-              <p className="text-ink-faint text-xs text-center">Une photo après l'autre, sans revenir ici. Appuie sur <b>Annuler</b> dans l'appareil quand toutes les photos sont prises.</p>
+              <p className="text-ink-faint text-xs text-center">{t('police_v2.burst_hint')}</p>
             </div>
           ) : (
             <button onClick={() => photoRef.current?.click()}
               className={`w-full py-3 border-2 border-dashed rounded-xl text-sm ${
                 photos.length < 3 ? 'border-amber-400 text-amber-600 hover:border-amber-500' : 'border-strong text-ink-faint hover:border-gray-400'
               }`}>
-              📷 Ajouter des photos
+              {t('police_v2.add_photos')}
             </button>
           )}
           {photos.length < 3 && (
             <p className="text-amber-600 text-xs mt-1.5 text-center">
-              ⚠️ {3 - photos.length} photo(s) encore requise(s) — minimum 3 pour créer la fiche.
+              {t('police_v2.photos_missing', { n: 3 - photos.length })}
             </p>
           )}
         </Section>
@@ -1628,17 +1755,17 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         {err && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-critical text-sm">{err}</div>}
         {horsLigneDispo && !gardee && (
           <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 space-y-2">
-            <p className="text-amber-900 text-sm">Pas de réseau ? Garde la fiche dans le téléphone : elle partira toute seule dès que le réseau revient, avec l’heure de maintenant.</p>
+            <p className="text-amber-900 text-sm">{t('police_v2.offline_hint')}</p>
             <button onClick={garderHorsLigne} disabled={gardeEnCours}
               className="w-full min-h-[48px] rounded-xl bg-amber-600 text-white font-semibold disabled:opacity-60">
-              {gardeEnCours ? 'Enregistrement…' : '📵 Garder la fiche dans le téléphone'}
+              {gardeEnCours ? t('police_v2.saving') : t('police_v2.offline_keep')}
             </button>
           </div>
         )}
         {gardee && (
           <div className="bg-emerald-50 border border-emerald-300 rounded-xl px-4 py-3 space-y-2">
-            <p className="text-emerald-800 text-sm font-medium">✅ Fiche gardée dans le téléphone. Elle sera envoyée dès que le réseau revient.</p>
-            <button onClick={() => router.push('/dashboard')} className="w-full min-h-[48px] rounded-xl bg-emerald-700 text-white font-semibold">Retour à l’accueil</button>
+            <p className="text-emerald-800 text-sm font-medium">{t('police_v2.offline_kept')}</p>
+            <button onClick={() => router.push('/dashboard')} className="w-full min-h-[48px] rounded-xl bg-emerald-700 text-white font-semibold">{t('police_v2.back_home')}</button>
           </div>
         )}
       </div>
@@ -1660,17 +1787,17 @@ export default function PoliceClient({ userRole = 'driver' }: { userRole?: strin
         const submitLabel = loading
           ? `⏳ ${t('create_mission.creating')}`
           : needsImmediatePayment
-            ? `💳 Encaisser`
+            ? t('police_v2.collect_btn')
             : `${cfg!.icon} ${t('create_mission.create_mission_btn')}`
         return (
-          <div className="fixed bottom-0 left-0 right-0 bg-surface/95 border-t border px-4 py-4 shadow-lg">
+          <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border px-4 py-4 shadow-lg">
             <button onClick={handleSubmit} disabled={loading}
               className={`w-full py-4 ${cfg!.color} disabled:opacity-50 text-white font-bold rounded-2xl text-base shadow-md`}>
               {submitLabel}
             </button>
             {needsImmediatePayment && !loading && (
               <p className="text-ink-muted text-xs text-center mt-2">
-                ⚠️ Encaissement obligatoire — redirection automatique vers la page paiement après création
+                {t('police_v2.payment_footer')}
               </p>
             )}
           </div>

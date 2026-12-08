@@ -196,12 +196,16 @@ async function remboursementsEnAttente(C: number, rows: any[]): Promise<EnAttent
   const { data: rembs } = await sb.from('remboursements_clients').select('id, iban').in('id', live.map(r => r.remb_id).filter(Boolean))
   return live.map(r => {
     const iban = (rembs || []).find((x: any) => x.id === r.remb_id)?.iban || null
-    const compte = (bank.get(r.partner_id) || []).find(c => c.ok && c.acc.replace(/\s+/g, '').toUpperCase() === String(iban || '').toUpperCase())
+    // Sans remboursement client (remb_id vide) : dette ouverte envers un tiers, réglée sur son compte confirmé pour les
+    // virements (Olivier 07/12/2026 : Riga rembourse à VD la facture Pirtek que VD avait payée, OD/2026/12/0001).
+    const compte = r.remb_id
+      ? (bank.get(r.partner_id) || []).find(c => c.ok && c.acc.replace(/\s+/g, '').toUpperCase() === String(iban || '').toUpperCase())
+      : (bank.get(r.partner_id) || []).find(c => c.ok)
     const amount = Math.min(Number(r.amount), Math.abs(byId.get(r.aml_id).amount_residual))
     return {
       move_id: r.move_id, move_name: r.move_name, partner_id: r.partner_id, partner_name: r.partner_name, ref: r.ref, invoice_date: null, due_date: null,
       amount, communication: r.communication, iban: compte?.acc || null, compte_id: compte?.id || null, ibanAConfirmer: null,
-      remarques: ['Remboursement d’un double paiement'], aml_id: r.aml_id, id: r.id, ajoute_le: r.ajoute_le,
+      remarques: [r.remb_id ? 'Remboursement d’un double paiement' : 'Remboursement à une société du groupe (dette ouverte)'], aml_id: r.aml_id, id: r.id, ajoute_le: r.ajoute_le,
     }
   })
 }

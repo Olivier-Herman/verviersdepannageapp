@@ -23,6 +23,7 @@
 //   - reprise par une assistance en relivraison (REL) : pas de restitution au comptoir,
 //     seul le contrôle de levée (si saisi) s'applique à la sortie.
 
+import { estSaisie, levee } from '@/lib/parc/etat-sortie'
 import { buildDossier, type DossierLeg } from '@/lib/dossier/build'
 import { getExitControlState, isAssistanceSource } from '@/lib/missions/exit-control'
 import { sourceLabel } from '@/lib/missions/source-catalog'
@@ -54,12 +55,13 @@ export const PAYER_LABELS: Record<Payer, string> = { client: 'Client', parquet: 
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 
+// Règle unique depuis le 29/11/2026 : src/lib/parc/etat-sortie.ts (ces deux noms restent pour les écrans existants).
 export function isSaisieLike(m: { source?: string | null; saisie_motif_code?: string | null }): boolean {
-  return ['police_saisie', 'police_rodeo'].includes(String(m.source || '')) || !!m.saisie_motif_code
+  return estSaisie(m)
 }
 
 export function leveeOk(m: any): { ok: boolean; temporaire: boolean; label: string } {
-  const has = !!(m.police_levee_saisie_ok || m.levee_saisie_at)
+  const has = levee(m).presente
   const temporaire = m.levee_saisie_type === 'temporaire'
   if (!has) return { ok: false, temporaire: false, label: 'Pas de levée de saisie au dossier.' }
   const d = m.levee_saisie_date ? new Date(m.levee_saisie_date).toLocaleDateString('fr-BE') : null

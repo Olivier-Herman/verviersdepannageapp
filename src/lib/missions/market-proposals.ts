@@ -114,12 +114,13 @@ function available(d: Driver | undefined | null): boolean {
 
 async function missionCtx(sb: Sb, missionId: string): Promise<(MissionCtx & { status: string; assigned_to: string | null; received_at: string | null }) | null> {
   const { data: m } = await sb.from('incoming_missions')
-    .select('id, mission_number, status, assigned_to, source, received_at, mission_type, vehicle_brand, vehicle_model, vehicle_plate, incident_city, incident_address, touring_missing_since')
+    .select('id, mission_number, status, assigned_to, source, received_at, mission_type, vehicle_brand, vehicle_model, vehicle_plate, incident_city, incident_address, touring_missing_since, attente_paiement_at')
     .eq('id', missionId).maybeSingle()
   if (!m) return null
   const source = (m.source || '').toUpperCase()
   // Absente de COMEX (Touring l'a retirée ou refusée) : plus proposable tant qu'elle n'y revient pas.
-  const masked = !!m.touring_missing_since && ['new', 'dispatching'].includes(m.status)
+  // Relivraison en attente du paiement du client (08/12/2026) : pas proposable non plus.
+  const masked = (!!m.touring_missing_since || !!(m as any).attente_paiement_at) && ['new', 'dispatching'].includes(m.status)
   return {
     id: m.id, number: m.mission_number ?? null, source, status: masked ? 'masked' : m.status, assigned_to: m.assigned_to, received_at: m.received_at,
     type:    TYPE_LABEL[(m.mission_type || '').toLowerCase().trim()] || '📋 Mission',
@@ -246,8 +247,11 @@ async function infoOnlyFlow(sb: Sb, ctx: MissionCtx, duty: GardeNight): Promise<
     const { data: missions } = await sb.from('incoming_missions')
       .select('status, on_way_at, on_site_at, loaded_at, incident_city, incident_address, destination_address')
       .eq('assigned_to', first.id).in('status', BUSY_STATUSES)
-    if (missions?.length) {
-      await sendNotification(reserve.id, 'market_new_mission', { ...base, body: `${base.body}\n${describeBusy(first.name, missions)}`, data: { role: 'reserve' } })
+    // Un appel police en cours (pas encore de fiche) occupe aussi le 1er départ (Olivier 03/12/2026).
+    const { data: appel } = await sb.from('appels_police').select('address').eq('driver_id', first.id).in('status', ['envoye', 'accepte']).limit(1).maybeSingle()
+    if (missions?.length || appel) {
+      const occupe = missions?.length ? describeBusy(first.name, missions) : `${first.name} est sur un appel police (${String((appel as any)?.address || '').trim() || 'adresse inconnue'}).`
+      await sendNotification(reserve.id, 'market_new_mission', { ...base, body: `${base.body}\n${occupe}`, data: { role: 'reserve' } })
         .catch(e => console.error('[market-proposals] info réserve échouée', e?.message))
     }
   }

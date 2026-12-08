@@ -87,6 +87,7 @@
  <tr><td>69</td><td>Voir les kilomètres calculés</td><td>p. 13</td></tr>
  <tr><td>70</td><td>Annuler / Ignorer une mission</td><td>p. 13</td></tr>
  <tr><td>71</td><td>Archiver une mission</td><td>p. 14</td></tr>
+ <tr><td>72</td><td>Appels téléphoniques et fiches (ouverture au décroché, appels à rattacher)</td><td>p. 14</td></tr>
  </table>
 
  <h2>C3. Création de missions</h2>
@@ -121,16 +122,18 @@
  <li>Ouvre l'app VD Soft, connecte-toi</li>
  <li>Tu arrives directement sur le Dashboard ou clique sur 🏠</li>
  </ol>
+ <div class="tip">🎮 <b>Nouveau bureau</b> (accueil « Où vas-tu ? ») : juste sous les chiffres du jour, <b>Mes fonctions</b> reprend en grandes tuiles les raccourcis de l'ancien tableau de bord : créer une mission, mes missions, encaissement, véhicule apporté, relevé sans étiquette, check camion, avance de fonds, paiements, Matthieu… Tu ne vois que celles auxquelles tu as droit. Une tuile inutile pour quelqu'un peut lui être cachée dans Réglages (« Accueil — fonctions masquées par compte ») : la page reste ouverte par le menu. Cacher « véhicule apporté » retire aussi son bouton en haut de Ma journée. Pratique sur téléphone, où il n'y a pas de barre d'espaces.</div>
 </div>
 
 <div class="function">
  <h3><span class="num">2</span>Recherche globale</h3>
  <p class="desc">Cherche plaque, mission #, client, encaissement, avance dans toute l'app.</p>
  <ol>
- <li>Clique sur 🔍 dans la menu de gauche ou appuie <code>Cmd+K</code></li>
+ <li>Appuie <code>Ctrl K</code> (<code>⌘K</code> sur Mac) ou touche la loupe 🔎 de l’en-tête</li>
  <li>Tape ta recherche, les résultats sont classés par catégorie</li>
  </ol>
  <div class="tip">💡 La recherche couvre aussi les emails des boîtes auxquelles tu as accès (pour retrouver le contexte d'une mission).</div>
+ <div class="tip">🔎 <b>Un seul module de recherche</b> : <code>Ctrl K</code> (<code>⌘K</code> sur Mac), la loupe ou le champ de l’en-tête ouvrent toujours la même page Recherche. La barre du haut cherche partout : écrans de l’app, fiches, factures, mails, véhicules. Juste dessous, les champs de recherche approfondie sont toujours là : marque, modèle, morceau de plaque, fin du n° de châssis, rue ou commune, client ou assisté, policier ou n° de PV, n° de dossier, remarques, source, type d’intervention, état (au parc, terminées…) et période (du… au…). Les champs remplis s’additionnent entre eux et avec la barre : « Volkswagen » + « Verviers » + octobre donne les Volkswagen de Verviers en octobre. 200 fiches au plus, les plus récentes : ajoute un critère pour affiner. Le lien de la page garde les critères, on peut le partager.</div>
 </div>
 
 <div class="function">
@@ -196,7 +199,13 @@
  </ol>
  <div class="tip">💡 Le numéro #10000XXX est ton identifiant principal pour communiquer avec les chauffeurs au téléphone.</div>
  <div class="tip">👕 <strong>Commande de pulls et t-shirts (octobre 2026)</strong> : à l'ouverture de VD Soft, Sam demande à chacun sa taille de t-shirt et de pull (S à 2XL), réponse obligatoire le jour même. Le suivi (qui a répondu, totaux par taille, relance, copie de la commande pour le fournisseur) est dans Réglages → Rangé → Pulls et t-shirts.</div>
+ <div class="tip">🚚 <strong>Véhicule au parc à relivrer</strong> : dans la liste du nouveau Dispatch, sur téléphone comme sur ordinateur, une ligne verte « Relivraison → adresse » indique où le livrer. Dans l'onglet « À relivrer », « adresse pas encore connue » s'affiche tant qu'elle manque.</div>
+ <div class="tip">🔄 <strong>Relever les assistances maintenant</strong> : dans le bandeau du haut du nouveau Dispatch, le bouton « Relever les assistances » va chercher tout de suite les nouvelles missions de VAB, AXA, Touring, Allianz et des mails (IMA, Mondial…), sans attendre le passage automatique (toutes les minutes pour VAB, AXA et Touring, toutes les 5 minutes pour Allianz et les mails). Le résultat s'affiche à côté du bouton : le nombre de nouvelles missions par assistance, ou celle qui n'a pas pu être relevée. Une mission déjà arrivée n'est jamais créée deux fois.</div>
+ <div class="tip">👷 <strong>Nouveau Dispatch sur grand écran</strong> : tant qu'aucune mission n'est ouverte, la colonne de droite montre les <strong>chauffeurs</strong> (libre, en mission, hors ligne, en congé, de garde) avec leurs missions en cours, et une carte de leur position. Toucher une mission de la carte ou de la liste l'ouvre ; le ✕ revient aux chauffeurs. La pastille de l'onglet Dispatch compte exactement la colonne « À traiter » (en commande + en attente).</div>
+ <div class="tip">📅 <strong>Rendez-vous ou En cours</strong> : une mission prévue dans plus de 12 heures et pas encore assignée attend dans « Rendez-vous ». Dès qu'elle est assignée à un chauffeur, elle passe dans « En cours » (et dans « Assignées » de l'ancien Dispatch), quelle que soit sa date prévue : une mission assignée ne disparaît jamais dans les rendez-vous, même si l'assistance a envoyé une date fausse.</div>
+ <div class="tip">🧾 <strong>Fiche d'assistance</strong> : quand l'assistance paie, la ligne du montant indique « rien à encaisser sur place » au lieu d'un reste dû.</div>
  <div class="warn">🅿️ <strong>Commande d'assistance pour un véhicule déjà au parc après un appel police</strong> : quand une assistance (Touring, VAB, AXA, Allianz, IMA…) envoie une mission pour une voiture que nous gardons après un appel police (accident, saisie, Siabis…), rien n'est rattaché tout seul. Une fenêtre s'ouvre chez tous les dispatchers avec la fiche police (lieu, date d'entrée, nuits, zone) et la nouvelle commande, et pose la question « Cette commande, c'est quoi ? » : <strong>la relivraison, et l'assistance prend aussi en charge l'appel police</strong> (rattachée au dossier, le remorquage police et le gardiennage passent au nom de l'assistance) ; <strong>la relivraison seulement</strong> (rattachée, l'appel police garde son payeur) ; ou <strong>une mission à part</strong> (rien n'est rattaché). Le premier qui répond décide. Si la mission est déjà donnée à un chauffeur, il la garde ; sinon elle va dans « À relivrer ». Le ✕ veut dire « je décide plus tard » : la mission clignote alors dans le dispatch avec « Véhicule au parc · à trancher » et les trois boutons. Pour un véhicule au parc pour une autre raison (client, garage), le rattachement reste automatique.</div>
+ <div class="warn">📩 <strong>Relivraison commandée par mail (Ethias et les autres assurances gérées par IMA)</strong> : quand l'assistance envoie par mail la relivraison d'un véhicule que nous gardons au parc, la commande n'est plus prise pour une redite du premier mail. Elle se met en réserve sur le dossier, l'adresse de relivraison arrive sur la fiche au parc, l'étiquette est réimprimée et le véhicule apparaît dans « À relivrer ». Si la fiche portait déjà une autre adresse, elle est gardée et vous êtes prévenus de la différence. Vous recevez une notification « relivraison à valider » avec le numéro de la commande, qui est aussi noté dans l'historique de la fiche. <strong>Pensez à valider la commande chez l'assistance</strong> : pour une commande reçue par mail, VD Soft ne le fait pas à votre place. Le second mail de la même commande (« Confirmation d'intervention ») ne crée rien de plus.</div>
 <div class="warn">📍 <strong>Nouvelle adresse de livraison reçue</strong> : quand une assistance (Touring, VAB, IMA/Kaze, AXA, ou un mail d'assistance comme Mondial/Allianz, Ethias…) envoie une autre adresse de livraison pendant que la mission est en cours, l'adresse n'est pas changée toute seule. Une fenêtre rouge s'ouvre chez tous les dispatchers avec l'adresse actuelle et la nouvelle : « Appliquer la nouvelle adresse » ou « Garder l'adresse actuelle ». Le premier qui répond décide, et le chauffeur reçoit la décision. De son côté, le chauffeur a reçu « Ne livre pas : appelle le dispatch ». La même adresse écrite autrement (majuscules, « R » pour Rue, pays « BEL », code postal absent) ne déclenche plus d'alerte : elle est comparée à la nôtre, au besoin sur la carte.</div>
 </div>
 
@@ -223,6 +232,7 @@
  <li><strong>En attente</strong> : missions à confirmer ou ignorer</li>
  <li><strong>En commande</strong> : missions confirmées en attente de chauffeur</li>
  <li><strong>Demandes de l’espace client</strong> (EBAC, Centracar, Car Parts, Car Avenue — l’ancien portail garage est remplacé par cet espace unique) : le client commande en ligne, la demande arrive à valider dans « En commande » (une demande Car Parts arrive directement prête à attribuer), avec une notification « Nouvelle demande de l’espace client ». Le téléphone du dépannage sonne aussi et une voix annonce la demande. Les remarques donnent le contact sur place et son numéro, la panne signalée, le message pour le chauffeur (il devra le confirmer en acceptant) et qui a commandé. Pour un remorquage, l’adresse de livraison est toujours remplie. Le client suit l’intervention en direct (sans les heures) : validez vite et faites avancer les étapes. Une demande d’annulation sur une mission déjà validée arrive dans « Annulations garage », comme avant.</li>
+ <li><strong>Fin du service TGR (18/11/2026)</strong> : le service de transport TGR n’est plus inclus. En se connectant, SD Dépannages voit un message qui l’annonce et ne peut plus commander de nouveau transport ; ses transports déjà commandés se terminent normalement et son suivi reste consultable. Les garages ne voient rien changer. Le paragraphe suivant décrit l’ancien fonctionnement, pour les transports encore en cours.</li>
  <li><strong>Transports TGR de SD Dépannages</strong> : SD Dépannages commande ses transports Touring dans le même espace client, avec un formulaire à lui. La demande arrive à valider dans « En commande », sous « TGR Touring », avec la notification et l’appel du téléphone du dépannage. Les remarques donnent la <strong>priorité</strong> et l’échéance (priorité 1 = le prochain jour ouvrable avant midi, priorité 2 = le prochain jour ouvrable dans la journée, priorité 3 = dès que possible), si le véhicule roule, la personne à prévenir à la livraison avec son numéro, et le message pour le chauffeur. <strong>Priorité 1</strong> : la fiche n’est pas à valider, elle arrive directement prête à attribuer avec la mention rouge « TGR Priorité 1 » ; attribuez-la tout de suite. <strong>Priorité 2</strong> : la fiche se place d’office au planning le jour de l’échéance (13 h) ; changez la date en validant si nécessaire. Le téléphone du dépannage annonce « nouvelle mission TGR ». L’invitation envoyée à SD depuis Réglages → Espace client contient la vidéo de présentation. La référence du dossier Touring, quand SD la donne, est le numéro de dossier de la fiche. Ces transports sont facturés à SD au tarif TGR, et comptés dans le bilan envoyé chaque mois au responsable Touring (délai de validation, respect de l’échéance).</li>
  <li><strong>Clients des garages</strong> (« EBAC clients », « Centracar clients ») : quand le garage a activé le service, ses clients s’inscrivent avec le QR code du garage et commandent eux-mêmes leur dépannage depuis leur téléphone. La demande arrive comme les autres demandes de l’espace client : à valider dans « En commande », avec la notification et l’appel du téléphone du dépannage. Elle part toujours en <strong>dépannage sur place</strong> ; c’est le chauffeur qui la transforme en remorquage. Le client s’inscrit dans l’app VD Assistance et y enregistre ses véhicules ; chaque véhicule est relié à un garage partenaire (pas d’autre adresse possible). La fiche arrive avec le garage du véhicule en destination, et en cas de remorquage on livre uniquement là. Le client ne peut pas changer le garage d’un véhicule : c’est vous qui le faites, dans Réglages → Personnes et accès → Garages et clients → Espace client → « Véhicules des clients » (la prise en charge repart alors à zéro si le véhicule change de garage partenaire, et le nouveau garage est averti). Le client peut aussi recevoir une notification quand vous acceptez, quand le chauffeur part et quand il arrive. Les remarques donnent le garage du client, le client, son adresse et la panne. Avant de commander, le client voit deux estimations calculées par la route : dépannage sur place et remorquage jusqu’à son garage. <strong>Client avec assistance</strong> (coché par le garage) : source du garage, facturé au garage comme d’habitude. <strong>Client sans assistance</strong> : source « … clients » (tarif du garage + 20 %), facture au nom du client, et le chauffeur encaisse tout sur place ; le montant à encaisser se recalcule tout seul si la mission devient un remorquage. Si le client annule après le départ du dépanneur, ou s’il est absent : décidez l’annulation avec « déplacement facturé » (forfait de 75 € TVAC à sa charge). Le garage touche 15 % du prix payé par ses clients, reversés par une note de crédit chaque mois.</li>
  <li><strong>Assignées</strong> : un chauffeur a été assigné</li>
@@ -330,6 +340,11 @@
  <li>Tout est noté dans l'historique de la fiche</li>
  </ol>
  <div class="warn">⚠️ Un chauffeur (même dispatcher) ne peut pas forcer la clôture de sa propre mission : un collègue du bureau le fait.</div>
+ <div class="warn">🅿️ <strong>Mettre au parc à la place du chauffeur une mission Touring</strong> : si le chauffeur n'a pas clôturé, la fenêtre « Mettre en Parc » vous demande le <strong>motif de la panne</strong>. La mise au parc part aussi chez Touring avec ce motif, et il sert plus tard à clôturer la relivraison. Le plus simple reste de faire clôturer le chauffeur depuis son téléphone : il choisit le motif lui-même et tout part chez Touring.</div>
+ <div class="tip">🔁 <strong>Relivraison Touring sans motif à reprendre</strong> : elle n'est plus refusée par Touring. Pour un véhicule entré par un appel police, VD Soft envoie « véhicule entier – accident – réparation sur route impossible » ; dans les autres cas, « autre panne → remorquage ». L'historique de la fiche le signale.</div>
+ <div class="warn">✅ <strong>Forcer la clôture d'une mission Touring en cours</strong> : si le chauffeur n'a pas clôturé, « Forcer la clôture » vous demande ce qui s'est passé (dépanné sur place, remorqué et livré, déplacement pour rien) et le motif. La clôture part chez Touring en même temps que le forçage : plus rien ne reste ouvert chez eux. Depuis la liste du Dispatch, VD Soft vous propose d'ouvrir la fiche pour le faire.</div>
+ <div class="tip">🔁 <strong>Remorquage créé par Touring après coup</strong> : quand le chauffeur déclare « transformer en remorquage » puis « livré » d'un trait, Touring crée son remorquage quelques minutes plus tard. VD Soft le clôture tout seul, avec le même motif.</div>
+ <div class="warn">🔔 <strong>« Touring : terminée sans clôture »</strong> : cette alerte arrive quand une mission Touring se termine chez nous sans qu'aucun code ne soit parti chez eux. Touring la voit encore en cours : clôturez-la chez Touring.</div>
 </div>
 
 <div class="function">
@@ -410,6 +425,7 @@
  <li>Sinon, un bouton « Calculer » apparaît : clique dessus pour lancer le calcul</li>
  <li>Si tu modifies une adresse, le trajet change : le bouton « Calculer » revient</li>
  <li>Au moment de facturer ou de restituer, le calcul se fait tout seul, pas besoin de cliquer</li>
+ <li><strong>Tarif spécial</strong> (bloc Montants) : un prix convenu avec le client ou l'assistance remplace le calcul. Tape-le en HTVA <em>ou</em> en TVAC : l'autre se calcule, et la facture retombe exactement sur le prix TVAC convenu.</li>
  <li><strong>Siabis non couvert</strong> : le tarif montre le calcul ligne par ligne, et son total est le montant que le chauffeur annonce au client. Le chauffeur voit le même détail sur sa fiche. Le bandeau « Tarif spécial » n'apparaît que si vous avez tapé vous-même le montant à encaisser.</li>
  </ol>
 </div>
@@ -435,6 +451,49 @@
  <li>Bouton « Archiver »</li>
  <li>La mission disparaît du tableau Dispatch, mais reste accessible dans les archives</li>
  <li>Désarchivable depuis la page « Missions terminées »</li>
+ </ol>
+</div>
+
+<div class="function">
+ <h3><span class="num">72</span>Appels téléphoniques et fiches</h3>
+ <p class="desc">Les appels Teams du bureau se retrouvent sur la fiche qu'ils concernent : vous voyez qui a appelé, qui a décroché, les appels perdus et le temps passé au téléphone sur le dossier.</p>
+ <p class="label">Au décroché</p>
+ <ol>
+ <li>Quand vous décrochez un appel extérieur sur le PC, la page « Appel en cours » s'ouvre dans le navigateur avec le numéro de l'appelant.</li>
+ <li>Si ce numéro est sur une seule fiche en cours, ou s'il a déjà été retenu pour une fiche, cette fiche s'ouvre directement.</li>
+ <li>S'il est sur plusieurs fiches, touchez la bonne. S'il n'est sur aucune, cherchez-la (plaque, nom, numéro de fiche, téléphone) ou créez une nouvelle fiche : le téléphone du client y est déjà rempli.</li>
+ <li>La fiche choisie retient le numéro : les prochains appels de ce numéro l'ouvriront directement.</li>
+ </ol>
+ <p class="label">À la sonnerie (service Fourrière, en essai)</p>
+ <ol>
+ <li>Quand un appel arrive sur le service Fourrière, les personnes du service reçoivent une notification VD Soft (PC et téléphone) avec le numéro de l'appelant et sa fiche, avant même de décrocher.</li>
+<li>Sur l'écran de VD Soft, cet appel s'affiche dans un grand bandeau vert en haut de la page. Il reste affiché tant que vous ne l'avez pas traité : « Ouvrir la fiche » quand le numéro est connu (ou « Autre fiche » si ce n'est pas la bonne : un écran de recherche s'ouvre, vous demandez au client sa plaque, son nom ou son numéro de fiche, puis vous touchez la bonne fiche, qui est alors liée à ce numéro), « Choisir parmi les fiches » s'il y en a plusieurs, « Chercher la fiche » ou « Nouvelle fiche » (le numéro y est déjà) s'il n'est sur aucune, et « Fermer » si l'appel ne demande rien. Dès que l'un de vous prend l'appel avec l'un de ces boutons, le bandeau disparaît des écrans des autres en quelques secondes ; « Fermer » ne le retire que de votre écran. Un appel que personne n'a pris s'efface de lui-même après une demi-heure.</li>
+ <li>Touchez la notification : la fiche s'ouvre (ou le choix des fiches, ou la recherche si le numéro est inconnu).</li>
+ <li>Dans la fenêtre d'appel Teams, la plaque et le nom du client peuvent aussi s'afficher.</li>
+ </ol>
+ <p class="label">Pendant l'appel : bouton « En appel »</p>
+ <ol>
+ <li>Sur la fiche, dans l'encadré « Appels », touchez « En appel ».</li>
+ <li>Choisissez un motif (la liste se règle dans Réglages, rubrique Dispatch) et/ou écrivez quelques mots, puis « Enregistrer sur la fiche ».</li>
+ <li>L'appel est noté tout de suite sur la fiche et dans son historique. Si le numéro a été transmis au décroché, il est noté aussi, et recopié comme téléphone du client quand la fiche n'en a pas encore.</li>
+ <li>Sinon, environ 30 minutes après la fin, VD Soft retrouve l'appel que vous aviez à ce moment-là : il le rattache à la fiche avec sa durée et complète le numéro de la même façon.</li>
+ <li>Un appel reçu avant que la fiche existe (nouveau dépannage) : créez la fiche, puis touchez « En appel » dessus. Dans « Appels à rattacher », une fiche créée pendant l'appel est proposée en premier.</li>
+ </ol>
+ <p class="label">Appel pris sur le grand bandeau vert : résumé à la fin</p>
+ <ol>
+ <li>Quand vous prenez un appel sur le grand bandeau vert (Fourrière…), une pastille « En appel » reste en bas à gauche de votre écran.</li>
+ <li>À la fin de l'appel, touchez « Appel terminé ». VD Soft propose de faire un résumé : quelques lignes, et un motif si vous voulez, puis « Enregistrer le résumé ». « Pas de résumé » ferme simplement la pastille.</li>
+ <li>Le résumé est noté sur la fiche (celle de l'appel, sinon celle qui est ouverte à l'écran) et dans son historique ; environ 30 minutes après, il se rattache à l'appel dans l'encadré « Appels ».</li>
+ </ol>
+ <p class="label">Après l'appel</p>
+ <ol>
+ <li>Environ 30 minutes après la fin de l'appel (délai de Microsoft), il se rattache tout seul à la fiche quand il n'y a pas de doute.</li>
+ <li>Un appel rattaché sans motif (tout seul, ou parce que vous n'avez pas touché « En appel ») : touchez « + Motif de l'appel » sous son numéro, choisissez pourquoi vous avez appelé (ou avez été appelé) et ajoutez quelques mots si besoin, puis « Enregistrer sur la fiche ». Le motif s'affiche sous le numéro et dans l'historique de la fiche ; « Modifier le motif » permet de le corriger.</li>
+ <li>Les autres attendent sur la page « Appels à rattacher » (carte dans « Ma journée », ou bouton « Rattacher un autre appel » sur une fiche) : choisissez une fiche proposée ou cherchez-en une, puis « Rattacher ». Cochez « Retenir ce numéro » pour que ses prochains appels s'y rattachent tout seuls.</li>
+ <li>Un appel qui ne concerne aucun dossier (fournisseur, appel privé…) : « Pas lié à une fiche ».</li>
+ <li>Sur la fiche, l'encadré « Appels » liste les appels rattachés. La croix d'une ligne détache un appel mis sur la mauvaise fiche : la note prise pendant cet appel part avec lui (elle s'affiche sur la fiche où l'appel est rattaché ensuite), et une ligne « Appel … détaché de la fiche » s'ajoute à l'historique du dossier. La croix d'un numéro retenu l'oublie.</li>
+ <li>Un appel arrivé par une ligne branchée sur VD Soft (Fourrière) apparaît dans l'encadré dès la sonnerie, avec la mention « Arrivé par VD Soft ». Sa durée et le nom de la personne qui a décroché arrivent environ 30 minutes après la fin. Un appelant qui a raccroché pendant la mise en ligne est noté comme tel, sans alerte.</li>
+ <li>Les appels perdus, ceux du personnel et les annonces automatiques de Touring ne sont jamais proposés.</li>
  </ol>
 </div>
 
@@ -479,6 +538,20 @@
  <li>Bloc « Récap » : distance totale + durée affichées en temps réel</li>
  <li>Auto-mis à jour si tu modifies une adresse</li>
  </ol>
+</div>
+
+<div class="function">
+ <h3><span class="num">75b</span>Envoyer un chauffeur sur un appel police</h3>
+ <p class="desc">Pour un appel de la police, pas besoin de créer toute la fiche : le chauffeur la complète sur place.</p>
+ <ol>
+ <li>Dans le Dispatch, bouton rouge « 🚓 Appel police », à côté de « Nouvelle mission ».</li>
+ <li>Tape l'adresse et choisis-la dans les suggestions : les chauffeurs apparaissent, du plus rapide au plus lent, avec le temps de route. Le premier est proposé ; « Voir tous les chauffeurs » montre tout le monde.</li>
+ <li>Ajoute si besoin un mot pour le chauffeur (par exemple « la police attend sur place »), puis « Envoyer à … ».</li>
+ <li>L'appel s'affiche en haut du Dispatch : « envoyé, pas encore accepté », puis « accepté, à compléter par le chauffeur ». Il disparaît quand le chauffeur a créé la fiche, qui suit alors le circuit habituel.</li>
+ <li>Tant que l'appel est envoyé ou accepté, le chauffeur compte comme « en mission » : dans la colonne Chauffeurs, sur la carte et dans le chauffeur proposé pour une autre mission (« en mission : appel police, … », après les chauffeurs libres). La nuit, la réserve est prévenue s'il était le 1er départ.</li>
+ <li>Un petit gyrophare bleu accompagne l'appel : il clignote tant que le chauffeur n'a pas accepté, puis reste allumé sans clignoter. D'un coup d'œil, tu vois l'appel qui attend encore.</li>
+ </ol>
+ <div class="tip">💡 Le chauffeur choisit lui-même le motif sur place (saisie, accident, mal garée…). Il n'y a ni rappel ni appel téléphonique automatique : si le chauffeur n'accepte pas, appelle-le ou annule l'appel (« Annuler l'appel ») et envoie quelqu'un d'autre. Quand tu annules, le chauffeur reçoit une notification : « la police a annulé l'appel ».</div>
 </div>
 
 <div class="function">
@@ -581,6 +654,22 @@
 </div>
 
 <div class="function">
+ <h3><span class="num">87b</span>Relivraison en attente du paiement du client</h3>
+ <p class="desc">Le client doit payer avant qu'on relivre son véhicule. La relivraison est créée tout de suite, pour pouvoir la mettre sur la facture du dossier, mais personne ne peut l'attribuer avant le paiement.</p>
+ <p class="label">Comment faire</p>
+ <ol>
+ <li>Dans la fenêtre « Relivrer », coche « 💶 Attendre le paiement du client avant de relivrer », puis clique sur « Créer la relivraison (attente du paiement) ».</li>
+ <li>Si la relivraison existe déjà et n'a pas encore de chauffeur : dans la vue dossier (sous le grand bandeau) ou sur sa fiche, clique sur « 💶 Attendre le paiement du client ».</li>
+ <li>Fais la facture du dossier comme d'habitude : la relivraison y figure.</li>
+ <li>La relivraison n'est plus dans « à attribuer ». Elle apparaît dans l'encadré orange « 💶 Relivraisons en attente du paiement du client », en haut de l'onglet « En attente » et dans la colonne « À traiter » du nouveau dispatch. Aucun chauffeur ne la voit et on ne peut pas l'attribuer.</li>
+ <li>Quand la facture est payée, la relivraison passe toute seule dans « à attribuer », au plus tard 2 heures après l'enregistrement du paiement. Le dispatch reçoit une notification « 💶 Paiement reçu — relivraison … à attribuer ».</li>
+ <li>Dans la vue dossier, le grand bandeau affiche « ATTENTE DU PAIEMENT » en orange, avec juste en dessous l'encadré de la relivraison.</li>
+ <li>Si tu sais que le client a payé avant que la facture soit soldée (virement reçu, espèces au bureau), clique sur « 💶 Paiement reçu » : dans la vue dossier, dans l'encadré du dispatch ou sur la fiche. Confirme, et la relivraison passe aussitôt dans « à attribuer ».</li>
+ </ol>
+ <div class="tip">💡 Chaque mise en attente et chaque levée est notée dans l'historique de la fiche, avec le nom de la personne ou le numéro de la facture payée.</div>
+</div>
+
+<div class="function">
  <h3><span class="num">88</span>Voir les missions liées (REM ↔ REL)</h3>
  <p class="desc">Visualiser la chaîne complète d'une mission REM+REL.</p>
  <p class="label">Comment faire</p>
@@ -589,6 +678,7 @@
  <li>Si REL fille existe : encart violet « 🚛 Relivraison liée » avec #, statut, bouton « Ouvrir »</li>
  <li>Si c'est une REL : encart ambré « 🚗 Mission parente (REM) » avec lien</li>
  <li>Navigation rapide entre les 2 missions</li>
+ <li>En haut de la vue dossier, le grand bandeau suit le chauffeur tant qu'une intervention est en cours et que le véhicule n'est pas au parc : « À attribuer », « Attribuée », « Acceptée », « En route », « Sur place » ou « Véhicule chargé », avec le nom du chauffeur, l'heure de son dernier pointage et l'adresse où il va. Il change à chaque pointage du chauffeur (rechargez la page pour le voir). Sans intervention en cours, il affiche « Hors du parc ». Quand le véhicule est au parc, il garde « Retenu » ou « Peut sortir », et l'étape d'une relivraison qui part s'ajoute juste en dessous.</li>
  </ol>
 </div>
 
@@ -682,6 +772,19 @@
 </div>
 
 <div class="function">
+ <h3><span class="num">94c</span>Épave à décider : CPR ou Axel (Axel, puis Momo)</h3>
+ <p class="desc">Quand un véhicule est abandonné par son propriétaire ou mis en épave au parc, Axel reçoit une notification « Épave à décider » et un mail avec les photos. Il choisit si le véhicule part chez CPR ou chez lui.</p>
+ <ol>
+ <li>Touche la notification, ou le bouton « Voir les photos et décider » du mail : la page s'ouvre avec ton compte VD Soft.</li>
+ <li>Regarde les photos (touche pour agrandir, ✕ pour fermer) et le dossier : entrée au parc, nuits, abandon signé.</li>
+ <li>Touche <b>CPR</b> ou <b>AXEL</b>, puis « Confirmer ».</li>
+ <li>L'étiquette sort aussitôt au parc, avec la mention écartée barrée.</li>
+ </ol>
+ <div class="tip">💡 Rappel à Axel après 24 h. Après 48 h sans réponse, Momo reçoit la même demande : le premier qui choisit décide, l'autre voit « Part chez … — décidé par … ». Toutes les demandes : Fourrière → « Épaves à décider ».</div>
+ <div class="tip">♻️ Dans le dossier, un bandeau sous le bandeau principal le rappelle : <b>ABANDON · AXEL</b> ou <b>ÉPAVE · CPR</b> (vert, avec qui a signé et qui a choisi), <b>EN ATTENTE DE DÉCISION CPR / AXEL</b> (orange, bouton « Voir la demande ») tant que personne n'a choisi. La pastille « Était en zone … » du haut porte la même mention.</div>
+</div>
+
+<div class="function">
  <h3><span class="num">95b</span>Assistance qui reprend un Siabis non couvert</h3>
  <p class="desc">Un Siabis est parti en non couvert (le client doit payer), puis une assistance envoie sa prise en charge pour la même plaque pendant que le chauffeur est sur place.</p>
  <ol>
@@ -717,6 +820,7 @@
  <li>Une fois recopié dans Comet, touche « ✓ Encodé dans Comet » : le cadre passe au vert</li>
  </ol>
  <div class="tip">💡 Le recopiage est provisoire : VD Soft remplira Comet tout seul dès que les autres onglets auront été relevés.</div>
+<div class="warn">🚫 <strong>Déplacement pour rien chez VAB</strong> : quand le chauffeur indique que le client est parti, qu’il refuse l’intervention, que l’adresse est fausse ou que le garage refuse le véhicule, VD Soft clôture tout seul chez VAB. Tu ne reçois une notification que si VAB refuse. Pour un autre motif (par exemple « un autre dépanneur a été envoyé »), ou quand VAB l’avait envoyé comme un remorquage, la notification « déplacement pour rien à clôturer dans Comet » arrive tout de suite : clôture-le à la main dans Comet.</div>
  <p class="label">Transfert de véhicule de remplacement</p>
  <p>VAB envoie parfois un « Transfert de véhicule de remplacement » : reprendre la voiture prêtée chez quelqu’un (un garage, un autre client), puis la livrer chez notre client. VD Soft l’ajoute à la fiche du client en deux étapes, avec le forfait de livraison, comme une livraison simple. Si le chauffeur est déjà chez le client, VD Soft vous demande, à vous et au chauffeur, dans quel ordre faire les étapes. L’acceptation et la clôture du transfert se font toujours dans Comet.</p>
  <p>Sur la fiche, au-dessus des « Stops intermédiaires », le cadre orange « Prendre le véhicule de remplacement » montre la voiture, où la prendre et chez qui la livrer. Choisissez son ordre : « Avant la prise en charge », « Après le dépôt » ou « Mission à part » (deux touches pour confirmer). N’ajoutez pas de stop à la main pour ce détour : ses kilomètres et le forfait sont déjà comptés. Quand le chauffeur touche « Véhicule pris », l’heure apparaît sur la fiche.</p>

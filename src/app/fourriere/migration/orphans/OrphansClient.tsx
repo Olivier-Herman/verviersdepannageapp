@@ -38,7 +38,7 @@ interface Props {
 
 const ACTIONS = [
   { value: 'created_in_vdsoft', label: 'Cree dans VD Soft' },
-  { value: 'found_in_odoo',     label: 'Trouve dans Odoo' },
+  { value: 'found_in_odoo',     label: 'Trouve dans l’ERP' },
   { value: 'ignored',           label: 'Erreur scan / ignore' },
 ]
 

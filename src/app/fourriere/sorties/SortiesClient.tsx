@@ -20,14 +20,16 @@ import AdminVentesClient from '@/app/admin/ventes/AdminVentesClient'
 
 type Tab = 'avp' | 'dossiers' | 'domaine' | 'ventes'
 
-export default function SortiesClient({ userRole, userName, userEmail, userModules, sales, abandons, canDomaine, canVentes, counts, habille = false }: {
+export default function SortiesClient({ ongletInitial, userRole, userName, userEmail, userModules, sales, abandons, canDomaine, canVentes, counts, habille = false }: {
   /** Préversion ma_journee (Olivier 11/11/2026) : habillage, relevé commune, Ventes retiré (P6). */
   habille?: boolean
   userRole: string; userName: string; userEmail: string; userModules: string[]
   sales: any[]; abandons: any[]; canDomaine: boolean; canVentes: boolean
+  /** Onglet ouvert d'emblée (« domaine » ou « ventes », depuis un bouton du parc), s'il est permis. */
+  ongletInitial?: string
   counts: { avp: number; dossiers: number; domaine: number; ventes: number }
 }) {
-  const [tab, setTab] = useState<Tab>('avp')
+  const [tab, setTab] = useState<Tab>(() => (ongletInitial === 'domaine' && canDomaine) || (ongletInitial === 'ventes' && canVentes) ? ongletInitial as Tab : 'avp')
   const TABS: { key: Tab; label: string; dot: string; n: number; help: string; show: boolean }[] = [
     { key: 'avp',      label: habille ? 'Sortie AVP · relevé commune' : 'Sortie AVP',              dot: 'bg-red-500',    n: counts.avp,      help: 'abandons (AVP) en parc depuis 60 jours ou plus : mise en épave + rapport à la Ville', show: true },
     { key: 'dossiers', label: 'Dossiers de destruction', dot: 'bg-slate-500',  n: counts.dossiers, help: 'un dossier par véhicule parti à la casse : photos, état, frais à une date', show: true },
@@ -61,7 +63,7 @@ export default function SortiesClient({ userRole, userName, userEmail, userModul
       {tab === 'avp'      && <DestructionClient userRole={userRole} userName={userName} userEmail={userEmail} userModules={userModules} embedded releveCommune={habille} />}
       {tab === 'dossiers' && <DossiersClient embedded />}
       {tab === 'domaine'  && canDomaine && <DomaineClient userRole={userRole} userName={userName} userEmail={userEmail} userModules={userModules} embedded sortiesEnTete={habille} />}
-      {tab === 'ventes'   && canVentes && !habille && <AdminVentesClient initialSales={sales} abandons={abandons} embedded />}
+      {tab === 'ventes'   && canVentes && (!habille || ongletInitial === 'ventes') && <AdminVentesClient initialSales={sales} abandons={abandons} embedded />}
       </div>
     </AppShell>
   )

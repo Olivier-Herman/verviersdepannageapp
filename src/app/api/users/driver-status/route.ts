@@ -61,6 +61,15 @@ export async function GET() {
     }
   }
 
+  // Appel police envoyé ou accepté (pas encore de fiche) : le chauffeur est en mission (Olivier 03/12/2026, Matthieu
+  // affiché libre pendant l'appel de Dison).
+  const { data: appels } = await supabase.from('appels_police').select('id, driver_id, address, status')
+    .in('status', ['envoye', 'accepte']).in('driver_id', drivers.map(d => d.id))
+  for (const a of (appels || []) as any[]) {
+    if (!a.driver_id || missionByDriver.has(a.driver_id)) continue
+    missionByDriver.set(a.driver_id, { id: null, assigned_to: a.driver_id, client_name: `Appel police — ${String(a.address || '').trim()}`, mission_type: 'appel_police', status: a.status === 'accepte' ? 'accepted' : 'assigned' } as any)
+  }
+
   const now = new Date()
 
   // Congés APPROUVÉS couvrant aujourd'hui (date belge) → le chauffeur est

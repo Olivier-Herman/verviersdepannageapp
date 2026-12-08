@@ -165,7 +165,7 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
     }
     if (revenue) {
       rows.push('')
-      rows.push('Chauffeur,Missions,Facturées Odoo,CA facturé Odoo (HTVA),CA estimé (HTVA),CA total (HTVA)')
+      rows.push('Chauffeur,Missions,Facturées,CA facturé (HTVA),CA estimé (HTVA),CA total (HTVA)')
       for (const d of revenue.byDriver) {
         rows.push(`"${d.name}",${d.missions_count},${d.invoiced_count},${d.revenue_odoo.toFixed(2)},${d.revenue_estimate.toFixed(2)},${d.revenue_htva.toFixed(2)}`)
       }
@@ -336,12 +336,12 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
               <ChartCard title="Missions par source">
                 <ResponsiveContainer width="100%" height={250}>
                   <PieChart>
-                    <Pie data={data.bySource} dataKey="count" nameKey="source" cx="50%" cy="50%" outerRadius={80} label>
+                    <Pie data={data.bySource} dataKey="count" nameKey="source" cx="50%" cy="50%" outerRadius={80} label={false}>
                       {data.bySource.map((entry, idx) => (
                         <Cell key={idx} fill={getSourceColorHex(entry.source.toLowerCase(), catalogSources)} />
                       ))}
                     </Pie>
-                    <Legend />
+                    <Legend wrapperStyle={{ color: 'var(--text-secondary)', fontSize: 12 }} />
                     <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>
@@ -423,15 +423,15 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
                     </div>
                     <div className="bg-surface-hover p-3 rounded-lg">
                       <div className="text-xs text-ink-faint uppercase tracking-wider mb-1 flex items-center gap-1">
-                        <span>Facturé Odoo</span>
-                        <InfoIcon tooltip="Somme des factures Odoo postées (amount_untaxed, net des notes de crédit). Montant qui fait foi." />
+                        <span>Facturé</span>
+                        <InfoIcon tooltip="Somme des factures de l’ERP postées (amount_untaxed, net des notes de crédit). Montant qui fait foi." />
                       </div>
                       <div className="text-xl font-bold text-green-500">{eur(revenue.invoiced_htva)}</div>
                     </div>
                     <div className="bg-surface-hover p-3 rounded-lg">
                       <div className="text-xs text-ink-faint uppercase tracking-wider mb-1 flex items-center gap-1">
                         <span>Estimé (pas encore facturé)</span>
-                        <InfoIcon tooltip="Estimation HTVA quand aucune facture Odoo n'existe encore : tarif spécial HTVA, sinon montant à encaisser ou encaissé / 1,21." />
+                        <InfoIcon tooltip="Estimation HTVA quand aucune facture n'existe encore : tarif spécial HTVA, sinon montant à encaisser ou encaissé / 1,21." />
                       </div>
                       <div className="text-xl font-bold text-ink-faint">{eur(revenue.estimated_htva)}</div>
                     </div>
@@ -439,7 +439,7 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
 
                   {!revenue.odooOk && (
                     <div className="bg-orange-500/10 text-orange-600 text-xs p-2 rounded mb-3">
-                      ⚠️ Odoo injoignable : tous les montants sont des estimations (aucune facture Odoo prise en compte).
+                      ⚠️ ERP injoignable : tous les montants sont des estimations (aucune facture prise en compte).
                     </div>
                   )}
 
@@ -450,7 +450,7 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
                       <YAxis type="category" dataKey="name" width={90} fontSize={12} />
                       <Tooltip formatter={(v: any) => eur(Number(v))} />
                       <Legend />
-                      <Bar dataKey="revenue_odoo"     stackId="ca" fill="#22c55e" name="Facturé Odoo" />
+                      <Bar dataKey="revenue_odoo"     stackId="ca" fill="#22c55e" name="Facturé" />
                       <Bar dataKey="revenue_estimate" stackId="ca" fill="#94a3b8" name="Estimé" />
                     </BarChart>
                   </ResponsiveContainer>
@@ -461,7 +461,7 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
                         <tr>
                           <th className="text-left py-2 px-3">Chauffeur</th>
                           <th className="text-right py-2 px-3">Missions</th>
-                          <th className="text-right py-2 px-3">Facturé Odoo</th>
+                          <th className="text-right py-2 px-3">Facturé</th>
                           <th className="text-right py-2 px-3">Estimé</th>
                           <th className="text-right py-2 px-3">CA total HTVA</th>
                         </tr>
@@ -492,7 +492,7 @@ export default function StatsClient({ catalogSources, ...props }: StatsClientPro
                     </table>
                   </div>
                   <div className="text-xs text-ink-faint mt-2">
-                    Toutes les missions (hors annulées) comptent. Base : montant total HTVA de chaque mission ; si une facture Odoo existe, c'est son montant qui est pris en compte. Avances de fonds exclues.
+                    Toutes les missions (hors annulées) comptent. Base : montant total HTVA de chaque mission ; si une facture existe, c'est son montant qui est pris en compte. Avances de fonds exclues.
                   </div>
                 </>
               )}

@@ -87,6 +87,8 @@ export default function BoardingLogClient() {
   const [log, setLog]       = useState<LogData | null>(null)
   const [stale, setStale]   = useState(false)
   const [nowMs, setNowMs]   = useState(() => Date.now())
+  // Aux couleurs Vice (Olivier 29/11/2026) : un seul affichage, pas de choix de thème.
+  const vice = true
   const savedPin  = useRef('')
   const missionsRef = useRef<HTMLDivElement | null>(null)
   const feedRef     = useRef<HTMLDivElement | null>(null)
@@ -178,7 +180,7 @@ export default function BoardingLogClient() {
 
   if (!authed) {
     return (
-      <div className="bl-pin">
+      <div className={`bl-pin${vice ? ' vice' : ''}`}>
         <p className="bl-pintitle">Journal de bord</p>
         <p className={`bl-pindots ${pinErr ? 'err' : ''}`}>{'•'.repeat(pin.length).padEnd(6, '·')}</p>
         <div className="bl-pad">
@@ -205,12 +207,12 @@ export default function BoardingLogClient() {
   const heure  = log?.heureBxl ?? new Date().getHours()
 
   return (
-    <div className={`bl${stale ? ' bl-stale-on' : ''}`}>
+    <div className={`bl${stale ? ' bl-stale-on' : ''}${vice ? ' vice' : ''}`}>
       {/* ── Bandeau : les chiffres du jour ──────────────────────────── */}
       <div className="bl-kpis">
         <Kpi label="À facturer" val={ops.aFacturer} color="#E11D2E" tint="#FFE6E9" sub={`${ops.factureesJour ?? 0} parties aujourd’hui`} />
         <Kpi label="Terminées"  val={ops.termineesJour} color="#0B7F55" tint="#DCF3EA">
-          <Trend rythme={rythme} heure={heure} />
+          <Trend rythme={rythme} heure={heure} vice={vice} />
         </Kpi>
         <Kpi label="Facturées"  val={ops.factureesJour} color="#1B57C9" tint="#E2EAFB" />
         <Kpi label="Délai médian à facturer" txt={dur(fa.dureeMedHorsTouringMin)} color="#7A3BD6" tint="#EEE6FC"
@@ -250,6 +252,10 @@ export default function BoardingLogClient() {
                       {m.city && <span className="bl-town">{m.city}</span>}
                       {m.sourceLabel && <span className="bl-tag">{m.sourceLabel}</span>}
                     </div>
+                    {/* Adresse vers laquelle il roule au moment T (Olivier 01/12/2026) : le lieu, puis la destination une fois chargé. */}
+                    {m.cap && <div className="bl-cap" title={m.cap.adresse}>
+                      <span className="bl-cap-k">{m.statusLabel === 'Sur place' ? 'Sur place' : m.cap.vers === 'destination' ? 'Vers la destination' : 'Vers le lieu'}</span>{m.cap.adresse}
+                    </div>}
                   </div>
                   <div className="bl-right">
                     {m.pausedAt ? <>
@@ -360,7 +366,7 @@ function Kpi({ label, val, txt, sub, color, tint, children }:
 
 /** Clôtures par heure, sous le nombre de missions terminées : la matinée se lit
  *  d'un coup d'œil, sans qu'un bloc entier lui soit consacré (Olivier 21/09). */
-function Trend({ rythme, heure }: { rythme: { h: number; n: number }[]; heure: number }) {
+function Trend({ rythme, heure, vice = false }: { rythme: { h: number; n: number }[]; heure: number; vice?: boolean }) {
   const slice = rythme.filter(r => r.h >= 5 && r.h <= 21)
   const max = Math.max(1, ...slice.map(r => r.n))
   return (
@@ -368,7 +374,7 @@ function Trend({ rythme, heure }: { rythme: { h: number; n: number }[]; heure: n
       {slice.map(r => (
         <i key={r.h} style={{
           height: `${Math.max(2, r.n / max * 15)}px`,
-          background: r.h === heure ? '#E11D2E' : r.h < heure ? '#0B7F55' : '#D3DDE8',
+          background: r.h === heure ? (vice ? '#FF2E88' : '#E11D2E') : r.h < heure ? (vice ? '#3DFF8A' : '#0B7F55') : (vice ? '#36224F' : '#D3DDE8'),
         }} />
       ))}
     </span>
@@ -376,8 +382,8 @@ function Trend({ rythme, heure }: { rythme: { h: number; n: number }[]; heure: n
 }
 
 const CSS = `
-/* Écran clair : la page reste allumée toute la journée dans un bureau éclairé —
-   le sombre y est moins lisible et fatigue plus vite. Olivier 2026-08-14. */
+/* Style d'origine (clair, Olivier 2026-08-14). Depuis le 29/11/2026, la page est toujours aux couleurs Vice :
+   la partie « Couleurs Vice », en fin de bloc, passe par-dessus. */
 :root { color-scheme: light; }
 body { margin:0; background:#E6EBF2; color:#111820;
   font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; -webkit-font-smoothing:antialiased; }
@@ -436,6 +442,8 @@ body { margin:0; background:#E6EBF2; color:#111820;
 .bl-mid { min-width:0; }
 .bl-veh { font-size:1em; font-weight:600; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bl-meta { display:flex; align-items:center; gap:.5em; margin-top:.16em; flex-wrap:wrap; }
+.bl-cap { margin-top:.25em; font-size:.78em; color:#3F4B5A; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.bl-cap-k { font-size:.82em; text-transform:uppercase; letter-spacing:.06em; color:#96A4B4; margin-right:.5em; }
 .bl-who { display:flex; align-items:center; gap:.4em; font-size:.82em; color:#39485A; font-weight:600; }
 .bl-face { font-size:.62em; width:1.9em; height:1.9em; border-radius:50%; background:var(--sc); color:#fff;
   font-weight:800; display:grid; place-items:center; flex:0 0 auto; }
@@ -572,4 +580,77 @@ body { margin:0; background:#E6EBF2; color:#111820;
   .bl-pbar { display:none; }
   .bl-rank, .bl-pname, .bl-pnum { font-size:13px; }
 }
+
+/* ── Couleurs Vice (Olivier 29/11/2026, « un seul thème aux couleurs Vice ») : nuit violette, néon rose et turquoise,
+   chiffres en caractères de jeu. Mêmes informations et même disposition ; la classe .vice est toujours présente. */
+html:has(.vice) { color-scheme:dark; }
+body:has(.vice) { background:#0D0716; color:#F4ECFF; }
+.vice { --v-bg:#0D0716; --v-card:#1A0F2B; --v-card2:#22143A; --v-line:#36224F; --v-txt:#F4ECFF; --v-txt2:#CDBFE6; --v-txt3:#8F7EB3;
+  --v-rose:#FF2E88; --v-cyan:#2DE2E6; --v-vert:#3DFF8A; --v-jaune:#FFD23F; --v-rouge:#FF4D5E; --v-orange:#FF9A4D;
+  background:radial-gradient(120% 70% at 50% -10%, #2A0F3A 0%, #140B22 45%, #0D0716 100%); color:var(--v-txt); }
+.bl.vice { min-height:100vh; }
+.vice .bl-kpis, .vice .bl-card { background:var(--v-card); border-color:var(--v-line); box-shadow:0 0 0 1px rgba(255,46,136,.06), 0 12px 30px -14px rgba(0,0,0,.8); }
+.vice .bl-kpi { background:linear-gradient(180deg, color-mix(in srgb, var(--kc) 24%, transparent) 0%, transparent 62%); border-top-color:var(--kc); }
+.vice .bl-kpi + .bl-kpi, .vice .bl-clockbox { border-color:var(--v-line); }
+.vice .bl-kpil { color:var(--v-txt3); }
+.vice .bl-kpiv { font-family:var(--font-vice-titre),'Anton','Impact',sans-serif; font-weight:400; letter-spacing:.01em;
+  color:color-mix(in srgb, var(--kc) 45%, #fff); text-shadow:0 0 14px color-mix(in srgb, var(--kc) 60%, transparent); }
+.vice .bl-kpis2 { color:var(--v-txt3); }
+.vice .bl-clockbox { background:var(--v-card2); }
+.vice .bl-clock { font-family:var(--font-vice-titre),'Anton','Impact',sans-serif; font-weight:400; color:var(--v-cyan); text-shadow:0 0 14px rgba(45,226,230,.55); letter-spacing:.03em; }
+.vice .bl-live { color:var(--v-vert); } .vice .bl-live i { background:var(--v-vert); box-shadow:0 0 8px var(--v-vert); }
+.vice .bl-stale { color:var(--v-orange); }
+.vice .bl-card h2 { color:var(--v-txt2); border-bottom-color:var(--v-line); font-family:var(--font-vice-titre),'Anton','Impact',sans-serif; font-weight:400; font-size:13px; letter-spacing:.12em; }
+.vice .bl-card h2::before { box-shadow:0 0 8px var(--hc); }
+.vice .bl-card h2 span { background:var(--v-card2); color:var(--v-txt2); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-weight:800; letter-spacing:0; }
+.vice .bl-card h2 span.warn { background:rgba(255,77,94,.18); color:var(--v-rouge); }
+.vice .bl-scroll::-webkit-scrollbar-thumb, .vice .bl-missions::-webkit-scrollbar-thumb { background:var(--v-line); }
+.vice .bl-empty { color:var(--v-txt3); }
+.vice .bl-mission { border-bottom-color:var(--v-line); background:linear-gradient(90deg, color-mix(in srgb, var(--sc) 22%, transparent) 0%, transparent 38%); }
+.vice .bl-mission::after { box-shadow:0 0 10px var(--ec); }
+.vice .bl-plate { background:#F4ECFF; color:#8A1030; border-color:#8A1030; }
+.vice .bl-veh { color:var(--v-txt); }
+.vice .bl-who { color:var(--v-txt2); }
+.vice .bl-town { color:var(--v-txt3); }
+.vice .bl-cap { color:var(--v-txt2, #C8C0E0); }
+.vice .bl-cap-k { color:var(--v-txt3); }
+.vice .bl-tag { background:color-mix(in srgb, var(--sc) 20%, transparent); color:color-mix(in srgb, var(--sc) 40%, #fff); }
+.vice .bl-timer { color:var(--v-txt2); } .vice .bl-timer.amber { color:var(--v-jaune); } .vice .bl-timer.red { color:var(--v-rouge); } .vice .bl-timer.orange { color:var(--v-orange); }
+.vice .bl-mission.paused { outline-color:var(--v-orange); background:rgba(255,138,61,.10); }
+.vice .bl-step { background:color-mix(in srgb, var(--ec) 22%, transparent); color:color-mix(in srgb, var(--ec) 35%, #fff); }
+.vice .bl-step.bl-paused { background:rgba(255,138,61,.2); color:var(--v-orange); }
+.vice .bl-bar { background:var(--v-line); }
+.vice .bl-leg.done .bl-bar { box-shadow:0 0 6px color-mix(in srgb, var(--c) 70%, transparent); }
+.vice .bl-leg.now .bl-bar { background:color-mix(in srgb, var(--c) 25%, transparent); }
+.vice .bl-lb, .vice .bl-at { color:var(--v-txt3); }
+.vice .bl-leg.done .bl-lb, .vice .bl-leg.now .bl-lb, .vice .bl-leg.now .bl-at { color:color-mix(in srgb, var(--c) 45%, #fff); }
+.vice .bl-leg.done .bl-at { color:var(--v-txt2); }
+.vice .bl-ano { border-bottom-color:var(--v-line); }
+.vice .bl-ano.rouge { background:rgba(255,77,94,.12); border-left-color:var(--v-rouge); }
+.vice .bl-ano.ambre { background:rgba(255,210,63,.10); border-left-color:var(--v-jaune); }
+.vice .bl-ano.rouge .bl-anot { color:var(--v-rouge); } .vice .bl-ano.ambre .bl-anot { color:var(--v-jaune); }
+.vice .bl-anod { color:var(--v-txt2); } .vice .bl-anoh { color:var(--v-txt3); }
+.vice .bl-open { background:transparent; color:var(--v-cyan); border-color:var(--v-cyan); }
+.vice .bl-open:hover { background:var(--v-cyan); color:#0D0716; }
+.vice .bl-prow { --pc-v:color-mix(in srgb, var(--pc) 40%, #fff); }
+.vice .bl-rank, .vice .bl-pnum { color:var(--pc-v); }
+.vice .bl-pnum { font-family:var(--font-vice-titre),'Anton','Impact',sans-serif; font-weight:400; }
+.vice .bl-pname { color:var(--v-txt); }
+.vice .bl-pbar { box-shadow:0 0 8px var(--pc); }
+.vice .bl-ev { border-bottom-color:#22143A; }
+.vice .bl-ev.ok { border-left-color:var(--v-vert); } .vice .bl-ev.ok .bl-evt { color:var(--v-vert); }
+.vice .bl-ev.info { border-left-color:var(--v-cyan); }
+.vice .bl-ev.alerte { background:rgba(255,77,94,.12); border-left-color:var(--v-rouge); } .vice .bl-ev.alerte .bl-evt { color:var(--v-rouge); }
+.vice .bl-evh { color:var(--v-txt3); } .vice .bl-evt { color:var(--v-txt); }
+.bl-pin.vice { background:radial-gradient(120% 70% at 50% -10%, #2A0F3A 0%, #140B22 45%, #0D0716 100%); }
+.bl-pin.vice .bl-pintitle { font-family:var(--font-vice-titre),'Anton','Impact',sans-serif; font-weight:400; font-size:30px; letter-spacing:.04em; color:var(--v-txt); }
+.bl-pin.vice .bl-pindots { color:var(--v-cyan); } .bl-pin.vice .bl-pindots.err { color:var(--v-rouge); }
+.bl-pin.vice .bl-pad button { background:var(--v-card); border-color:var(--v-line); color:var(--v-txt); font-family:var(--font-vice-titre),'Anton','Impact',sans-serif; font-weight:400; }
+.bl-pin.vice .bl-pad button:active { background:var(--v-card2); }
+@media (orientation:portrait) and (max-width:700px) {
+  .vice .bl-prow { background:var(--v-card2); border-color:var(--v-line); }
+  .vice .bl-kpis > * { border-color:var(--v-line); }
+}
+@media (orientation:portrait) { .vice .bl-kpi, .vice .bl-kpis > * { border-color:var(--v-line); } }
 `
+

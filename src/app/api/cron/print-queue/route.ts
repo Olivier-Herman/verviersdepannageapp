@@ -14,7 +14,9 @@ export const dynamic     = 'force-dynamic'
 export const maxDuration = 60
 
 const BATCH_SIZE   = 20
-const MAX_ATTEMPTS = 30  // ~1h avec retry toutes les 2 min
+// 200 tentatives ≈ 4 jours (palier de 30 min) : la panne du week-end 05-07/12/2026 avait dépassé l'ancien plafond
+// (30 ≈ 12 h) et des étiquettes avaient été abandonnées.
+const MAX_ATTEMPTS = 200
 
 async function handleGET(req: Request) {
   const auth = req.headers.get('authorization')

@@ -92,13 +92,40 @@ export async function prepare(kind: ProposalKind, agent: AgentAccount, company: 
     // Exception (Olivier 10/11/2026) : facture mensuelle récurrente. Même fournisseur, même montant qu'une pièce d'au moins
     // 20 jours d'écart, mais référence différente, et reçue par Peppol = facture du mois, pas un doublon : Florent (VD) et
     // Gaëtan (DGJ) la valident seuls (frais Belfius et ING, honoraires Herman Olivier 2026-121, 09-10/11).
-    let recurrente = false
+    let recurrente = false, refsDistinctes = false
     if (doublonPossible && b.peppol_message_uuid && b.ref && body?.stop !== true && [1, 3].includes(company)) {
       recurrente = twins.every(t => t.ref && String(t.ref).trim() !== String(b.ref).trim() && t.invoice_date && Math.abs(Date.parse(t.invoice_date) - Date.parse(b.invoice_date)) >= 20 * 864e5)
     }
+    // Autonomie complète des factures d'achat (Olivier 02/12/2026, bureau : 25 validées sur 30 jours, toutes des
+    // « doublons possibles » qui n'en étaient pas — locations Riga du même montant le même jour, Verisure, Consultrans,
+    // Belfius, ING — 0 correction, 0 refus) : même fournisseur et même montant mais une RÉFÉRENCE DIFFÉRENTE sur les deux
+    // pièces = deux factures distinctes, validées seules dans les trois sociétés, Peppol ou non. Le doublon reste chez
+    // Olivier quand la référence est identique ou manque d'un côté (CFDP B1RGF1, hôtel VER-IN, triples Car Avenue).
+    if (doublonPossible && !recurrente && b.ref && body?.stop !== true && twins.every(t => t.ref && String(t.ref).trim() !== String(b.ref).trim())) {
+      recurrente = true; refsDistinctes = true
+    }
     if (doublonPossible && !recurrente) { directAllowed = false; directWhy = undefined }
-    if (recurrente) { directAllowed = true; directWhy = 'facture mensuelle récurrente, référence différente (règle du 10/11/2026)' }
-    return { title: `${b.partner_id[1]} · ${b.ref || b.name || 'brouillon'}${doublonPossible ? ` · ⚠️ doublon possible : ${doublonPossible}` : ''}`, amount: b.amount_total, payload: { facture_id: id, fournisseur: b.partner_id[1], reference: b.ref, htva: b.amount_untaxed, peppol: Boolean(b.peppol_message_uuid), ...(doublonPossible ? { doublon_possible: doublonPossible } : {}) }, directAllowed, directWhy }
+    if (recurrente) { directAllowed = true; directWhy = refsDistinctes ? 'même montant mais référence différente : facture distincte (autonomie du 02/12/2026)' : 'facture mensuelle récurrente, référence différente (règle du 10/11/2026)' }
+    // Travaux anciens (Olivier 18/11/2026, Car Avenue Star : factures du 17/11 pour des ordres d'atelier d'avril et de
+    // juin) : la date des travaux lue sur la pièce (ordre d'atelier, intervention, livraison) est envoyée par l'agent ;
+    // au-delà du délai réglé : la validation reste permise (Olivier 18/11 : « on peut les valider de toute façon »),
+    // mais Olivier reçoit une petite alerte dans la Supervision.
+    let travauxAnciens: string | null = null
+    const dt = String(p.date_travaux || '').trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+      const { getBusinessNumber } = await import('@/lib/settings/business')
+      const seuil = await getBusinessNumber('achat_alerte_travaux_jours').catch(() => 90)
+      const ecart = Math.round((Date.parse(b.invoice_date) - Date.parse(dt)) / 864e5)
+      if (ecart > seuil) travauxAnciens = `travaux du ${dt.split('-').reverse().join('/')}, ${Math.round(ecart / 30)} mois avant la facture`
+    }
+    if (travauxAnciens) {
+      try {
+        const { informerMobi } = await import('@/lib/notif/heures-mobi')
+        const { getBusinessNumber } = await import('@/lib/settings/business')
+        await informerMobi(await getBusinessNumber('telegram_chat_mobi'), `🕰️ Facture d'achat pour des travaux anciens : ${b.partner_id[1]} · ${b.ref || b.name || 'brouillon'}\n${travauxAnciens}. Montant ${Number(b.amount_total).toFixed(2)} €. La facture suit son circuit normal ; à vérifier si besoin.`, [], agent.name, { cle: `travaux-anciens-${company}-${id}` })
+      } catch { /* l'alerte ne bloque jamais la facture */ }
+    }
+    return { title: `${b.partner_id[1]} · ${b.ref || b.name || 'brouillon'}${doublonPossible ? ` · ⚠️ doublon possible : ${doublonPossible}` : ''}${travauxAnciens ? ` · ⚠️ ${travauxAnciens}` : ''}`, amount: b.amount_total, payload: { facture_id: id, fournisseur: b.partner_id[1], reference: b.ref, htva: b.amount_untaxed, peppol: Boolean(b.peppol_message_uuid), ...(dt ? { date_travaux: dt } : {}), ...(doublonPossible ? { doublon_possible: doublonPossible } : {}), ...(travauxAnciens ? { travaux_anciens: travauxAnciens } : {}) }, directAllowed, directWhy }
   }
 
   if (kind === 'lot_paiement') {
@@ -160,14 +187,16 @@ export async function prepare(kind: ProposalKind, agent: AgentAccount, company: 
     const exact = await exactBankMatch(company, line, p.parts)
     const regle = exact.ok ? null : await regleBanqueAutonome(company, line, p.parts)
     // Riga, autonomie complète (Olivier 02/11/2026, 21 validations sur 21) : Rémi rapproche seul, sauf s'il met un stop.
-    const rigaSeul = company === 2 && body?.stop !== true
+    // Étendue à VD le 19/11/2026 (Olivier au bureau, 30 validations et 11 faites seules en 30 jours, 0 correction) :
+    // Florent rapproche seul, sauf `stop: true` (pièce manquante, doute, ligne mise de côté par Olivier).
+    const rigaSeul = (company === 2 || company === 1) && body?.stop !== true
     return {
       title: `${line.journal_id?.[1] || 'Banque'} ${line.date} · ${Number(line.amount).toFixed(2)} € · ${String(line.payment_ref || '').replace(/\s+/g, ' ').slice(0, 60)}`,
       amount: Number(line.amount), payload: { ligne_id: lineId, parts: p.parts, ventilation: resume },
       // Riga (Olivier 20/10/2026, autonomie validée : 12 validations sur 12) : Rémi rapproche seul quand il est certain
       // (règles du 20/10 : frais bancaires, DGJ, 580000, NN). Une ligne qui demande une pièce reste chez Olivier.
       directAllowed: exact.ok || !!regle || rigaSeul,
-      directWhy: exact.ok ? `bonne facture, montant exact (${exact.why})` : regle ? regle : rigaSeul ? 'Riga, autonomie complète (02/11/2026)' : undefined,
+      directWhy: exact.ok ? `bonne facture, montant exact (${exact.why})` : regle ? regle : rigaSeul ? (company === 2 ? 'Riga, autonomie complète (02/11/2026)' : 'VD, autonomie complète (19/11/2026)') : undefined,
     }
   }
 
@@ -255,6 +284,11 @@ export async function prepare(kind: ProposalKind, agent: AgentAccount, company: 
     if (!x?.x_studio_plaque_1) throw new Error('Plaque absente sur l’achat : la relier d’abord (plaque_achat).')
     const deja: any[] = await odooRpcCompany(company, 'account.move', 'search_read', [[['move_type', '=', 'out_invoice'], ['invoice_origin', '=', b.name], ['state', '!=', 'cancel']]], { fields: ['name'], limit: 1 })
     if (deja.length) throw new Error(`Déjà refacturée (${deja[0].name || 'brouillon'}).`)
+    // Garde-fou anti-doublon (24/11/2026) : une avance refacturée à la main n'a pas d'origine ; on cherche aussi une
+    // vente d'avance du même montant sur le même dossier ou le même véhicule.
+    const { avanceDejaRefacturee } = await import('@/lib/facturation/avances-auto')
+    const manuelle = await avanceDejaRefacturee({ id, name: b.name, amount_untaxed: Number(b.amount_untaxed), amount_total: Number(b.amount_total), plaqueId: x.x_studio_plaque_1[0] }, dossier)
+    if (manuelle) throw new Error(`Déjà refacturée (${manuelle}, même montant sur ce dossier ou ce véhicule).`)
     const [c]: any[] = await odooRpcCompany(company, 'res.partner', 'read', [[client]], { fields: ['name', 'is_company', 'active'] })
     if (!c?.active) throw new Error('Client introuvable.')
     return { title: `${b.name} (${b.partner_id?.[1] || ''}) → ${c.name} · dossier ${dossier}`, amount: b.amount_untaxed, payload: { achat_id: id, achat: b.name, garage: b.partner_id?.[1] || null, plaque: x.x_studio_plaque_1[1], client_id: client, client: c.name, dossier, htva: b.amount_untaxed }, directAllowed: true, directWhy: 'refacturation d’avance (quand Olivier l’activera)' }
@@ -359,6 +393,10 @@ export async function regleBanqueAutonome(company: number, line: any, parts: any
   }
   // Frais de carte de la banque : décompte de frais Mastercard, en frais bancaires.
   if (seul?.compte && amount < 0 && /^6572/.test(String(seul.compte)) && /d[ée]compte de frais.*master ?card/i.test(ref)) return 'frais de carte de la banque'
+  // Mensualité du crédit ING qui finance les versements anticipés d'impôts (« Remboursement Financement VAI - revolving »,
+  // contrat 07-578600-87) : toute la mensualité sur l'emprunt (430000), sans TVA (Olivier 07/12/2026 ; pas de tableau
+  // d'amortissement, et la comptabilité est tenue chez Maureen).
+  if (seul?.compte && amount < 0 && /^430/.test(String(seul.compte)) && !seul.tva21 && /financement\s+VAI/i.test(ref)) return 'mensualité du crédit VAI, toute sur l’emprunt, sans TVA'
   // Dépôt d'espèces : transfert de fonds, avec la ligne opposée du même montant dans l'autre journal à 3 jours près.
   if (seul?.compte && /^58/.test(String(seul.compte)) && (/d[ée]p[ôo]t d.esp[èe]ces/i.test(ref) || /CB\/CABA\/versement/i.test(ref))) {
     const d = new Date(line.date).getTime(), lo = new Date(d - 3 * 864e5).toISOString().slice(0, 10), hi = new Date(d + 3 * 864e5).toISOString().slice(0, 10)

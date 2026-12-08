@@ -23,7 +23,7 @@ export default async function LegacyVehiclePage({ params }: { params: { id: stri
       <div className="max-w-sm space-y-3">
         <p className="text-2xl">🏷️</p>
         <p className="text-ink font-semibold">Ancienne étiquette</p>
-        <p className="text-ink-secondary text-sm">Aucune fiche VD Soft n’est reliée au ticket Odoo n° {params.id}. Cherche la plaque dans la recherche, puis réimprime l’étiquette depuis la fiche.</p>
+        <p className="text-ink-secondary text-sm">Aucune fiche VD Soft n’est reliée au ticket n° {params.id}. Cherche la plaque dans la recherche, puis réimprime l’étiquette depuis la fiche.</p>
         <a href="/recherche" className="inline-block px-4 py-2 rounded-xl bg-brand text-white text-sm font-semibold">Ouvrir la recherche</a>
       </div>
     </main>

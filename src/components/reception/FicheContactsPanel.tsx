@@ -8,6 +8,7 @@
 // Composant autonome (fetch via /api/missions/[id]/contacts). Olivier 2026-07-31.
 
 import { useEffect, useState, useCallback } from 'react'
+import { lienOuvrirMail } from '@/lib/mail-lien'
 import {
   User, Phone, PhoneIncoming, PhoneOutgoing, Mail, StickyNote, MapPin,
   Plus, Pencil, Trash2, X, Check,
@@ -21,6 +22,7 @@ interface Interaction {
   id: string; type: string; motif_label: string | null; note: string | null
   status: string; phone: string | null; email: string | null
   visitor_name: string | null; handler: string | null; created_at: string
+  mail_id?: string | null; mail_link?: string | null; mail_subject?: string | null; mail_box?: string | null; mail_match?: string | null
 }
 
 const ROLES = ['client', 'assistance', 'courtier', 'ami', 'visiteur', 'autre']
@@ -53,10 +55,14 @@ function fmtDate(iso: string): string {
 }
 
 export default function FicheContactsPanel({
-  missionId, onCountChange,
+  missionId, onCountChange, autresIds, onNote,
 }: {
   missionId: string
   onCountChange?: (n: number) => void
+  /** Dossier : les autres fiches dont on montre aussi les interactions (mails rattachés à la fiche de dépannage…). */
+  autresIds?: string[]
+  /** Une note vient d'être ajoutée (le dossier relit son historique). */
+  onNote?: () => void
 }) {
   const [contacts, setContacts]         = useState<Contact[]>([])
   const [interactions, setInteractions] = useState<Interaction[]>([])
@@ -65,16 +71,19 @@ export default function FicheContactsPanel({
   const [form, setForm]                 = useState({ name: '', role: 'autre', phone: '', email: '' })
   const [note, setNote]                 = useState('')
   const [busy, setBusy]                 = useState(false)
+  const [mailsPanne, setMailsPanne]     = useState<string | null>(null)
+  const avec = (autresIds || []).filter(x => x && x !== missionId).join(',')
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch(`/api/missions/${missionId}/contacts`, { cache: 'no-store' })
+      const r = await fetch(`/api/missions/${missionId}/contacts${avec ? `?avec=${avec}` : ''}`, { cache: 'no-store' })
       const j = await r.json()
       setContacts(j.contacts || [])
       setInteractions(j.interactions || [])
+      setMailsPanne(j.mailsPanne || null)
       onCountChange?.((j.contacts?.length || 0) + (j.interactions?.length || 0))
     } catch {} finally { setLoading(false) }
-  }, [missionId, onCountChange])
+  }, [missionId, onCountChange, avec])
 
   useEffect(() => { load() }, [load])
 
@@ -99,7 +108,7 @@ export default function FicheContactsPanel({
     if (ok) setEditing(null)
   }
   const delContact = async (id: string) => { if (confirm('Supprimer ce contact ?')) await post({ action: 'delete_contact', contact_id: id }) }
-  const addNote = async () => { if (!note.trim()) return; if (await post({ action: 'add_note', note })) setNote('') }
+  const addNote = async () => { if (!note.trim()) return; if (await post({ action: 'add_note', note })) { setNote(''); onNote?.() } }
 
   return (
     <div className="bg-surface border rounded-2xl p-5 md-card-enter">
@@ -180,6 +189,7 @@ export default function FicheContactsPanel({
           </button>
         </div>
 
+        {mailsPanne && <p className="mb-2 text-xs rounded-lg px-2.5 py-1.5 bg-orange-100 border border-orange-300 text-orange-900 dark:bg-orange-500/15 dark:border-orange-500/40 dark:text-orange-100">⚠ {mailsPanne}</p>}
         {interactions.length === 0 ? (
           <p className="text-ink-muted text-xs italic">Aucune interaction.</p>
         ) : (
@@ -194,6 +204,17 @@ export default function FicheContactsPanel({
                     {i.status === 'waiting' && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">en attente</span>}
                     <span className="text-ink-muted ml-auto">{fmtDate(i.created_at)}</span>
                   </div>
+                  {i.type === 'email' && i.mail_subject && (
+                    <p className="text-sm text-ink mt-0.5 break-words">
+                      {/* Ouvreur : retrouve le mail même déplacé ou classé (Olivier 03/12/2026) ; le lien Outlook gardé ne vaut que tant que le mail n'a pas bougé. */}
+                      {(i.mail_id || i.mail_link)
+                        ? <a href={i.mail_id ? lienOuvrirMail({ internetMessageId: i.mail_id.includes('@') ? i.mail_id : null, id: i.mail_id.includes('@') ? null : i.mail_id, boite: i.mail_box }) : i.mail_link!} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted hover:text-brand">{i.mail_subject}</a>
+                        : i.mail_subject}
+                    </p>
+                  )}
+                  {i.type === 'email' && (i.mail_box || i.mail_match) && (
+                    <p className="text-[11px] text-ink-muted mt-0.5">{[i.mail_box ? `boîte ${i.mail_box}` : null, i.mail_match ? `trouvé par ${i.mail_match}` : null].filter(Boolean).join(' · ')}</p>
+                  )}
                   {(i.visitor_name || i.phone || i.email) && (
                     <div className="text-xs text-ink-secondary mt-0.5">
                       {[i.visitor_name, i.phone, i.email].filter(Boolean).join(' · ')}

@@ -77,7 +77,7 @@ export default function FourriereSearchClient({ userRole, userName, userEmail, u
   const [vin,      setVin]      = useState('')
   const [pv,       setPv]       = useState('')
   const [officer,  setOfficer]  = useState('')
-  const [officerPartnerId, setOfficerPartnerId] = useState<number | null>(null)   // contact Odoo choisi
+  const [officerPartnerId, setOfficerPartnerId] = useState<number | null>(null)   // contact dans l’ERP choisi
   const [vehicle,  setVehicle]  = useState('')
   const [address,  setAddress]  = useState('')
   const [dateFrom, setDateFrom] = useState('')

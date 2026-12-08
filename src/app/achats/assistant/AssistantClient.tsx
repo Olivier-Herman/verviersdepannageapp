@@ -75,7 +75,7 @@ export default function AssistantClient({ userRole, userName, userEmail, userMod
           <div ref={endRef} />
         </div>
 
-        <div className="flex gap-2 pt-2 border-t sticky bottom-0 bg-bg">
+        <div className="flex gap-2 pt-2 border-t sticky bottom-0 bg-surface-2">
           <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
             rows={1} placeholder="Écris ton message…  (Entrée pour envoyer)" className="flex-1 bg-surface border rounded-xl px-3 py-2.5 text-sm text-ink resize-none max-h-32" />
           <button onClick={() => send()} disabled={busy || !input.trim()} className="px-4 rounded-xl bg-brand text-white disabled:opacity-50"><Send size={17} /></button>

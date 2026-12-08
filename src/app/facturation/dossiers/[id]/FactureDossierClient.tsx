@@ -150,7 +150,7 @@ export default function FactureDossierClient({ initial }: { initial: Dossier }) 
         <button disabled={!chosen.length || missingClient || refreshing} onClick={() => setBilling(true)}
           className="px-5 py-2.5 rounded-xl text-left bg-brand text-white font-bold disabled:opacity-40 hover:bg-brand-hover">
           {chosen.length === pickable.length && pickable.length > 1 ? 'Facturer le dossier' : chosen.length === 1 ? `Facturer ${legTitle(chosen[0]).split(' · ')[0].toLowerCase()}` : 'Facturer la sélection'}
-          <span className="block text-xs font-normal opacity-90">{chosen.length ? `${clients.length} facture${clients.length > 1 ? 's' : ''} brouillon Odoo · ${clients.join(', ')}${chosen.length ? ` · ${chosen.map(l => l.letter).join(' + ')}` : ''}` : 'coche ce que tu veux facturer'}</span>
+          <span className="block text-xs font-normal opacity-90">{chosen.length ? `${clients.length} facture${clients.length > 1 ? 's' : ''} brouillon ERP · ${clients.join(', ')}${chosen.length ? ` · ${chosen.map(l => l.letter).join(' + ')}` : ''}` : 'coche ce que tu veux facturer'}</span>
         </button>
       </div>
 
@@ -164,7 +164,7 @@ export default function FactureDossierClient({ initial }: { initial: Dossier }) 
       {billing && <BillingModal d={d} initialSelection={Array.from(sel)} onClose={() => setBilling(false)} onDone={async (res) => {
         if (res?.invoices?.length) {
           setBilling(false)
-          setReport({ text: `✓ ${res.invoices.length} facture${res.invoices.length > 1 ? 's' : ''} brouillon créée${res.invoices.length > 1 ? 's' : ''} dans Odoo. Confirme-la dans Odoo, puis « Vérifier la facture » dans la liste.`, links: res.invoices.map((i: any) => ({ url: i.url, label: `${i.client_name} · ${Number(i.total_htva).toFixed(2)} € HTVA` })) })
+          setReport({ text: `✓ ${res.invoices.length} facture${res.invoices.length > 1 ? 's' : ''} brouillon créée${res.invoices.length > 1 ? 's' : ''} dans l’ERP. Confirme-la dans l’ERP, puis « Vérifier la facture » dans la liste.`, links: res.invoices.map((i: any) => ({ url: i.url, label: `${i.client_name} · ${Number(i.total_htva).toFixed(2)} € HTVA` })) })
         }
         await refresh()
       }} />}

@@ -1142,6 +1142,36 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
       }
     }
 
+    // ── Commande DISTINCTE pour un véhicule déjà AU PARC (Olivier 28/11/2026, 1NPU771) ──
+    // Famille IMA : le remorquage (B61284451AA) et la relivraison commandée le lendemain
+    // (B61284451AB) partagent le même groupe de dossier. Le mail de relivraison était donc
+    // pris pour une redite du premier et ignoré : aucune alerte au dispatch, rien dans
+    // « À relivrer », commande jamais validée chez l'assistance. Une référence de commande
+    // DIFFÉRENTE de celle de la fiche en parc, et que nous n'avons encore nulle part, est une
+    // nouvelle commande : elle suit la règle commune (lib/missions/reserve-rel.ts — mise en
+    // réserve sur le dossier, adresse de relivraison, étiquette, « À relivrer »). Le second
+    // mail de la même commande (« Confirmation ») la retrouve par sa référence et reste ignoré.
+    let commandeAuParc: { parentId: string; ref: string } | null = null
+    if (existingMissionId && existingStatus === 'parked' && isImaLikeSrc) {
+      const ref = String(parsed.external_id || '').trim()
+      const refOk = !!ref && !ref.startsWith('UNKNOWN_') && !ref.startsWith('ERR_')
+      const { data: fichePark } = await supabase.from('incoming_missions').select('external_id').eq('id', existingMissionId).maybeSingle()
+      const refPark = String((fichePark as any)?.external_id || '').trim()
+      if (refOk && refPark && ref.toUpperCase() !== refPark.toUpperCase()) {
+        const { data: deja } = await supabase.from('incoming_missions').select('id').ilike('external_id', ref).not('id', 'eq', placeholderId || '').limit(1)
+        if (!(deja || []).length) {
+          commandeAuParc = { parentId: existingMissionId, ref }
+          console.log(`[Processor] ${ref} : nouvelle commande pour le véhicule au parc ${refPark} (${existingMissionId}) → fiche à part, mise en réserve`)
+          existingMissionId = null
+          existingKazeJobId = null
+          existingStatus    = null
+          existingAxaLinked = false
+          // Une relivraison part de notre dépôt : c'est un remorquage pour la mise en réserve.
+          if (/(R[ée]sum[ée]|Samenvatting)\s*:[^\n]*\b(Relivraison|Aflevering)\b/i.test(content.rawContent || '')) parsed.mission_type = 'remorquage'
+        }
+      }
+    }
+
     // ── Mail tardif sur un dossier DÉJÀ CLÔTURÉ chez nous ──────────────────
     // Cas réel (audit AXA 10/09/2026) : fiche créée à la main à l'appel
     // téléphonique, intervention faite, puis le mail de l'assisteur arrive
@@ -1466,7 +1496,11 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
       // de référence dans le mail) n'est pas une prise : deux mails Touring au
       // corps vide sont restés en « En commande » grâce à lui (16/09/2026).
       const dossierReel = !!parsed.dossier_number && !/^UNKNOWN_/i.test(String(parsed.dossier_number))
-      const aucunePrise = !parsed.vehicle_plate && !parsed.incident_address && !dossierReel
+      // Avis Allianz « Nieuwe toewijzing » : le mail ne porte QUE le n° d'affectation (external_id),
+      // les données viennent ensuite d'Hexalite. Ce n° est une vraie prise : jamais « ignoré »
+      // (1FPV443, mission 10234759, ignorée à tort le 23/11/2026 — Momo ne la voyait pas).
+      const affectationAllianz = source === 'mondial' && /^\d{8,20}$/.test(String(parsed.external_id || '').trim())
+      const aucunePrise = !parsed.vehicle_plate && !parsed.incident_address && !dossierReel && !affectationAllianz
       // Rien à dispatcher — ni plaque, ni lieu, ni dossier — c'est « ignoré »,
       // quelle que soit la confiance : une lettre d'accompagnement Ethias à 0,3
       // ou un corps vide Touring à 0,5 encombraient la file et le bureau les
@@ -1487,8 +1521,19 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
       const ALWAYS = new Set(['raw_content', 'parsed_data', 'parse_confidence', 'sender_email', 'updated_at', 'source_format'])
       const cols = Object.keys(updatePayload).filter(k => !ALWAYS.has(k))
       const { data: cur } = await supabase.from('incoming_missions').select(cols.join(', ')).eq('id', existingMissionId).maybeSingle()
+      // Une adresse « route sans nom » (position GPS sans rue) n'est pas une vraie adresse : celle du mail la remplace,
+      // les coordonnées go&assist restent (Olivier 30/11/2026, 10240336 : le mail disait « 40, Rue de Flère »).
+      const SANS_NOM = /sans\s+nom|unnamed\s+road|naamloze\s+weg|unbenannte\s+stra/i
       for (const k of cols) {
         const v = (cur as any)?.[k]
+        const adresseVide = /_address$/.test(k) && typeof v === 'string' && SANS_NOM.test(v) && typeof updatePayload[k] === 'string' && !SANS_NOM.test(String(updatePayload[k]))
+        if (adresseVide && String(updatePayload[k]).trim()) { mergedFromMail.push(k); continue }
+        // Adresse sans code postal ni ville (go&assist : rue seule) : celle du mail, complète, la remplace ; nom générique
+        // « Garage partenaire » : le vrai nom du garage lu dans le mail le remplace (Olivier 03/12/2026, 10241943 :
+        // « 6, Rue de la Clef » au lieu de « …, 4633 Herve », et ARDI AUTOMOBILE MELEN).
+        const sansVille = /_address$/.test(k) && typeof v === 'string' && v.trim() !== '' && !/\b\d{4,5}\b/.test(v) && /\b\d{4,5}\b/.test(String(updatePayload[k] || ''))
+        const nomGenerique = k === 'destination_name' && typeof v === 'string' && /^garage partenaire$/i.test(v.trim()) && String(updatePayload[k] || '').trim() !== ''
+        if (sansVille || nomGenerique) { mergedFromMail.push(k); continue }
         if (v != null && v !== '') delete updatePayload[k]
         else if (updatePayload[k] != null && updatePayload[k] !== '') mergedFromMail.push(k)
       }
@@ -1620,7 +1665,76 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
     // n'est pas une nouvelle commande.
     if (!existingMissionId && targetId) {
       const { reserveTowForParkedVehicle } = await import('@/lib/missions/reserve-rel')
-      await reserveTowForParkedVehicle({ sb: supabase, missionId: targetId, actorName: `rattaché automatiquement à la réception du mail ${source}` })
+      const reserve = await reserveTowForParkedVehicle({ sb: supabase, missionId: targetId, actorName: `rattaché automatiquement à la réception du mail ${source}` })
+      // Véhicule au parc dont la relivraison est DÉJÀ rattachée (Olivier 30/11/2026) :
+      //  - même destination → la même commande arrivée deux fois (portail Kaze + mail, 1GIM685) : doublon écarté ;
+      //  - autre destination → nouvelle commande de l'assistance (2DCN251, Touring vers Belcar au lieu d'Embourg) :
+      //    « c'est toujours le dernier mail qui a la bonne adresse » → elle remplace l'ancienne relivraison en réserve.
+      if (!reserve.reserved && reserve.reason === 'relivraison déjà rattachée' && reserve.parentId) {
+        const { samePlace } = await import('@/lib/parc/relivraison-zone')
+        const { data: par } = await supabase.from('incoming_missions').select('mission_number, redelivery_address').eq('id', reserve.parentId).maybeSingle()
+        const dest = String(parsed.destination_address || '').trim()
+        if (!dest || samePlace((par as any)?.redelivery_address || '', dest)) {
+          await supabase.from('incoming_missions').update({ status: 'ignored', parent_mission_id: reserve.parentId, updated_at: new Date().toISOString() }).eq('id', targetId)
+          await supabase.from('mission_logs').insert({ mission_id: targetId, action: 'doublon_ignore',
+            notes: `Doublon : cette commande est déjà rattachée comme relivraison de la fiche en parc #${(par as any)?.mission_number ?? ''} (même destination).` }).then(() => {}, () => {})
+          commandeAuParc = null
+        } else {
+          const { data: anciennes } = await supabase.from('incoming_missions').select('id, rel_police')
+            .eq('parent_mission_id', reserve.parentId).eq('dossier_leg', false).eq('mission_type', 'REL').neq('status', 'cancelled').neq('id', targetId)
+          for (const k of anciennes || []) {
+            await supabase.from('incoming_missions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', (k as any).id)
+            await supabase.from('mission_logs').insert({ mission_id: (k as any).id, action: 'rel_replaced',
+              notes: `Remplacée par la nouvelle commande ${source.toUpperCase()} ${parsed.external_id || ''} (destination : ${dest}).` }).then(() => {}, () => {})
+          }
+          const r2 = await reserveTowForParkedVehicle({ sb: supabase, missionId: targetId, actorName: `nouvelle commande ${source} (remplace la précédente)`, parentId: reserve.parentId })
+          const décision = (anciennes || []).map((k: any) => k.rel_police).find(Boolean)
+          if (r2.reserved && décision) await supabase.from('incoming_missions').update({ rel_police: décision }).eq('id', targetId)
+          if (r2.reserved) Object.assign(reserve, r2)
+        }
+      }
+      // Commande reçue par mail pour un véhicule au parc (1NPU771, 28/11/2026) : personne ne la valide
+      // chez l'assistance à notre place. On le rappelle au dispatch et on le note sur la fiche en parc.
+      if (commandeAuParc) {
+        const { sourceLabel } = await import('@/lib/missions/source-catalog')
+        const qui = await sourceLabel(source).catch(() => String(source).toUpperCase())
+        const plaque = parsed.vehicle_plate || 'sans plaque'
+        const adresse = parsed.destination_address ? ` vers ${parsed.destination_address}` : ''
+        await supabase.from('mission_logs').insert({
+          mission_id: commandeAuParc.parentId, action: 'rel_order_received',
+          notes: `📩 ${qui} : commande de relivraison ${commandeAuParc.ref} reçue par mail${adresse}. ${reserve.reserved ? 'Mise en réserve dans « À relivrer ».' : `Arrivée dans les missions en attente (${reserve.reason || 'non rattachée'}).`} À valider chez l'assistance : VD Soft ne le fait pas pour une commande reçue par mail.`,
+          metadata: { ref: commandeAuParc.ref, order_mission_id: targetId, reserved: reserve.reserved, source_email_id: messageId },
+        }).then(() => {}, () => {})
+        const { sendPushToRole } = await import('@/lib/push')
+        await sendPushToRole(['admin', 'superadmin', 'dispatcher'], {
+          title: `📩 ${qui} : relivraison à valider — ${plaque}`,
+          body:  `Commande ${commandeAuParc.ref} reçue par mail${adresse}. À valider chez l'assistance, elle ne l'est pas automatiquement.`,
+          url:   reserve.reserved ? '/relivraison' : '/dispatch',
+        }).catch(() => {})
+      }
+    }
+
+    // ── Allianz : lecture DIRECTE d'Hexalite avec l'accès permanent (Olivier 23/11/2026) ──
+    // L'avis « Nieuwe toewijzing » ne porte que le n° d'affectation. Jusqu'ici la fiche n'était remplie
+    // qu'après un aller-retour code OTP (demande → mail du code → lecture), qui casse : code jamais reçu
+    // (panne Microsoft 13/11), code validé mais plus rattaché à la fiche (20/11, 22/11), demande refusée
+    // sans trace (1FPV443, 23/11) → fiche vide, ignorée, invisible au dispatch. L'accès Hexalite est
+    // tenu valide en permanence (maintenirConnexionAllianz) : on lit l'affectation tout de suite.
+    // Non destructif (champs vides seulement) ; le flux OTP reste en secours.
+    let allianzLabel = ''
+    if (source === 'mondial' && targetId && /^\d{8,20}$/.test(String(parsed.external_id || '').trim())) {
+      try {
+        const { completeAllianzMissionFromApi } = await import('@/lib/allianz/intake')
+        const r = await completeAllianzMissionFromApi(targetId)
+        if (!r.ok) {
+          await supabase.from('mission_logs').insert({
+            mission_id: targetId, action: 'enrich_failed',
+            notes: `Données Allianz non lues à l'arrivée (${r.reason || 'raison inconnue'}) — nouvel essai automatique toutes les 5 min.`,
+          }).then(() => {}, () => {})
+        }
+        const { data: f } = await supabase.from('incoming_missions').select('vehicle_brand, vehicle_model, vehicle_plate').eq('id', targetId).maybeSingle()
+        allianzLabel = [f?.vehicle_brand, f?.vehicle_model, f?.vehicle_plate].filter(Boolean).join(' ')
+      } catch (e: any) { console.warn('[Allianz] lecture directe KO :', e?.message) }
     }
 
     await markAsRead(token, messageId)
@@ -1642,7 +1756,7 @@ async function processEmailMessageInner(messageId: string): Promise<ProcessResul
     // Notification push seulement si c'est une nouvelle mission
     if (!existingMissionId) await sendPushToRole(['admin', 'superadmin', 'dispatcher'], {
       title: `${typeLabel} — ${source.toUpperCase()}`,
-      body:  vehicleLabel || parsed.client_name || 'Nouvelle mission reçue',
+      body:  vehicleLabel || allianzLabel || parsed.client_name || 'Nouvelle mission reçue',
       url:   '/dispatch',
       tag:   `mission-${targetId}`,
       icon:  '/icons/apple-touch-icon.png'

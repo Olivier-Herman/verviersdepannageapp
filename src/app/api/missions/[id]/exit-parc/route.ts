@@ -8,6 +8,7 @@
 // Gardes de exitParcNow : contrôle de sortie, scénario SNC.
 // Accès : dispatcher / admin / superadmin + modules fourriere / facturation.
 
+import { estSaisie, levee } from '@/lib/parc/etat-sortie'
 import { NextResponse }      from 'next/server'
 import { getServerSession }  from 'next-auth'
 import { authOptions }       from '@/lib/auth'
@@ -27,12 +28,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   // Saisie : pas de sortie sans levée de saisie (règle Olivier 08/09/2026 —
   // « c'est la restitution uniquement qui ne peut être effectuée sans levée »).
   {
-    const { data: m } = await sb.from('incoming_missions').select('source, saisie_motif_code, status, police_levee_saisie_ok, levee_saisie_at, levee_saisie_type, vehicle_plate').eq('id', params.id).maybeSingle()
-    const saisie = m && (String(m.source || '') === 'police_saisie' || !!m.saisie_motif_code)
-    if (saisie && m.status === 'parked' && !m.police_levee_saisie_ok && !m.levee_saisie_at) {
-      return NextResponse.json({ error: `Saisie ${m.vehicle_plate || ''} : la sortie du parc exige la levée de saisie. Enregistre-la sur la fiche (encadré Saisie).` }, { status: 409 })
+    const { data: m } = await sb.from('incoming_missions').select('source, saisie_motif_code, status, police_levee_saisie_ok, levee_saisie_at, levee_saisie_date, levee_saisie_type, vehicle_plate').eq('id', params.id).maybeSingle()
+    // Règle unique (src/lib/parc/etat-sortie.ts, 29/11/2026) : le rodéo compte aussi comme une saisie, comme à la restitution.
+    const saisie = !!m && estSaisie(m)
+    if (saisie && m!.status === 'parked' && !levee(m!).presente) {
+      return NextResponse.json({ error: `Saisie ${m!.vehicle_plate || ''} : la sortie du parc exige la levée de saisie. Enregistre-la sur la fiche (encadré Saisie).` }, { status: 409 })
     }
-    if (saisie && m.levee_saisie_type === 'temporaire') {
+    if (saisie && m!.levee_saisie_type === 'temporaire') {
       return NextResponse.json({ error: 'Levée temporaire : la sortie passe par « Sortie vers garagiste » (encadré Saisie), la sortie définitive attend la levée définitive.' }, { status: 409 })
     }
   }

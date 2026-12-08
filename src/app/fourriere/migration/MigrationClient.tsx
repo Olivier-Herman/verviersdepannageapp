@@ -356,7 +356,7 @@ export default function MigrationClient({ userRole, userName, userEmail, userMod
       })
       const j = await r.json()
       if (!r.ok) { alert(`Erreur : ${j.error || r.status}`); return }
-      alert(`✓ Zone ${zone} nettoyée — ${j.count || 0} véhicule(s) hérité(s) Odoo virés${j.preserved ? `, ${j.preserved} scans préservés` : ''}.`)
+      alert(`✓ Zone ${zone} nettoyée — ${j.count || 0} véhicule(s) hérité(s) de l’ancien système retirés${j.preserved ? `, ${j.preserved} scans préservés` : ''}.`)
       loadStats()
     } catch (e: any) {
       alert(`Erreur réseau : ${e?.message || e}`)
@@ -549,7 +549,7 @@ export default function MigrationClient({ userRole, userName, userEmail, userMod
               <div className="ml-auto flex items-center gap-2">
                 <button onClick={clearZone}
                   className="px-2 py-1 bg-warning-50 hover:bg-warning-100 text-warning-800 border border-warning-200 rounded text-xs font-semibold transition"
-                  title="Reset les véhicules en BDD assignés à cette zone (héritage Odoo). Tu repars de zéro pour la zone.">
+                  title="Reset les véhicules en BDD assignés à cette zone (ancien système). Tu repars de zéro pour la zone.">
                   🧹 Vider la zone
                 </button>
                 <button onClick={() => { if (confirm(`Changer de zone ? (${scans.length} scans seront perdus si tu ne termines pas la zone d'abord)`)) { setZone(null); setScans([]) } }}
@@ -729,7 +729,7 @@ export default function MigrationClient({ userRole, userName, userEmail, userMod
                     <li>📝 Enrichissement : {pendingPreview.preview.preview.would_enrich_fields.length} champ(s) ({pendingPreview.preview.preview.would_enrich_fields.join(', ')})</li>
                   )}
                   {pendingPreview.preview.preview?.would_transfer_odoo_state && (
-                    <li>🔄 Transfert state Odoo fleet.vehicle vers la zone</li>
+                    <li>🔄 Transfert état du véhicule ERP vers la zone</li>
                   )}
                   {pendingPreview.preview.preview?.would_print_label && (
                     <li>🏷️ Impression étiquette parc (Zebra)</li>

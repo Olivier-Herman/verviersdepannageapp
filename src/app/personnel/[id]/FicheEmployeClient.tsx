@@ -42,7 +42,7 @@ export default function FicheEmployeClient({ id, userRole, userName, userEmail, 
         body: JSON.stringify({ action: 'ensure_odoo', id }) })
       const j = await r.json()
       if (j.error) alert(j.error)
-      else { alert(j.created ? `Contact Odoo créé (id ${j.partnerId}).` : `Rattaché au fournisseur Odoo existant (id ${j.partnerId}).`); await load() }
+      else { alert(j.created ? `Contact créé dans l’ERP (id ${j.partnerId}).` : `Rattaché au fournisseur existant dans l’ERP (id ${j.partnerId}).`); await load() }
     } finally { setEnsuring(false) }
   }
 
@@ -167,7 +167,7 @@ export default function FicheEmployeClient({ id, userRole, userName, userEmail, 
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Emploi</h3>
                   <div className="grid sm:grid-cols-2 gap-3">
                     <Fld label="Poste" k="poste" ph="Chauffeur dépanneur" form={form} set={set} />
-                    <label className="block"><span className="text-ink-muted text-xs">Statut (compte de charge Odoo)</span>
+                    <label className="block"><span className="text-ink-muted text-xs">Statut (compte de charge)</span>
                       <select value={form.statut || ''} onChange={e => set('statut', e.target.value)} className="w-full mt-1 bg-surface border rounded-lg px-3 py-2 text-sm text-ink">
                         <option value="">Ouvrier (défaut · 620300)</option>
                         <option value="ouvrier">Ouvrier · 620300</option>
@@ -190,11 +190,11 @@ export default function FicheEmployeClient({ id, userRole, userName, userEmail, 
                     <Fld label="Date d'entrée" k="date_entree" type="date" form={form} set={set} />
                     <Fld label="Date de sortie" k="date_sortie" type="date" form={form} set={set} />
                     <div className="flex flex-col gap-1">
-                      <Fld label="ID contact Odoo" k="odoo_partner_id" ph="ex : 1234" form={form} set={set} />
+                      <Fld label="ID contact dans l’ERP" k="odoo_partner_id" ph="ex : 1234" form={form} set={set} />
                       {!form.odoo_partner_id && (
                         <button type="button" onClick={ensureOdoo} disabled={ensuring}
                           className="self-start inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg border text-ink-secondary hover:text-brand hover:border-brand/40 disabled:opacity-50">
-                          <Building2 size={12} /> {ensuring ? 'Création…' : 'Créer / lier le contact Odoo'}
+                          <Building2 size={12} /> {ensuring ? 'Création…' : 'Créer / lier le contact dans l’ERP'}
                         </button>
                       )}
                     </div>
@@ -213,7 +213,7 @@ export default function FicheEmployeClient({ id, userRole, userName, userEmail, 
 
                 <div className="flex items-center gap-3">
                   <button onClick={save} disabled={busy} className="inline-flex items-center gap-1.5 bg-brand text-white text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50"><Save size={15} /> Enregistrer</button>
-                  <span className="text-ink-muted text-xs">L'ID Odoo renseigné → nom, tél., e-mail et adresse sont synchronisés vers le contact Odoo.</span>
+                  <span className="text-ink-muted text-xs">L’ID de l’ERP renseigné → nom, tél., e-mail et adresse sont synchronisés vers le contact dans l’ERP.</span>
                 </div>
               </div>
             )}
@@ -229,12 +229,12 @@ export default function FicheEmployeClient({ id, userRole, userName, userEmail, 
                         <div className="text-ink-muted text-xs">{ficheLabel(s)}{s.montant_net != null ? ` · net ${Math.round(s.montant_net)} €` : ''}</div></div>
                     </button>
                     {s.odoo_move_id ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-700" title={`Facture Odoo #${s.odoo_move_id}`}><CheckCircle2 size={13} /> Dans Odoo</span>
+                      <span className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-700" title={`Facture #${s.odoo_move_id}`}><CheckCircle2 size={13} /> Dans l’ERP</span>
                     ) : s.type === 'salaire' || s.montant_net != null ? (
                       <button onClick={() => pushOne(s)} disabled={pushing === s.id || s.montant_net == null}
                         className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border text-ink-secondary hover:text-brand hover:border-brand/40 disabled:opacity-40"
-                        title={s.montant_net == null ? 'Montant net manquant — relancer « Re-traiter »' : 'Créer la facture fournisseur dans Odoo'}>
-                        <Building2 size={13} /> {pushing === s.id ? '…' : 'Odoo'}
+                        title={s.montant_net == null ? 'Montant net manquant — relancer « Re-traiter »' : 'Créer la facture fournisseur dans l’ERP'}>
+                        <Building2 size={13} /> {pushing === s.id ? '…' : 'ERP'}
                       </button>
                     ) : null}
                     <button onClick={() => setPreview(s)} className="p-1 text-ink-muted hover:text-ink flex-shrink-0"><Eye size={16} /></button>

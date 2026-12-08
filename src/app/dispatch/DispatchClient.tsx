@@ -2,6 +2,7 @@
 // src/app/dispatch/DispatchClient.tsx
 // P6 — toggle liste/carte + panel statut chauffeurs + cartes colorées par urgence
 
+import { AppelPoliceBouton, AppelsPoliceEnCours } from '@/components/dispatch/AppelPolice'
 import RaisonForcage from '@/components/missions/RaisonForcage'
 import { pollWhenVisible } from '@/lib/client/poll'
 import { useState, useEffect, useCallback, useRef, Fragment } from 'react'
@@ -18,8 +19,8 @@ import TouringImportButton from '@/components/dispatch/TouringImportButton'
 import AxaImportButton from '@/components/dispatch/AxaImportButton'
 import DispatcherOnDutyBadge from '@/components/dispatch/DispatcherOnDutyBadge'
 import { getSourceLabel, getSourceColor, type SourceDisplay as CatalogSource } from '@/lib/missions/source-display'
-import AutoDispatchButton from '@/components/dispatch/AutoDispatchButton'
 import PauseBadge from '@/components/missions/PauseBadge'
+import RelAttentePaiement from '@/components/dispatch/RelAttentePaiement'
 import { HighwaySiabisModal, shouldOfferSiabis } from './HighwaySiabisModal'
 import NotifyDriverButton from './NotifyDriverButton'
 import { parseHighwayAddress } from '@/lib/highways/parse'
@@ -186,6 +187,7 @@ function MobileRow({ m, activeTab, drivers, driverStatuses, sources, onRefresh, 
       const j = await r.json().catch(() => ({}))
       if (!r.ok) {
         // Siabis sans scénario : la fiche propose le choix dans « Forcer la clôture » (01/11/2026).
+        if (j.touring_cloture_required) { if (confirm(`${j.error}\n\nOuvrir la fiche pour le faire ?`)) window.location.href = `/dispatch/${m.id}`; return }
         if (j.scenario_required) { if (confirm(`${j.error}\n\nOuvrir la fiche pour choisir le scénario et forcer la clôture ?`)) window.location.href = `/dispatch/${m.id}`; return }
         alert(j.error || `Erreur ${r.status}`); return
       }
@@ -985,13 +987,7 @@ function AssignAction({ mission, drivers, driverStatuses, onRefresh, onModalChan
           className="px-3 py-1.5 bg-red-600/15 hover:bg-red-600/25 text-red-700 dark:text-red-400 border border-red-600/40 rounded-lg text-xs font-bold transition disabled:opacity-50">
           {refuseLoading ? '⏳…' : '✕ Refuser'}
         </button>
-        <AutoDispatchButton
-          missionId={mission.id}
-          missionType={mission.mission_type}
-          userRole={userRole}
-          userModules={userModules}
-          onTriggered={onRefresh}
-        />
+        {/* Ancien auto-dispatch arrêté (Olivier 18/11/2026) : remplacé par l'agent observateur, puis le palier 2. */}
         {showModal && (
           <DriverPickerModal
             missionId={mission.id}
@@ -1009,14 +1005,7 @@ function AssignAction({ mission, drivers, driverStatuses, onRefresh, onModalChan
           className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition">
           ⚡ Assigner
         </button>
-        <AutoDispatchButton
-          missionId={mission.id}
-          missionType={mission.mission_type}
-          userRole={userRole}
-          userModules={userModules}
-          isActive={!!mission.auto_dispatch_attempt_status}
-          onTriggered={onRefresh}
-        />
+        {/* Ancien auto-dispatch arrêté (Olivier 18/11/2026) : remplacé par l'agent observateur, puis le palier 2. */}
         {showModal && (
           <DriverPickerModal
             missionId={mission.id}
@@ -1605,15 +1594,18 @@ export default function DispatchClient({
   // Olivier 2026-08-09.
   const isRdv   = (m: Mission) => !!m.intervention_date && new Date(m.intervention_date).getTime() > Date.now() + 30 * 60 * 1000
   const rdvLast = (items: Mission[]) => [...items].sort((a, b) => Number(isRdv(a)) - Number(isRdv(b)))
-  const newToValidate = isDispatchTab ? filtered.filter(m => m.status === 'new')  : []
-  const restWaiting   = isDispatchTab ? rdvLast(filtered.filter(m => m.status !== 'new')) : filtered
+  // Relivraisons en attente du paiement du client (08/12/2026) : encadré à part au-dessus de la liste, jamais à attribuer.
+  const attentePaiement = isDispatchTab ? filtered.filter(m => !!(m as any).attente_paiement_at) : []
+  const aTraiter        = isDispatchTab ? filtered.filter(m => !(m as any).attente_paiement_at) : filtered
+  const newToValidate = isDispatchTab ? aTraiter.filter(m => m.status === 'new')  : []
+  const restWaiting   = isDispatchTab ? rdvLast(aTraiter.filter(m => m.status !== 'new')) : aTraiter
   const missionGroups: { key: string; header: string | null; tone: 'validate' | 'wait' | null; items: Mission[] }[] =
     (isDispatchTab && newToValidate.length > 0)
       ? [
           { key: 'validate', header: '🆕 À valider',                 tone: 'validate', items: newToValidate },
           { key: 'wait',     header: "En attente d'assignation",     tone: 'wait',     items: restWaiting },
         ].filter(g => g.items.length > 0) as any
-      : [{ key: 'all', header: null, tone: null, items: isDispatchTab ? rdvLast(filtered) : filtered }]
+      : [{ key: 'all', header: null, tone: null, items: isDispatchTab ? rdvLast(aTraiter) : aTraiter }]
 
   const bandClass = (tone: 'validate' | 'wait' | null) =>
     tone === 'validate'
@@ -1708,6 +1700,9 @@ export default function DispatchClient({
                 (poll lecture seule → crée les fiches ; n'affecte rien côté AXA). */}
             {userRole === 'superadmin' && <AxaImportButton onImportDone={() => load()} />}
             </div>
+
+            {/* Appel police (Olivier 18/11/2026) : adresse + chauffeur, le chauffeur complète sur place. */}
+            <AppelPoliceBouton className="flex items-center justify-center min-h-[40px] px-3 lg:px-4 rounded-xl bg-red-700 text-white text-sm font-bold flex-shrink-0" />
 
             {/* Nouvelle mission — icône seule sur mobile, label sur desktop */}
             <Link href="/dispatch/new"
@@ -1915,9 +1910,11 @@ export default function DispatchClient({
         {/* ── Contenu wrappe d'un ambient background ────────────────── */}
         <AmbientBackground>
         <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 lg:py-6 ambient-fade-up">
+          <div className="mb-3"><AppelsPoliceEnCours /></div>
+          {!loading && <RelAttentePaiement items={attentePaiement as any} onDone={load} />}
           {loading ? (
             <div className="flex items-center justify-center h-64 text-ink-muted">Chargement…</div>
-          ) : filtered.length === 0 ? (
+          ) : aTraiter.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-ink-muted">
               <p className="text-4xl mb-4">📋</p>
               <p>Aucune mission dans cette catégorie</p>

@@ -336,7 +336,11 @@ async function handlePOST(req: Request, { params }: { params: { missionId: strin
         await ensure()
         const pid = Number(body.partner_id)
         if (!pid) return NextResponse.json({ error: 'Client manquant' }, { status: 400 })
-        if (['owner', 'mandate'].includes(rest!.who_kind || '') && !rest!.id_document_id) return NextResponse.json({ error: 'Photographiez d’abord la pièce d’identité.' }, { status: 400 })
+        if (['owner', 'mandate'].includes(rest!.who_kind || '') && !rest!.id_document_id) {
+          // Sans pièce : seulement avec une dérogation « pièce d'identité » accordée pour CETTE restitution (24/11/2026).
+          const { data: dg } = await sb.from('derogation_requests').select('id').eq('mission_id', m.id).eq('restitution_id', rest!.id).eq('kind', 'identite').eq('status', 'approved').limit(1)
+          if (!dg?.length) return NextResponse.json({ error: 'Photographiez d’abord la pièce d’identité (ou demandez une dérogation « pas de pièce »).' }, { status: 400 })
+        }
         const [p] = await odooRpc<any[]>('res.partner', 'read', [[pid]], { fields: ['name', 'street', 'zip', 'city', 'phone', 'email', 'vat', 'is_company', 'country_id'] })
         if (!p) return NextResponse.json({ error: 'Client introuvable dans la facturation' }, { status: 404 })
         const client = { kind: p.is_company || p.vat ? 'pro' : 'prive', source: 'odoo', name: p.name, company: p.is_company ? p.name : null, vat: p.vat || null, street: p.street || null, zip: p.zip || null, city: p.city || null, country: 'BE', phone: p.phone || null, email: p.email || null }
@@ -353,6 +357,14 @@ async function handlePOST(req: Request, { params }: { params: { missionId: strin
         for (const p of ['dep', 'avant', 'apres'] as Poste[]) if (['client', 'parquet', 'fdj'].includes(s[p])) clean[p] = s[p]
         await ensure(); await upd({ split: clean })
         await logRestitution(sb, m.id, actor, 'split', `Qui paie quoi : ${Object.entries(clean).map(([k, v]) => `${POSTE_LABELS[k as Poste]} → ${PAYER_LABELS[v]}`).join(', ')}.`, { split: clean })
+        // Frais de justice choisis : la levée suit ce choix et le dossier de saisie reste ouvert pour l'état de frais final
+        // (Olivier 02/12/2026, HD298WD : levée enregistrée « à charge du client », rien à payer au comptoir, le dossier
+        // s'était fermé et aucun état de frais n'est parti). Un dossier dont l'état de frais est déjà établi ne bouge pas.
+        if (Object.values(clean).includes('fdj')) {
+          await sb.from('incoming_missions').update({ levee_saisie_payer: 'frais_justice', updated_at: now }).eq('id', m.id)
+          await sb.from('saisie_dossiers').update({ state: 'en_parc', notes: 'Rouvert à la restitution : frais de justice choisis dans « qui paie quoi », état de frais final jusqu’à la levée.', updated_at: now })
+            .eq('mission_id', m.id).eq('state', 'clos').is('ef_number', null)
+        }
         return done()
       }
 

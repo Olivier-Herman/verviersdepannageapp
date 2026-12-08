@@ -7,10 +7,12 @@
 
 import { useEffect, useState } from 'react'
 import { X, Sparkles, ArrowRight } from 'lucide-react'
+import { useT } from '@/lib/i18n/I18nProvider'
 
 interface Ann { id: string; emoji: string; title: string; body: string; action_url: string; cta_label: string }
 
 export default function AnnouncementModal() {
+  const { t } = useT()
   const [ann, setAnn]   = useState<Ann | null>(null)
   const [show, setShow] = useState(false)
 
@@ -47,7 +49,7 @@ export default function AnnouncementModal() {
         {/* Header gradient festif */}
         <div className="relative px-7 pt-8 pb-9 text-white overflow-hidden"
           style={{ background: 'linear-gradient(135deg,#CC2222 0%,#e0483a 55%,#7a1414 100%)' }}>
-          <button onClick={close} aria-label="Fermer"
+          <button onClick={close} aria-label={t('announce.close')}
             className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 transition">
             <X size={17} />
           </button>
@@ -58,7 +60,7 @@ export default function AnnouncementModal() {
             <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center text-4xl mb-4 shadow-inner">
               {ann.emoji}
             </div>
-            <div className="text-[11px] font-bold tracking-[2px] text-white/75">NOUVEAUTÉ</div>
+            <div className="text-[11px] font-bold tracking-[2px] text-white/75">{t('announce.news')}</div>
             <h2 className="text-[22px] font-extrabold leading-tight mt-1" style={{ textWrap: 'balance' as any }}>{ann.title}</h2>
           </div>
         </div>
@@ -70,7 +72,7 @@ export default function AnnouncementModal() {
             {ann.cta_label} <ArrowRight size={17} />
           </button>
           <button onClick={close} className="w-full mt-2 text-ink-muted text-[13px] py-2 hover:text-ink transition">
-            Plus tard
+            {t('announce.later')}
           </button>
         </div>
       </div>

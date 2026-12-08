@@ -30,6 +30,23 @@ export function vabAssignmentId(externalId: string | null | undefined): string |
   return digits.length >= 6 ? digits : null
 }
 
+/**
+ * Le bon AssignmentId d'une fiche. L'external_id n'en est un que s'il figure dans les actions VAB liées à la fiche
+ * (vab_assignment_ids) ou s'il n'y en a aucune. Un mail VAB réduit à « voir notre message en annexe » donnait le n° de
+ * DOSSIER (35457844) au lieu de l'affectation (57021538) : Comet répondait « page vide » et ni l'adresse, ni les
+ * pointages, ni la demande de remorquage ne passaient (JJJ53X, 29/11/2026).
+ */
+export function vabAidFiche(externalId: string | null | undefined, ids: string[] | null | undefined): string | null {
+  const aid = vabAssignmentId(externalId)
+  const liste = (Array.isArray(ids) ? ids : []).map(String).filter(Boolean)
+  if (!liste.length || (aid && liste.includes(aid))) return aid || liste[0] || null
+  return liste[0]
+}
+async function aidCorrige(missionId: string, externalId: string | null | undefined): Promise<string | null> {
+  const { data } = await createAdminClient().from('incoming_missions').select('vab_assignment_ids').eq('id', missionId).maybeSingle()
+  return vabAidFiche(externalId, (data as any)?.vab_assignment_ids)
+}
+
 async function acquireLock(missionId: string): Promise<boolean> {
   const sb = createAdminClient()
   const { data } = await sb.from('app_settings').select('value').eq('key', LOCK_KEY).maybeSingle()
@@ -71,7 +88,7 @@ export async function runVabOnSite(input: VabOnSiteInput): Promise<void> {
     sb.from('mission_logs').insert({ mission_id: input.missionId, actor_id: input.actorId ?? null, action, notes, metadata })
       .then(() => {}, () => {})
 
-  const assignmentId = vabAssignmentId(input.externalId)
+  const assignmentId = await aidCorrige(input.missionId, input.externalId)
   if (!assignmentId) { await log('vab_onsite_skipped', 'VAB : AssignmentId introuvable dans external_id', { externalId: input.externalId }); return }
 
   // Déjà fait ? (double validation, reprise du chauffeur…)
@@ -176,6 +193,29 @@ export async function runVabOnSite(input: VabOnSiteInput): Promise<void> {
 }
 
 
+/** Après une demande de remorquage : la mission de remorquage existe-t-elle chez VAB ? Sinon, le dispatch le sait tout de suite. */
+async function verifierRemorquageVab(missionId: string, aidPanne: string) {
+  const sb = createAdminClient()
+  const { data: f } = await sb.from('incoming_missions').select('dossier_number, vab_assignment_ids, vehicle_plate, mission_number').eq('id', missionId).maybeSingle()
+  const dossier = String((f as any)?.dossier_number || '').split('/')[0].trim()
+  const { loginVab, listVabMissions } = await import('@/lib/vab/scraper')
+  let trouvee: string | null = null
+  for (let i = 0; i < 4 && !trouvee; i++) {
+    await new Promise(r => setTimeout(r, 15000))
+    const { missions } = await listVabMissions(await loginVab()).catch(() => ({ missions: [] as any[] }))
+    const m = missions.find((x: any) => /TowAssignments/i.test(String(x.detailHref || '')) && (!dossier || String(x.missionNumber) === dossier) && !String(x.detailHref).includes(aidPanne))
+    if (m) trouvee = String(m.detailHref).replace(/.*AssignmentId=/, '')
+  }
+  if (trouvee) {
+    const ids: string[] = Array.isArray((f as any)?.vab_assignment_ids) ? (f as any).vab_assignment_ids : []
+    if (!ids.includes(trouvee)) await sb.from('incoming_missions').update({ vab_assignment_ids: [...ids, trouvee], updated_at: new Date().toISOString() }).eq('id', missionId)
+    await sb.from('mission_logs').insert({ mission_id: missionId, action: 'vab_rem_cree', notes: `VAB : mission de remorquage ${trouvee} bien créée chez VAB.`, metadata: { assignmentId: trouvee } }).then(() => {}, () => {})
+    return
+  }
+  await sb.from('mission_logs').insert({ mission_id: missionId, action: 'vab_rem_absent', notes: 'VAB : la demande de remorquage est partie, mais aucune mission de remorquage n’apparaît chez VAB après 1 minute — à vérifier ou à faire dans Comet.', metadata: { dossier } }).then(() => {}, () => {})
+  await alerteComet(missionId, 'demande de remorquage pas reçue par VAB', `Aucune mission de remorquage n'apparaît chez VAB pour le dossier ${dossier || '?'}. À vérifier dans Comet, ou à demander à VAB par téléphone.`)
+}
+
 /** Échec de la clôture sur place : le dispatch le sait tout de suite (avant, seul le journal le disait). */
 async function alertOnSiteFailed(input: VabOnSiteInput, m: any, raison: string) {
   try {
@@ -249,6 +289,23 @@ export interface VabTowCloseInput {
   actorId?: string | null
   /** « Transformer en remorquage » : un échec ici = pas de demande de remorquage chez VAB → alerte dispatch. */
   transformation?: boolean
+  /** Clôture « déplacement pour rien » du chauffeur (la fiche n'est pas encore passée en trajet vide). */
+  trajetVide?: boolean
+  /** Clôture lancée par le chauffeur : le dispatch est prévenu si elle n'aboutit pas (le filet, lui, ne prévient pas). */
+  alerteSiEchec?: boolean
+}
+
+/** Rappel au dispatch : un dossier VAB à clôturer à la main dans Comet. */
+async function alerteComet(missionId: string, titre: string, corps: string) {
+  try {
+    const sb = createAdminClient()
+    const { data: mm } = await sb.from('incoming_missions').select('vehicle_plate, mission_number').eq('id', missionId).maybeSingle()
+    const qui = [(mm as any)?.vehicle_plate, (mm as any)?.mission_number ? `n° ${(mm as any).mission_number}` : ''].filter(Boolean).join(' · ')
+    const { sendNotificationToRoles } = await import('@/lib/notifications/send')
+    await sendNotificationToRoles(['dispatcher', 'admin', 'superadmin'], 'vab_onsite_failed', {
+      title: `⚠️ VAB ${qui} : ${titre}`, body: corps, action_url: `/missions/${missionId}`,
+    } as any)
+  } catch (e: any) { console.error('[vab] rappel Comet KO :', e?.message) }
 }
 
 /**
@@ -297,20 +354,26 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     if (input.transformation && (action === 'vab_close_failed' || (action === 'vab_close_skipped' && !/déjà clôturée/.test(notes)))) {
       const { data: mm } = await sb.from('incoming_missions').select('vehicle_plate, mission_number').eq('id', input.missionId).maybeSingle()
       await alertOnSiteFailed({ missionId: input.missionId, externalId: input.externalId, tow: true }, mm, notes.replace(/^VAB : /, '').slice(0, 160))
+    } else if (input.alerteSiEchec && action === 'vab_close_failed') {
+      await alerteComet(input.missionId, 'clôture non passée',
+        `VAB n'a pas accepté la clôture du déplacement pour rien (${notes.replace(/^VAB : /, '').slice(0, 120)}). Nouvel essai automatique dans le quart d'heure ; sinon à clôturer dans Comet.`)
     }
   }
 
-  const assignmentId = vabAssignmentId(input.externalId)
+  const assignmentId = await aidCorrige(input.missionId, input.externalId)
   if (!assignmentId) { await log('vab_close_skipped', 'VAB : AssignmentId introuvable dans external_id', { externalId: input.externalId }); return }
 
-  const { data: m } = await sb.from('incoming_missions').select('vab_closed_at, mission_type, panne_motif').eq('id', input.missionId).maybeSingle()
+  const { data: m } = await sb.from('incoming_missions').select('vab_closed_at, mission_type, panne_motif, panne_motif_label').eq('id', input.missionId).maybeSingle()
   // Trajet vide : jamais « Mobilité rétablie » (2EVV422, 13/10/2026). Le motif choisi par le
   // chauffeur donne l'issue « Client Pas Aidé » de VAB ; sans correspondance sûre, la main à l'humain.
   const { isTrajetVide } = await import('@/lib/missions/mission-types')
-  const trajetVide = isTrajetVide((m as any)?.mission_type)
+  const trajetVide = !!input.trajetVide || isTrajetVide((m as any)?.mission_type)
   const solutionTrajetVide = trajetVide ? vabSolutionTrajetVide((m as any)?.panne_motif) : null
   if (trajetVide && !solutionTrajetVide) {
     await log('vab_close_skipped', `VAB : trajet vide (motif ${(m as any)?.panne_motif || 'non renseigné'}) — clôture à faire à la main dans Comet`, { assignmentId, trajetVide: true })
+    // Motif sans issue VAB connue (« un autre dépanneur a été envoyé »…) : on ne tente rien, on prévient (Olivier 25/11/2026).
+    if (input.alerteSiEchec) await alerteComet(input.missionId, 'déplacement pour rien à clôturer dans Comet',
+      `Motif du chauffeur : ${(m as any)?.panne_motif_label || (m as any)?.panne_motif || 'non renseigné'}. Pas de clôture automatique pour ce motif : à faire à la main dans Comet.`)
     return
   }
   if ((m as any)?.vab_closed_at) {
@@ -406,6 +469,16 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     const { loginVab: lv3 } = await import('@/lib/vab/scraper')
     const types = await vabTaskTypes(await lv3())
     const type = types[assignmentId] || ''
+    if (/remorquage/i.test(type) && !estVehiculeRemplacementVab(type) && trajetVide) {
+      // Déplacement pour rien sur un REMORQUAGE chez VAB : leur seule fin de remorquage déclare le véhicule livré
+      // (parking, clé à la réception). Jamais en automatique : à la main dans Comet (Olivier 25/11/2026, 1LDC775).
+      await log('vab_close_skipped', 'VAB : déplacement pour rien sur un remorquage — clôture à faire à la main dans Comet (jamais « livré » en automatique)',
+        { assignmentId, trajetVide: true, trajetVideRemorquage: true })
+      await releaseLock()
+      if (input.alerteSiEchec) await alerteComet(input.missionId, 'déplacement pour rien à clôturer dans Comet',
+        'Chez VAB, ce dossier est un remorquage : sa clôture automatique le déclarerait livré. À clôturer à la main dans Comet.')
+      return
+    }
     if (/remorquage/i.test(type) && !estVehiculeRemplacementVab(type)) {
       const { closeVabTowInBrowser } = await import('@/lib/vab/sign-browser')
       const r = await closeVabTowInBrowser({ assignmentId, vehicleLocation: input.vehicleLocation || 'Parking' })
@@ -440,7 +513,7 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     const { closeVabCodeScreen } = await import('@/lib/vab/close-codes')
 
     const { data: f } = await sb.from('incoming_missions')
-      .select('vehicle_mileage, vehicle_vin, vehicle_vin_partial, mission_type, destination_name, destination_address, panne_motif, parked_at, parc_zone_key, status, depot_depart_id')
+      .select('vehicle_mileage, vehicle_vin, vehicle_vin_partial, mission_type, destination_name, destination_address, redelivery_address, panne_motif, parked_at, parc_zone_key, status, depot_depart_id')
       .eq('id', input.missionId).maybeSingle()
     const km  = String((f as any)?.vehicle_mileage ?? '').replace(/\D+/g, '')
     const vin = String((f as any)?.vehicle_vin ?? '').trim()
@@ -455,10 +528,12 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     let destName = String((f as any)?.destination_name || '')
     let destAddr = String((f as any)?.destination_address || '')
     if (auParc) {
-      const { data: dep } = (f as any)?.depot_depart_id
-        ? await sb.from('depots').select('name, address').eq('id', (f as any).depot_depart_id).maybeSingle()
-        : await sb.from('depots').select('name, address').eq('is_default', true).eq('active', true).maybeSingle()
-      if (dep?.address) { destName = `Dépôt ${dep.name || ''}`.trim(); destAddr = dep.address }
+      // Olivier 29/11/2026 (1DXU171) : « l'adresse à indiquer à VAB est toujours l'adresse finale de destination. Le
+      // passage par le dépôt est interne. » Remplace la consigne du 12/09 (« rem avec adresse dépôt »). Fiche au parc :
+      // la destination finale est l'adresse de relivraison ; absente ou incomplète, la demande ne part pas (« adresse
+      // illisible » → le chauffeur et le dispatch sont prévenus, le filet réessaie quand elle change). Jamais le dépôt.
+      destName = ''
+      destAddr = String((f as any)?.redelivery_address || '')
     }
 
     // ── LE MOTIF DE LA FICHE DEVIENT LE CODE PANNE DE VAB ────────────────────
@@ -575,9 +650,18 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
       { assignmentId, steps: étapes, error: codes.error ?? null, seconds: secs2, tow, ...(adresseIllisible != null ? { adresseIllisible } : {}) },
     )
     if (adresseIllisible != null) {
-      const { demanderAdresseLivraison } = await import('@/lib/cloture/adresse-livraison')
-      await demanderAdresseLivraison(input.missionId, adresseIllisible).catch(() => {})
+      if (auParc) {
+        // L'adresse finale est celle de relivraison : c'est elle que le dispatch complète (pas l'adresse de livraison
+        // du chauffeur, qui est notre dépôt).
+        await alerteComet(input.missionId, 'adresse finale incomplète', `La demande de remorquage n'est pas partie : l'adresse de relivraison « ${adresseIllisible || '—'} » n'a pas de rue ou de code postal. Complète-la sur la fiche (VAB veut toujours la destination finale) ; l'envoi se refait tout seul.`)
+      } else {
+        const { demanderAdresseLivraison } = await import('@/lib/cloture/adresse-livraison')
+        await demanderAdresseLivraison(input.missionId, adresseIllisible).catch(() => {})
+      }
     }
+    // La preuve d'une demande de remorquage, c'est la MISSION de remorquage dans la liste de VAB — pas l'absence
+    // d'erreur au formulaire (30 demandes parties sans destination du 01/10 au 29/11/2026, VAB ne créait rien).
+    if (codes.ok && tow) await verifierRemorquageVab(input.missionId, assignmentId).catch((e: any) => console.warn('[vab] vérification remorquage', e?.message))
     return
   } catch (e: any) {
     await log('vab_close_failed', `VAB : erreur pendant la clôture — ${e?.message || e}`, { assignmentId })
@@ -593,7 +677,7 @@ export async function runVabTowCloseLegacy(input: VabTowCloseInput): Promise<voi
   const log = (action: string, notes: string, metadata: any = {}) =>
     sb.from('mission_logs').insert({ mission_id: input.missionId, actor_id: input.actorId ?? null, action, notes, metadata })
       .then(() => {}, () => {})
-  const assignmentId = vabAssignmentId(input.externalId)
+  const assignmentId = await aidCorrige(input.missionId, input.externalId)
   if (!assignmentId) return
   const started = Date.now()
   try {

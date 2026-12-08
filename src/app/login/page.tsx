@@ -25,6 +25,9 @@ function LoginContent() {
   // Google OAuth bloque les WebViews (error 403 disallowed_useragent) → on
   // cache le bouton Google dans l'app native Capacitor. Affiche dans browser.
   const [isCapacitor, setIsCapacitor] = useState(false)
+  // Photo de fond pour les pilotes de l'espace chauffeur revu (téléphone déjà connu : localStorage vd_espace).
+  const [illus, setIllus] = useState(false)
+  useEffect(() => { try { setIllus(['pilote', 'chauffeur-pilote'].includes(localStorage.getItem('vd_espace') || '')) } catch {} }, [])
   useEffect(() => {
     import('@capacitor/core')
       .then(({ Capacitor }) => setIsCapacitor(Capacitor.isNativePlatform()))
@@ -55,12 +58,22 @@ function LoginContent() {
     const sessionRes = await fetch('/api/auth/session')
     const session = await sessionRes.json()
     if (session?.user?.mustChangePassword) router.push('/change-password')
-    else router.push('/dashboard')
+    else router.push('/')
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-6 py-10">
-      <div className="mb-8 text-center">
+    <div className="relative min-h-screen flex flex-col items-center justify-center px-6 py-10">
+      {/* Espace chauffeur revu (Olivier 29/11/2026) : photo d'un plateau Verviers Dépannage en fond, de jour en mode clair,
+          en heure bleue en mode Vice. Seulement sur un téléphone déjà connu comme pilote (Franck, Olivier, Mobi). */}
+      {illus && (
+        <div aria-hidden className="fixed inset-0 -z-0 pointer-events-none">
+          <img src="/chauffeur/connexion-jour.webp" alt="" className="absolute inset-0 w-full h-full object-cover dark:hidden" />
+          <img src="/chauffeur/connexion-nuit.webp" alt="" className="absolute inset-0 w-full h-full object-cover hidden dark:block" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/0 via-white/30 to-[#FAF8F6] dark:hidden" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-[#0D0716]/45 to-[#0D0716] hidden dark:block" />
+        </div>
+      )}
+      <div className="relative mb-8 text-center">
         <div className="bg-white rounded-2xl px-8 py-5 inline-block mb-4 shadow-card">
           <Image src="/logo.jpg" alt="VD Soft" width={200} height={200}
             style={{ width: '200px', height: 'auto' }} className="object-contain" priority />
@@ -68,7 +81,7 @@ function LoginContent() {
         <p className="text-ink-muted text-sm">Application interne — Chauffeurs & Gestion</p>
       </div>
 
-      <div className="w-full max-w-sm bg-surface border rounded-card shadow-card p-8">
+      <div className="relative w-full max-w-sm bg-surface border rounded-card shadow-card p-8">
         <h1 className="font-display text-ink text-xl font-bold mb-6">Connexion</h1>
 
         {(providerError || loginError) && (
@@ -96,7 +109,7 @@ function LoginContent() {
 
         <div className="flex flex-col gap-3">
           {/* Microsoft M365 */}
-          <button onClick={() => { setLoading(true); signIn('azure-ad', { callbackUrl: '/dashboard' }) }}
+          <button onClick={() => { setLoading(true); signIn('azure-ad', { callbackUrl: '/' }) }}
             disabled={loading}
             className="w-full flex items-center gap-3 bg-surface border hover:bg-surface-hover hover:border-strong text-ink rounded-md px-4 py-3.5 transition-colors disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 21 21" fill="none" className="flex-shrink-0">
@@ -110,7 +123,7 @@ function LoginContent() {
 
           {/* Google — caché dans l'app native (Google bloque OAuth dans WebView) */}
           {!isCapacitor && (
-          <button onClick={() => { setLoading(true); signIn('google', { callbackUrl: '/dashboard' }) }}
+          <button onClick={() => { setLoading(true); signIn('google', { callbackUrl: '/' }) }}
             disabled={loading}
             className="w-full flex items-center gap-3 bg-surface border hover:bg-surface-hover hover:border-strong text-ink rounded-md px-4 py-3.5 transition-colors disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" className="flex-shrink-0">
@@ -124,7 +137,7 @@ function LoginContent() {
           )}
 
           {/* Sign in with Apple — obligatoire pour App Store iOS si autres OAuth presents */}
-          <button onClick={() => { setLoading(true); signIn('apple', { callbackUrl: '/dashboard' }) }}
+          <button onClick={() => { setLoading(true); signIn('apple', { callbackUrl: '/' }) }}
             disabled={loading}
             className="w-full flex items-center gap-3 bg-black hover:bg-zinc-900 text-white rounded-md px-4 py-3.5 transition-colors disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="flex-shrink-0">

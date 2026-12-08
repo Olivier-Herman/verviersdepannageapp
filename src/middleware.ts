@@ -2,6 +2,8 @@ import { withAuth }     from 'next-auth/middleware'
 import { NextResponse } from 'next/server'
 
 const ROUTE_MODULE_MAP: Record<string, string> = {
+  // Avant '/encaissement' : sinon « Mouvements » (/encaissements) exigeait le module Encaisser (Olivier 29/11/2026).
+  '/encaissements':      'encaissements',
   '/encaissement':       'encaissement',
   '/depose':             'depose',
   '/avance-fonds':       'avance_fonds',

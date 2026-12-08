@@ -155,7 +155,7 @@ export default function DevisClient({ userRole, userName, userEmail, userModules
                     {/* Ajout + comparaison */}
                     <div className="flex flex-wrap items-center gap-2 mt-3">
                       <input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) addQuote(f) }} />
-                      <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-bg disabled:opacity-50">
+                      <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-surface-2 disabled:opacity-50">
                         {uploading ? <><Loader2 size={15} className="animate-spin" /> Lecture…</> : <><Upload size={15} /> Ajouter un devis (PDF)</>}
                       </button>
                       {qs.length >= 2 && (
@@ -182,7 +182,7 @@ export default function DevisClient({ userRole, userName, userEmail, userModules
                           <span className="text-sm font-medium text-ink flex items-center gap-1.5"><Mail size={15} className="text-brand" /> Appel d'offre</span>
                           <button onClick={() => setRfqOpen(false)} className="text-ink-muted hover:text-ink"><X size={16} /></button>
                         </div>
-                        <textarea value={spec} onChange={e => setSpec(e.target.value)} rows={2} placeholder="Précisions techniques (référence, quantité, contraintes…) — optionnel" className="w-full bg-bg border rounded-lg px-3 py-2 text-sm text-ink resize-none" />
+                        <textarea value={spec} onChange={e => setSpec(e.target.value)} rows={2} placeholder="Précisions techniques (référence, quantité, contraintes…) — optionnel" className="w-full bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink resize-none" />
                         {/* Destinataires */}
                         <div>
                           <div className="text-ink-muted text-xs mb-1">Destinataires ({Object.keys(picked).length} sélectionné(s))</div>
@@ -199,13 +199,13 @@ export default function DevisClient({ userRole, userName, userEmail, userModules
                             {!cands.market.length && !cands.ours.length && <p className="text-ink-muted text-xs">Aucun destinataire avec email. Renseigne des emails (Répertoire / Base marché).</p>}
                           </div>
                         </div>
-                        <button onClick={genDraft} disabled={rfqBusy === 'draft'} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-bg disabled:opacity-50">
+                        <button onClick={genDraft} disabled={rfqBusy === 'draft'} className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border hover:bg-surface-2 disabled:opacity-50">
                           {rfqBusy === 'draft' ? <><Loader2 size={14} className="animate-spin" /> Rédaction…</> : <><Sparkles size={14} /> Générer le mail (IA)</>}
                         </button>
                         {draft && (
                           <div className="space-y-2">
-                            <input value={draft.subject} onChange={e => setDraft({ ...draft, subject: e.target.value })} className="w-full bg-bg border rounded-lg px-3 py-2 text-sm text-ink font-medium" />
-                            <textarea value={draft.paragraphs} onChange={e => setDraft({ ...draft, paragraphs: e.target.value })} rows={6} className="w-full bg-bg border rounded-lg px-3 py-2 text-sm text-ink resize-none" />
+                            <input value={draft.subject} onChange={e => setDraft({ ...draft, subject: e.target.value })} className="w-full bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink font-medium" />
+                            <textarea value={draft.paragraphs} onChange={e => setDraft({ ...draft, paragraphs: e.target.value })} rows={6} className="w-full bg-surface-2 border rounded-lg px-3 py-2 text-sm text-ink resize-none" />
                             <p className="text-[11px] text-ink-muted">« Bonjour {'{nom}'} », le lien de dépôt et la signature sont ajoutés automatiquement.</p>
                             <button onClick={sendRfq} disabled={rfqBusy === 'send' || !Object.keys(picked).length} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-lg bg-brand text-white hover:opacity-90 disabled:opacity-50">
                               {rfqBusy === 'send' ? <><Loader2 size={15} className="animate-spin" /> Envoi…</> : <><Send size={15} /> Envoyer à {Object.keys(picked).length}</>}

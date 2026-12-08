@@ -138,8 +138,8 @@ export default function EncaissementsClient({ userRole, userId }: { userRole: st
               <p className="text-zinc-600 text-xs">{i.driver?.name}</p>
               <div className="flex items-center gap-1">
                 {i.synced_to_odoo
-                  ? <span className="text-green-500 text-xs">✓ Odoo</span>
-                  : <span className="text-zinc-700 text-xs">Odoo en attente</span>
+                  ? <span className="text-green-500 text-xs">✓ ERP</span>
+                  : <span className="text-zinc-700 text-xs">ERP en attente</span>
                 }
                 <span className="text-zinc-700 text-xs ml-1">
                   {new Date(i.created_at).toLocaleDateString('fr-BE')}
@@ -167,7 +167,7 @@ export default function EncaissementsClient({ userRole, userId }: { userRole: st
               ['Email', selected.client_email],
               ['Chauffeur', selected.driver?.name],
               ['Date', new Date(selected.created_at).toLocaleString('fr-BE')],
-              ['Odoo', selected.synced_to_odoo ? '✓ Synchronisé' : '⏳ En attente'],
+              ['ERP', selected.synced_to_odoo ? '✓ Synchronisé' : '⏳ En attente'],
             ].filter(r => r[1]).map(([label, value]) => (
               <div key={label} className="flex justify-between py-2 border-b border-[#2a2a2a]">
                 <span className="text-zinc-500 text-sm">{label}</span>
