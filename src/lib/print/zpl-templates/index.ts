@@ -17,9 +17,11 @@
 import { buildParcLabelZPL,  type ParcLabelData  } from './parc-label'
 import { buildRelLabelZPL,   type RelLabelData   } from './rel'
 import { buildScratchLabelZPL } from './scratch-label'
+import { buildAxelLabelZPL } from './axel-label'
+import { buildTexteLibreLabelZPL, type TexteLibreData } from './texte-libre'
 
 export type LabelCategory = 'mission' | 'fixe' | 'societe'
-export type LabelDataSource = 'odoo_ticket' | 'mission' | 'static'
+export type LabelDataSource = 'odoo_ticket' | 'mission' | 'static' | 'texte'
 
 export interface LabelTemplate {
   key:          string
@@ -37,7 +39,7 @@ export const LABEL_TEMPLATES: LabelTemplate[] = [
     name:        'Entrée parc',
     icon:        '🏭',
     category:    'mission',
-    description: 'Etiquette colle au vehicule a l entree en parc fourriere. Motif + date + QR grand + note.',
+    description: 'Étiquette collée sur le véhicule à l’entrée au parc : motif, date, grand code QR et note.',
     data_source: 'odoo_ticket',
     build:       (data: ParcLabelData) => buildParcLabelZPL(data),
   },
@@ -46,7 +48,7 @@ export const LABEL_TEMPLATES: LabelTemplate[] = [
     name:        'Relivraison (REL)',
     icon:        '🚚',
     category:    'mission',
-    description: 'Etiquette pour mission REL. QR petit + plaque + vehicule + assistance + adresse de relivraison.',
+    description: 'Étiquette de relivraison : petit code QR, plaque, véhicule, assistance et adresse de relivraison.',
     data_source: 'mission',
     build:       (data: RelLabelData) => buildRelLabelZPL(data),
   },
@@ -58,6 +60,24 @@ export const LABEL_TEMPLATES: LabelTemplate[] = [
     description: 'Le mot SCRATCH en très grand, sur toute l’étiquette, à coller sur les véhicules qui partent en scratch.',
     data_source: 'static',
     build:       () => buildScratchLabelZPL(),
+  },
+  {
+    key:         'axel',
+    name:        'AXEL',
+    icon:        '🏷️',
+    category:    'fixe',
+    description: 'Le mot AXEL en très grand, sur toute l’étiquette, à coller sur les véhicules repris par Axel.',
+    data_source: 'static',
+    build:       () => buildAxelLabelZPL(),
+  },
+  {
+    key:         'texte-libre',
+    name:        'Texte libre',
+    icon:        '✏️',
+    category:    'fixe',
+    description: 'Tape une ou deux lignes (CPR, VENDU, un nom…) : imprimées en très grand sur toute l’étiquette.',
+    data_source: 'texte',
+    build:       (data: TexteLibreData) => buildTexteLibreLabelZPL(data),
   },
   // Ajouter ici les futurs templates : DOM, épave société X, restitution client, etc.
 ]

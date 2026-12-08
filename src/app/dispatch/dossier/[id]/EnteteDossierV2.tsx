@@ -48,12 +48,12 @@ export default function EnteteDossierV2({ d, plaque, vehicule, reference, commun
   const retenu = d.etat === 'retenu'
   // Intervention en cours hors du parc : l'étape du chauffeur remplace « HORS DU PARC » (Olivier 03/12/2026). Au parc,
   // le verdict RETENU / PEUT SORTIR garde la main et l'étape (une relivraison qui part) s'ajoute en dessous.
-  const ICO_ETAPE: Record<string, string> = { a_attribuer: '📋', attribuee: '👤', acceptee: '🤝', en_route: '🚚', sur_place: '📍', charge: '⬆️' }
+  const ICO_ETAPE: Record<string, string> = { a_attribuer: '📋', attente_paiement: '💶', attribuee: '👤', acceptee: '🤝', en_route: '🚚', sur_place: '📍', charge: '⬆️' }
   const enCours = d.enCours || null
   const verdict = d.sorti
     ? { titre: 'SORTI DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: d.auParc ? 'Sortie ou restitution faite, mais le véhicule est encore noté au parc : à sortir du parc.' : 'Sortie ou restitution faite.' }
     : !d.auParc && enCours
-    ? { titre: enCours.titre, fond: 'linear-gradient(100deg,#0b3d91,#1565c0)', ico: ICO_ETAPE[enCours.etape] || '🚚', texte: enCours.texte }
+    ? { titre: enCours.titre, fond: enCours.etape === 'attente_paiement' ? 'linear-gradient(100deg,#9a4a00,#c26200)' : 'linear-gradient(100deg,#0b3d91,#1565c0)', ico: ICO_ETAPE[enCours.etape] || '🚚', texte: enCours.texte }
     : !d.auParc
     ? { titre: 'HORS DU PARC', fond: 'linear-gradient(100deg,#2b2440,#3d3558)', ico: '🚗', texte: 'Le véhicule n’est pas au parc.' }
     : retenu

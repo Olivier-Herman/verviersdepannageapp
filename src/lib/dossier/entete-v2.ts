@@ -53,7 +53,7 @@ export interface EnteteDossierV2 {
 }
 
 export interface EnCoursChauffeur {
-  etape: 'a_attribuer' | 'attribuee' | 'acceptee' | 'en_route' | 'sur_place' | 'charge'
+  etape: 'a_attribuer' | 'attente_paiement' | 'attribuee' | 'acceptee' | 'en_route' | 'sur_place' | 'charge'
   titre: string
   texte: string
 }
@@ -65,7 +65,7 @@ const heure = (iso: string) => new Date(iso).toLocaleTimeString('fr-BE', { timeZ
 
 async function lireEnCours(sb: any, ids: string[], legs: DossierLeg[]): Promise<EnCoursChauffeur | null> {
   const { data } = await sb.from('incoming_missions')
-    .select('id, status, assigned_to, accepted_at, on_way_at, on_site_at, loaded_at, incident_address, destination_name, destination_address')
+    .select('id, status, assigned_to, accepted_at, on_way_at, on_site_at, loaded_at, incident_address, destination_name, destination_address, attente_paiement_at')
     .in('id', ids).eq('dossier_leg', false).in('status', ACTIVES).order('created_at', { ascending: false }).limit(1)
   const c = (data as any[])?.[0]
   if (!c) return null
@@ -88,6 +88,9 @@ async function lireEnCours(sb: any, ids: string[], legs: DossierLeg[]): Promise<
     return { etape: 'acceptee', titre: 'ACCEPTÉE', texte: `${quoi} · ${nom}, accepté à ${heure(c.accepted_at)}` }
   if (c.assigned_to)
     return { etape: 'attribuee', titre: 'ATTRIBUÉE', texte: `${quoi} · ${nom}, pas encore acceptée` }
+  // Relivraison en attente du paiement du client (08/12/2026) : rien à attribuer tant que le client n'a pas payé.
+  if (c.attente_paiement_at)
+    return { etape: 'attente_paiement', titre: 'ATTENTE DU PAIEMENT', texte: `${quoi} · ne pas attribuer avant le paiement du client` }
   return { etape: 'a_attribuer', titre: 'À ATTRIBUER', texte: `${quoi} · aucun chauffeur` }
 }
 

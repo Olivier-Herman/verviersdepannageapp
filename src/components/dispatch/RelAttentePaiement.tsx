@@ -3,6 +3,7 @@
 // dossier, mais rien à attribuer tant que le client n'a pas payé. Elles repartent seules dans « à attribuer » quand la
 // facture est soldée ; « Paiement reçu » le fait tout de suite (virement vu, espèces au bureau).
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 
 export interface RelEnAttente {
   id: string
@@ -123,6 +124,17 @@ export function AttentePaiementFiche({ missionId, depuisIso, estRel, onDone }: {
         </div>
       )}
       {err && <p className="text-red-700 text-xs font-semibold">{err}</p>}
+    </div>
+  )
+}
+
+/** Vue dossier (Olivier 08/12/2026 : « il est où le bouton paiement reçu ? ») : même encadré, rafraîchit la page seul. */
+export function AttentePaiementDossier({ missionId, lettre, depuisIso }: { missionId: string; lettre: string; depuisIso: string | null }) {
+  const router = useRouter()
+  return (
+    <div className="rounded-2xl">
+      <p className="text-ink-secondary text-xs font-semibold mb-1">Relivraison {lettre}</p>
+      <AttentePaiementFiche missionId={missionId} depuisIso={depuisIso} estRel onDone={() => router.refresh()} />
     </div>
   )
 }

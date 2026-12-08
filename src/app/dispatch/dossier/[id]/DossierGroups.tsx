@@ -25,6 +25,7 @@ import CommunDossier from './CommunDossier'
 import EnteteDossierV2 from './EnteteDossierV2'
 import type { EnteteDossierV2 as EnteteDonnees } from '@/lib/dossier/entete-v2'
 import type { MentionEpave } from '@/lib/epaves/mention'
+import { AttentePaiementDossier } from '@/components/dispatch/RelAttentePaiement'
 import BandeauEpave from './BandeauEpave'
 import NotifyDriverButton from '@/app/dispatch/NotifyDriverButton'
 import { isHighwayAddress } from '@/lib/highways/parse'
@@ -90,7 +91,7 @@ const TONE = {
   muted: 'bg-surface-2 text-ink-muted border',
 } as const
 
-export default function DossierGroups({ initial, fiches, shared, isSuperadmin, openMissionId, compact = false, mobile = false, startCollapsed = false, restitutionV2 = false, bureauV2 = false, enteteV2 = null, epave = null }: {
+export default function DossierGroups({ initial, fiches, shared, isSuperadmin, openMissionId, compact = false, mobile = false, startCollapsed = false, restitutionV2 = false, bureauV2 = false, enteteV2 = null, epave = null, relAttente = [] }: {
   initial: Dossier; fiches: Record<string, any>; shared: any; isSuperadmin: boolean; openMissionId: string
   // Bureau revu (préversion bureau_v2, Olivier 29/11/2026) : le commun (véhicule, client, assisté, relivraison) remonte au
   // niveau du dossier ; chaque bloc A, B, C ne le répète que s'il diffère.
@@ -99,6 +100,8 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
   enteteV2?: { d: EnteteDonnees; plaque: string | null; vehicule: string | null; reference?: string | null } | null
   /** Abandon ou épave (CPR / Axel) : bandeau sous le bandeau principal et mention dans la pastille « Était en zone » (Olivier 07/12/2026). */
   epave?: MentionEpave | null
+  /** Relivraisons pas encore attribuées : « Paiement reçu » ou « Attendre le paiement du client » (08/12/2026). */
+  relAttente?: { missionId: string; lettre: string; depuisIso: string | null }[]
   // Restitution unifiée (pilote, Olivier 28/09/2026) : la restitution se fait depuis le dossier et le clôt entier.
   restitutionV2?: boolean
   // compact : rendu dans une ligne dépliée de la liste dispatch — pas de
@@ -345,6 +348,7 @@ export default function DossierGroups({ initial, fiches, shared, isSuperadmin, o
 
       {!enteteV2 && epave && !compact && <BandeauEpave m={epave} />}
       {enteteV2 && <div className="-mx-3 lg:-mx-6"><EnteteDossierV2 {...enteteV2} epave={epave} rootId={d.root_id} commun={communLeg?.editable ? <ChampsCommuns d={d} leg={communLeg} shared={shared} onChanged={refresh} /> : null} /></div>}
+      {!compact && relAttente.map(r => <AttentePaiementDossier key={r.missionId} missionId={r.missionId} lettre={r.lettre} depuisIso={r.depuisIso} />)}
       {bureauV2 && fiches[d.root_id] && (
         <CommunDossier fiche={fiches[d.root_id]} gardCible={(() => { const g = d.legs.find(l => l.kind === 'gard' && l.open) || d.legs.find(l => l.kind === 'gard'); const id = g?.mission_id || d.root_id; return { id, waived: !!fiches[id]?.mission?.storage_waived } })()} responsable={!!enteteV2?.d?.responsable} cleManque={!!enteteV2?.d?.reperes?.cleManque} dansLeParc={enteteV2?.d ? (!!enteteV2.d.auParc && !enteteV2.d.sorti) : undefined} idsDossier={d.legs.map(l => l.mission_id)} entree={d.legs.find(l => l.kind === 'gard')?.started_at || null} userModules={shared.userModules || []} userRole={shared.userRole || ''}
           logs={Array.from(new Map(d.legs.flatMap(l => ((fiches[l.mission_id]?.logs || []) as any[]).map(x => [x.id, { ...x, _lettre: l.letter }] as const))).values())
