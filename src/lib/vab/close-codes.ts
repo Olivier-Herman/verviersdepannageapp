@@ -201,10 +201,43 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
   const nZip     = suffix($, 'wtComboBox_ZipcodeCity')
   const nStreet  = suffix($, 'wtComboBox_Destination_Street')
   const nNum     = suffix($, 'wtInput_Destination_HouseNumber_NoAutoFill')
-  if (!nZip || !nStreet || !nNum) { steps.push('formulaire de remorquage méconnaissable (champs d’adresse introuvables)'); return false }
+  // Variante « à taper » : code postal, ville, rue en champs texte. VAB sert de nouveau cette version (relevée le
+  // 08/12/2026 sur 2EKA949, après celle à listes du 29/11) : on sait remplir les deux.
+  const nZipT    = suffix($, 'wtInput_Destination_ZipCode_NoAutoFill')
+  const nCityT   = suffix($, 'wtInput_Destination_City_NoAutoFill')
+  const nStreetT = suffix($, 'wtInput_Destination_Street_NoAutoFill')
+  const aTaper = !nZip && !!nZipT && !!nCityT && !!nStreetT && !!nNum
+  if (!aTaper && (!nZip || !nStreet || !nNum)) { steps.push('formulaire de remorquage méconnaissable (champs d’adresse introuvables)'); return false }
 
   const a = decoupeAdresse(input.destinationAddress || '')
   if (!a.zip || !a.street) { steps.push(`adresse illisible : « ${input.destinationAddress || '—'} »`); return false }
+
+  if (aTaper) {
+    const b = formOf($)
+    if (nCountry) {
+      const be = $(`select[name="${nCountry}"] option`).filter((_, o) => /belgi/i.test($(o).text())).first().attr('value')
+      b.set(nCountry, be || '21')
+    }
+    b.set(nZipT, a.zip); b.set(nCityT, a.city); b.set(nStreetT, a.street); b.set(nNum, a.number || '')
+    const nNomListe = suffix($, 'wtComboBox_Destination_Name')
+    if (nNomListe) b.set(nNomListe, '__ossli_0')        // pas de garage de leur liste : l'adresse tapée fait foi
+    if (nKey) b.set(nKey, input.keyLocation || '1402')
+    if (nPers) b.set(nPers, String(input.numberOfPeople ?? 0))
+    $('input[type=radio]').each((_, e) => {              // « Le moteur fonctionne ? » : non, c'est un remorquage
+      const n = $(e).attr('name') || ''
+      if (/^\d{6,}$/.test(n) && $(e).attr('value') === 'False') b.set(n, 'False')
+    })
+    steps.push(`destination saisie : ${a.street} ${a.number}, ${a.zip} ${a.city}`)
+    const createId = linkId(html, 'wtLink_Create')
+    if (!createId) { steps.push('bouton Créer introuvable'); return false }
+    if (input.simulation) { steps.push('simulation : « Créer » non cliqué'); return true }
+    b.set('__EVENTTARGET', toName(createId)); b.set('__EVENTARGUMENT', ''); b.set('__AJAX', `1400,1314,${createId},1124,40,2,0,0,2,`)
+    b.delete('__AJAXEVENT')
+    const r = await post(cookie, ajaxUrl(), b, url)
+    const refus = /There was an error processing/.test(r)
+    steps.push(refus ? 'remorquage refusé' : 'formulaire de remorquage envoyé')
+    return !refus
+  }
 
   // 1 — la commune, choisie dans LEUR liste : même code postal, et la ville qui correspond (FR ou NL).
   const communes: { v: string; zip: string; ville: string }[] = []
@@ -308,14 +341,27 @@ export async function closeVabCodeScreen(input: VabCodeInput): Promise<VabCodeRe
     }
 
     // 1 — code solution
-    await change(nSol, { [nSol]: SOL })
+    const frag0 = await change(nSol, { [nSol]: SOL })
     // Le libellé suit le code RÉELLEMENT envoyé : figé, il annonçait « mobilité
     // rétablie » sur une clôture « Client Pas Aidé » et le journal mentait.
     const libelléSol = $(`select[name="${nSol}"] option[value="${SOL}"]`).text().trim().replace(/\s*---\s*/, ' — ')
     steps.push(`solution : ${libelléSol || (input.tow ? 'remorquage' : 'mobilité rétablie')}`)
 
+    // 1b — niveau 2 de la solution (« Par Technicien » pour un remorquage), CHOISI chez VAB : poser la valeur sans
+    // l'appel « Change » laissait la liste vide côté serveur, et le remorquage n'était jamais créé (Olivier 08/12/2026,
+    // 2EKA949 : « il te manque une option dans code de solutions, tu dois sélectionner Par technicien »).
+    let SOL2r = SOL2
+    if (nSol2 && SOL2) {
+      const blocSol2 = frag0.match(/SolutionCodesLevel2[\s\S]{0,20000}?<\\?\/select>/)?.[0] || frag0
+      const opts = [...blocSol2.matchAll(/<option value=\\?"(\d{3,6})\\?"[^>]*>([^<]{0,60})/g)].map(m => ({ v: m[1], t: m[2].trim() }))
+      const parTech = input.tow ? opts.find(o => /par\s*technicien/i.test(o.t)) : undefined
+      if (parTech) SOL2r = parTech.v
+      await change(nSol2, { [nSol]: SOL, [nSol2]: SOL2r })
+      steps.push(`solution niveau 2 : ${opts.find(o => o.v === SOL2r)?.t || SOL2r}`)
+    }
+
     // 2 — code panne (en portant le niveau 2 de la solution)
-    const sol2 = nSol2 && SOL2 ? { [nSol2]: SOL2 } : {}
+    const sol2 = nSol2 && SOL2r ? { [nSol2]: SOL2r } : {}
     let frag = await change(nBrk, { [nSol]: SOL, ...sol2, [nBrk]: BRK })
     steps.push('code panne')
 
@@ -349,15 +395,21 @@ export async function closeVabCodeScreen(input: VabCodeInput): Promise<VabCodeRe
     // le garage et la date du dernier entretien, que personne ne collecte sur
     // le terrain. La voie navigateur cliquait bien ce bouton — en HTTP il
     // manquait, et `formOf` mettait même les radios à `off`. Olivier 2026-08-14.
-    let nCarnet = '', vCarnet = ''
-    $('input[type=radio]').each((_, e) => {
-      const n = $(e).attr('name') || ''
-      if (!nCarnet && $(e).attr('value') === '3' && /MaintenanceBook|Carnet|wtRadio/i.test(n)) { nCarnet = n; vCarnet = '3' }
+    //
+    // ⚠️ Mettre la valeur dans le Confirmer ne suffit PAS : VAB coche « Lisible » par défaut, et c'est le CLIC sur
+    // « Numérique » (un appel « Change » au serveur) qui retire les champs du dernier entretien (garage, km, date).
+    // Sans ce Change, le serveur les croit encore obligatoires et refuse le Confirmer : 2EKA949 (pneu) et 1YXQ564
+    // bloqués des jours, formulaire de remorquage jamais ouvert (Olivier 08/12/2026). On rejoue donc le clic.
+    let nCarnet = '', vCarnet = '', cibleCarnet = ''
+    $('input[type=radio][value="3"]').each((_, e) => {
+      if (nCarnet) return
+      nCarnet = $(e).attr('name') || ''; vCarnet = '3'
+      cibleCarnet = ((($(e).attr('onclick') || '').match(/OsAjax\([^,]+,\s*'[^']*'\s*,\s*'([^']+)'/) || [])[1]) || ''
     })
-    if (!nCarnet) {
-      $('input[type=radio][value="3"]').each((_, e) => { if (!nCarnet) { nCarnet = $(e).attr('name') || ''; vCarnet = '3' } })
+    if (nCarnet) {
+      if (cibleCarnet) await change(cibleCarnet, { [nSol]: SOL, ...sol2, [nBrk]: BRK, ...(nBrk2 && brk2 ? { [nBrk2]: brk2 } : {}), [nCarnet]: vCarnet })
+      steps.push(cibleCarnet ? 'carnet : numérique (choisi chez VAB)' : 'carnet : numérique (sans clic, cible introuvable)')
     }
-    if (nCarnet) steps.push('carnet : numérique')
 
     let endResponse = ''
     // 4 — Confirmer
