@@ -190,9 +190,29 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
   // champs disparus et envoyait le formulaire SANS destination : VAB ne créait pas de remorquage (30 sur 38
   // transformations du 01/10 au 29/11 sans mission de remorquage reçue).
   const url = `${BASE}/TowAssignments_Create.aspx?BreakdownAssignmentId=${input.assignmentId}`
-  const html = await (await fetch(url, { headers: { 'User-Agent': UA, Cookie: cookie } })).text()
+  let html = await (await fetch(url, { headers: { 'User-Agent': UA, Cookie: cookie } })).text()
   const $ = cheerio.load(html)
   const ajaxUrl = () => `${BASE}/TowAssignments_Create.aspx?_ts=${ts()}`
+
+  // Depuis le 08/12/2026, le « Nom » est une liste fermée de concessions et l'adresse est verrouillée (remplie
+  // d'après le garage choisi). Notre destination n'y est pas : on fait comme Olivier, lien « Pas trouvé la
+  // garage ? », qui ramène le nom à taper et la commune et la rue à choisir — la version que l'on sait remplir.
+  if (suffix($, 'wtComboBox_Destination_Name') && !suffix($, 'wtInput_Destination_Name_NoAutoFill')) {
+    const lien = $('a').filter((_, a) => /pas trouv/i.test($(a).text()) || /manuellement/i.test($(a).attr('title') || '')).first()
+    const id = lien.attr('id') || ''
+    const nom = ((lien.attr('onclick') || '').match(/OsAjax\([^,]+,\s*'[^']*'\s*,\s*'([^']+)'/) || [])[1] || toName(id)
+    if (!id) steps.push('lien « Pas trouvé la garage ? » introuvable')
+    else {
+      const b = formOf($)
+      b.set('__EVENTTARGET', nom); b.set('__EVENTARGUMENT', ''); b.set('__AJAX', `1400,1314,${id},1124,40,2,0,0,2,`)
+      b.delete('__AJAXEVENT')
+      const r = await post(cookie, ajaxUrl(), b, url)
+      absorb($, r)
+      for (const [cible, inner] of Object.entries(outersOf(r))) $(`[id="${cible}"]`).html(inner)
+      html = $.html()
+      steps.push(suffix($, 'wtInput_Destination_Name_NoAutoFill') ? 'garage hors liste : « Pas trouvé la garage ? »' : 'garage hors liste : clic sans effet')
+    }
+  }
 
   const nKey     = suffix($, 'wtComboBox_KeyLocation')
   const nPers    = suffix($, 'wtInput_NumberOfPeople_NoAutoFill')
@@ -281,7 +301,8 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
   const b = base()
   b.set(nStreet, rue.v)
   b.set(nNum, a.number || '')
-  if (nName && input.destinationName) b.set(nName, input.destinationName.slice(0, 50))
+  // Sans nom de lieu, « Garage » (Olivier 08/12/2026) : le champ est obligatoire une fois « Pas trouvé la garage ? » cliqué.
+  if (nName) b.set(nName, (input.destinationName || '').trim().slice(0, 50) || 'Garage')
   if (nKey) b.set(nKey, input.keyLocation || '1402')   // « garagiste » par défaut
   // Deux champs obligatoires : « Nombre de personnes » et « Le Moteur Fonctionne? » (non : c'est un remorquage).
   if (nPers) b.set(nPers, String(input.numberOfPeople ?? 0))
@@ -289,7 +310,7 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
     const n = $(e).attr('name') || ''
     if (/^\d{6,}$/.test(n) && $(e).attr('value') === 'False') b.set(n, 'False')
   })
-  steps.push(`destination : ${input.destinationName ? input.destinationName + ', ' : ''}${rue.nom} ${a.number}, ${commune.zip} ${commune.ville}`)
+  steps.push(`destination : ${(input.destinationName || '').trim() || 'Garage'}, ${rue.nom} ${a.number}, ${commune.zip} ${commune.ville}`)
 
   const createId = linkId(html, 'wtLink_Create')
   if (!createId) { steps.push('bouton Créer introuvable'); return false }
@@ -301,6 +322,30 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
   const refus = refusRemorquage(r)
   steps.push(refus || 'formulaire de remorquage envoyé')
   return !refus
+}
+
+/** Les morceaux de page que VAB renvoie après un clic : `OsJSONUpdate({"outers":{"<id>":{"inner":"…"}}})`. */
+function outersOf(r: string): Record<string, string> {
+  const res: Record<string, string> = {}
+  let i = r.indexOf('OsJSONUpdate({')
+  while (i >= 0) {
+    const debut = i + 'OsJSONUpdate('.length
+    let prof = 0, dansChaine = false, fin = -1
+    for (let k = debut; k < r.length; k++) {
+      const c = r[k]
+      if (dansChaine) { if (c === '\\') k++; else if (c === '"') dansChaine = false; continue }
+      if (c === '"') dansChaine = true
+      else if (c === '{') prof++
+      else if (c === '}' && --prof === 0) { fin = k + 1; break }
+    }
+    if (fin < 0) break
+    try {
+      const o = JSON.parse(r.slice(debut, fin))
+      for (const [cible, v] of Object.entries<any>(o?.outers || {})) if (typeof v?.inner === 'string') res[cible] = v.inner
+    } catch { /* bloc illisible : ignoré */ }
+    i = r.indexOf('OsJSONUpdate({', fin)
+  }
+  return res
 }
 
 /** Début de l'étape qui marque un formulaire de remorquage refusé par VAB (lu par la clôture et le filet). */
