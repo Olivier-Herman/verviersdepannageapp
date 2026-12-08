@@ -130,7 +130,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const sDoss = (secondary.dossier_number || '').trim()
   if (sDoss && !mDoss) {
     upd.dossier_number = sDoss
-  } else if (sDoss && mDoss && !mDoss.split(/\s*\/\s*/).includes(sDoss)) {
+  } else if (sDoss && mDoss && !mDoss.split(/\s+\/\s+/).map((x: string) => x.trim()).includes(sDoss)) {   // « espace / espace » : un n° de PV contient lui-même un « / » (08/12/2026)
     upd.dossier_number = `${mDoss} / ${sDoss}`
   }
   // Autres champs : comblent les trous de la principale uniquement.

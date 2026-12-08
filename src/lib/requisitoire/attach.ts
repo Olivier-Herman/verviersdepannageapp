@@ -66,7 +66,10 @@ export function buildMissionUpdateFromExtract(
     if (pv) {
       const current = (mission.dossier_number || '').trim()
       if (!current) update.dossier_number = pv
-      else if (!current.split(/\s*\/\s*/).map((s: string) => s.trim()).includes(pv)) {
+      // Séparateur « espace / espace » seulement : un n° de PV contient lui-même un « / »
+      // (« VE.86.L1.403518/2026 ») ; découpé sur chaque « / », il n'était jamais reconnu et
+      // se retrouvait recopié en double (54 fiches, Olivier 08/12/2026, 2EQW946).
+      else if (!current.split(/\s+\/\s+/).map((s: string) => s.trim()).includes(pv)) {
         update.dossier_number = `${current} / ${pv}`
       }
     }
