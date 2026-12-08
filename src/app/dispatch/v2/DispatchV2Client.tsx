@@ -9,6 +9,7 @@
 // autoroute). La fiche en volet arrive à l'étape 2 : en attendant, une mission
 // s'ouvre dans la fiche actuelle.
 
+import RelAttentePaiement from '@/components/dispatch/RelAttentePaiement'
 import { AppelPoliceBouton, useAppelsPolice, etatAppel, AnnulerAppel, Gyrophare } from '@/components/dispatch/AppelPolice'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -32,7 +33,7 @@ interface Props {
 }
 type M = Record<string, any>
 type Alerte = { type: string; depuis: string | null; mission: M; [k: string]: any }
-type Board = { cmd: M[]; att: M[]; alertes: Alerte[]; lances: M[]; planning?: M[] }
+type Board = { cmd: M[]; att: M[]; attente_paiement?: M[]; alertes: Alerte[]; lances: M[]; planning?: M[] }
 
 // ── Petits utilitaires d'affichage ───────────────────────────────────────────
 const hm = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' }).replace(':', ' h ')
@@ -739,6 +740,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
               <div className="px-3 pb-3 flex flex-col gap-2 lg:overflow-y-auto min-h-0">
                 <Section titre="En commande" sous="à valider" nb={board.cmd.length} vide="Rien à valider.">{board.cmd.map(carteCmd)}</Section>
                 <Section titre="En attente" sous="à affecter" nb={board.att.length} vide="Toutes les missions ont un chauffeur.">{board.att.map(carteAtt)}</Section>
+                <RelAttentePaiement items={(board.attente_paiement || []) as any} onDone={charger} />
               </div>
             </>}
           </section>

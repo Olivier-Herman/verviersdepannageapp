@@ -20,6 +20,7 @@ import AxaImportButton from '@/components/dispatch/AxaImportButton'
 import DispatcherOnDutyBadge from '@/components/dispatch/DispatcherOnDutyBadge'
 import { getSourceLabel, getSourceColor, type SourceDisplay as CatalogSource } from '@/lib/missions/source-display'
 import PauseBadge from '@/components/missions/PauseBadge'
+import RelAttentePaiement from '@/components/dispatch/RelAttentePaiement'
 import { HighwaySiabisModal, shouldOfferSiabis } from './HighwaySiabisModal'
 import NotifyDriverButton from './NotifyDriverButton'
 import { parseHighwayAddress } from '@/lib/highways/parse'
@@ -1593,15 +1594,18 @@ export default function DispatchClient({
   // Olivier 2026-08-09.
   const isRdv   = (m: Mission) => !!m.intervention_date && new Date(m.intervention_date).getTime() > Date.now() + 30 * 60 * 1000
   const rdvLast = (items: Mission[]) => [...items].sort((a, b) => Number(isRdv(a)) - Number(isRdv(b)))
-  const newToValidate = isDispatchTab ? filtered.filter(m => m.status === 'new')  : []
-  const restWaiting   = isDispatchTab ? rdvLast(filtered.filter(m => m.status !== 'new')) : filtered
+  // Relivraisons en attente du paiement du client (08/12/2026) : encadré à part au-dessus de la liste, jamais à attribuer.
+  const attentePaiement = isDispatchTab ? filtered.filter(m => !!(m as any).attente_paiement_at) : []
+  const aTraiter        = isDispatchTab ? filtered.filter(m => !(m as any).attente_paiement_at) : filtered
+  const newToValidate = isDispatchTab ? aTraiter.filter(m => m.status === 'new')  : []
+  const restWaiting   = isDispatchTab ? rdvLast(aTraiter.filter(m => m.status !== 'new')) : aTraiter
   const missionGroups: { key: string; header: string | null; tone: 'validate' | 'wait' | null; items: Mission[] }[] =
     (isDispatchTab && newToValidate.length > 0)
       ? [
           { key: 'validate', header: '🆕 À valider',                 tone: 'validate', items: newToValidate },
           { key: 'wait',     header: "En attente d'assignation",     tone: 'wait',     items: restWaiting },
         ].filter(g => g.items.length > 0) as any
-      : [{ key: 'all', header: null, tone: null, items: isDispatchTab ? rdvLast(filtered) : filtered }]
+      : [{ key: 'all', header: null, tone: null, items: isDispatchTab ? rdvLast(aTraiter) : aTraiter }]
 
   const bandClass = (tone: 'validate' | 'wait' | null) =>
     tone === 'validate'
@@ -1907,9 +1911,10 @@ export default function DispatchClient({
         <AmbientBackground>
         <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 lg:py-6 ambient-fade-up">
           <div className="mb-3"><AppelsPoliceEnCours /></div>
+          {!loading && <RelAttentePaiement items={attentePaiement as any} onDone={load} />}
           {loading ? (
             <div className="flex items-center justify-center h-64 text-ink-muted">Chargement…</div>
-          ) : filtered.length === 0 ? (
+          ) : aTraiter.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-ink-muted">
               <p className="text-4xl mb-4">📋</p>
               <p>Aucune mission dans cette catégorie</p>

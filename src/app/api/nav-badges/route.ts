@@ -91,6 +91,7 @@ export async function GET() {
       .in('status', dispatchV2 ? ['new', 'dispatching'] : ['new'])
       .neq('source', VHU_SOURCE)              // VHU → onglet dédié
       .is('archived_at', null)
+      .is('attente_paiement_at', null)        // relivraison en attente du paiement : rien à faire (08/12/2026)
       // Mêmes filtres anti-parasites que /api/missions/list, sinon le badge
       // annonce un chiffre qu'on ne retrouve pas en cliquant : sans eux on
       // comptait 49 fiches là où l'onglet en montre une poignée (corps vides,

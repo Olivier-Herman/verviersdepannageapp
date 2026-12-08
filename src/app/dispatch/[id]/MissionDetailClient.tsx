@@ -32,6 +32,7 @@ import DriverRouteCard from '@/components/dispatch/DriverRouteCard'
 import MergeMissionButton from '@/components/dispatch/MergeMissionButton'
 import CancelMissionButton from '@/components/missions/CancelMissionButton'
 import RelivraisonModalButton from '@/components/missions/RelivraisonModalButton'
+import { AttentePaiementFiche } from '@/components/dispatch/RelAttentePaiement'
 import AllianzCompleteButton from '@/components/missions/AllianzCompleteButton'
 import AbandonVehiculeButton from '@/components/missions/AbandonVehiculeButton'
 import MettreEnVenteButton   from '@/components/missions/MettreEnVenteButton'
@@ -4529,10 +4530,16 @@ export default function MissionDetailClient({
                 {/* Statut dispatching → save (modif possible) + indication + Annuler */}
                 {status === 'dispatching' && (
                   <>
+                    {/* Relivraison en attente du paiement du client (Olivier 08/12/2026). */}
+                    {(initialMission as any).attente_paiement_at ? null : (
                     <div className="text-center py-2">
                       <span className="text-info font-semibold text-sm">📡 En attente d'assignation</span>
                       <p className="text-ink-muted text-xs mt-1">Clique « Choisir un chauffeur » plus haut pour assigner</p>
                     </div>
+                    )}
+                    <AttentePaiementFiche missionId={initialMission.id} depuisIso={(initialMission as any).attente_paiement_at || null}
+                      estRel={String((initialMission as any).mission_type || '').toUpperCase() === 'REL' || String((initialMission as any).incident_type || '') === 'relivraison' || !!(initialMission as any).parent_mission_id}
+                      onDone={() => router.refresh()} />
                     <button
                       onClick={handleRefuse}
                       disabled={loadingRefuse}
