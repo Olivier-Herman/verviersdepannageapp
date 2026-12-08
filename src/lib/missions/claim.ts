@@ -120,7 +120,7 @@ export async function claimMission(missionId: string, userId: string, opts: { vi
         mission_id: missionId,
         actor_id:   userId,
         action:     'odoo_synced',
-        notes:      `Dossier Odoo créé : helpdesk #${odoo.ticketId}, task #${odoo.taskId}`,
+        notes:      `Véhicule relié dans l’ERP (parc #${odoo.vehicleId}) — sans ticket ni tâche`,
       })
     }
   } catch (e: any) {

@@ -49,7 +49,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   const { data: mission, error: getErr } = await supabase
     .from('incoming_missions')
-    .select('id, awaiting_payment, amount_to_collect, payment_amount, draft_params, status, source, mission_type, mission_number, billed_to_id, billed_to_name, odoo_quote_id, odoo_quote_url')
+    .select('id, awaiting_payment, amount_to_collect, payment_amount, draft_params, status, source, mission_type, mission_number, billed_to_id, billed_to_name, odoo_quote_id, odoo_quote_url, odoo_vehicle_id')
     .eq('id', missionId)
     .maybeSingle()
 
@@ -105,47 +105,26 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     .maybeSingle()
   const chauffeurName = dbUser?.name || user.email || 'Chauffeur'
 
-  // ─── 1. Ticket Helpdesk Odoo (sauf appel_prive, source verite VD Soft) ───
-  let odooTicketId: number | null = null
+  // ─── 1. Véhicule ERP + n° de dossier (sauf appel_prive) ───────────────
+  // Olivier 08/12/2026 : plus de ticket ERP. Véhicule du parc ERP seulement (recherche ou création + état), n° de
+  // dossier pris au compteur VD Soft next_police_dossier (même format qu'avant : TYPE-<n>).
+  const odooTicketId: number | null = null
+  let policeDossierSeq: number | null = null
   if (type !== 'appel_prive') {
-    try {
-      const { createHelpdeskTicket } = await import('@/lib/odoo-fsm')
-      const tagIds = POLICE_TAGS[type] ? [POLICE_TAGS[type]] : []
-      const ownerFirst = draft.ownerFirstName || ''
-      const ownerLast  = draft.ownerLastName  || ''
-      const clientName = [ownerFirst, ownerLast].filter(Boolean).join(' ') || 'Inconnu'
-      const typeLabel  = TYPE_LABELS[type] || type
-      const description = buildPoliceEmailHtml({
-        type, typeLabel, chauffeurName,
-        date: draft.date || '', time: draft.time || '', location: draft.location || '',
-        plate: draft.plate || '', vin: draft.vin || '',
-        brand: draft.brand || '', model: draft.model || '',
-        ownerFirstName: ownerFirst, ownerLastName: ownerLast, ownerPhone: draft.ownerPhone || '',
-        remarks: draft.remarks || '',
-        photoUrls: draft.photoUrls || [],
-        parc: '',
-      })
-      const result = await createHelpdeskTicket({
-        supabaseId:        missionId,
-        dossierNumber:     `FINALIZED-${missionId.slice(0, 8)}`,
-        source:            type.toUpperCase(),
-        clientName,
-        vehiclePlate:      draft.plate || '',
-        vehicleBrand:      draft.brand || '',
-        vehicleModel:      draft.model || '',
-        vehicleVin:        draft.vin   || '',
-        city:              draft.location || '',
-        dateIntervention:  draft.date || '',
-        missionType:       type,
-        tagIds,
-        description,
-        teamId:            12,
-        stageId:           4,  // direct "Resolu" car deja paye/cloture
-      })
-      odooTicketId = result.ticketId
-    } catch (e: any) {
-      console.error('[finalize] Helpdesk Odoo echec:', e?.message || e)
-      // Non bloquant — on continue avec email + update mission
+    const { data: seq, error: seqErr } = await supabase.rpc('next_police_dossier')
+    if (seqErr) console.error('[finalize] compteur dossier police KO :', seqErr.message)
+    else policeDossierSeq = Number(seq)
+    if (draft.plate && !(mission as any).odoo_vehicle_id) {
+      try {
+        const { findOrCreateFsmVehicle, updateVehicleState, FLEET_STATES } = await import('@/lib/odoo-fsm')
+        const vId = await findOrCreateFsmVehicle({ licensePlate: draft.plate, brandName: draft.brand || '', modelName: draft.model || '', vin: draft.vin || '' })
+        if (vId) {
+          await updateVehicleState(vId, type === 'mal_garee' ? FLEET_STATES.mal_garee : FLEET_STATES.intervention_en_cours)
+          await supabase.from('incoming_missions').update({ odoo_vehicle_id: vId }).eq('id', missionId)
+        }
+      } catch (e: any) {
+        console.error('[finalize] véhicule ERP non relié (non bloquant) :', e?.message || e)
+      }
     }
   }
 
@@ -174,8 +153,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
 
   // ─── 3. Update mission : awaiting_payment=false + odoo_ticket_id ──────
-  const dossierFinal = odooTicketId
-    ? `${(draft.type || 'POLICE').toUpperCase()}-${odooTicketId}`
+  const dossierFinal = policeDossierSeq
+    ? `${(draft.type || 'POLICE').toUpperCase()}-${policeDossierSeq}`
     : mission.mission_number
       ? `LOCAL-${mission.mission_number}`
       : `LOCAL-${missionId.slice(0, 8)}`

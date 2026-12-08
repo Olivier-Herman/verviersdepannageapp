@@ -2193,7 +2193,7 @@ export default function MissionDetailClient({
     router.refresh()
   }
 
-  // Créer Helpdesk ticket + FSM Task dans Odoo
+  // Relier le véhicule du parc ERP (plus de ticket ni de tâche depuis le 08/12/2026)
   const createOdooFsmDossier = async () => {
     setLoadingOdoo(true)
     setOdooError(null)
@@ -2220,8 +2220,10 @@ export default function MissionDetailClient({
         })
       })
       const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || `Erreur ${res.status}`)
       if (data.ticketUrl) setOdooTicketUrl(data.ticketUrl)
       if (data.taskUrl)   setOdooTaskUrl(data.taskUrl)
+      if (data.vehicleId) setOdooVehicleId(data.vehicleId)
     } catch (e: any) {
       setOdooError(e.message)
     } finally {
@@ -4784,28 +4786,32 @@ export default function MissionDetailClient({
                 </div>
               )}
 
-              {/* Bouton dossier Odoo FSM */}
+              {/* Véhicule ERP — plus de ticket ni de tâche depuis le 08/12/2026 (Olivier) : seul le véhicule du parc ERP est
+                  relié. Les anciennes missions gardent le lien vers leur ticket. */}
               <div className="bg-surface border rounded-2xl p-5 hover:border-brand/30 transition md-card-enter">
-                <h3 className="text-ink-muted text-xs font-medium uppercase tracking-wide mb-3">Dossier ERP</h3>
-                {odooTicketUrl ? (
-                  <a href={odooTicketUrl} target="_blank" rel="noopener noreferrer"
-                    className="block w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium text-center transition">
-                    🔗 Ouvrir le dossier ERP ↗
+                <h3 className="text-ink-muted text-xs font-medium uppercase tracking-wide mb-3">Véhicule dans l’ERP</h3>
+                {odooTicketUrl || odooVehicleId ? (
+                  <a href={odooTicketUrl || `https://verviers-depannage.odoo.com/web#id=${odooVehicleId}&model=fleet.vehicle&view_type=form`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="block w-full min-h-[44px] py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium text-center transition">
+                    🔗 Ouvrir dans Odoo ↗
                   </a>
                 ) : loadingOdoo ? (
-                  <div className="text-ink-muted text-sm text-center py-2">⏳ Création du dossier ERP…</div>
+                  <div className="text-ink-muted text-sm text-center py-2">⏳ Liaison du véhicule…</div>
                 ) : odooError ? (
                   <div className="space-y-2">
                     <p className="text-critical text-xs">{odooError}</p>
                     <button onClick={createOdooFsmDossier}
-                      className="w-full py-2 bg-purple-soft border border-purple text-purple rounded-xl text-xs">
+                      className="w-full min-h-[44px] py-2 bg-purple-soft border border-purple text-purple rounded-xl text-xs">
                       🔄 Réessayer
                     </button>
                   </div>
+                ) : !form.vehicle_plate ? (
+                  <p className="text-ink-muted text-xs">Le véhicule sera relié dès que la plaque est connue.</p>
                 ) : (
                   <button onClick={createOdooFsmDossier}
-                    className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium transition">
-                    📋 Créer le dossier ERP
+                    className="w-full min-h-[44px] py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-medium transition">
+                    🚗 Relier le véhicule
                   </button>
                 )}
               </div>

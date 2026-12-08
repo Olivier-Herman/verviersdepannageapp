@@ -40,6 +40,7 @@ interface Mission {
   parked_at:          string | null
   incident_type:      string | null
   odoo_ticket_id:     number | null
+  odoo_vehicle_id?:   number | null
   scratched_at:       string | null
   epave_demande_at?:  string | null
   epave_decision?:    'cpr' | 'axel' | null
@@ -746,9 +747,12 @@ export default function QrMissionClient({
                     Imprimer une étiquette
                   </button>
                 )}
-                {permissions.canOpenOdoo && mission.odoo_ticket_id && (
+                {/* Plus de ticket ERP depuis le 08/12/2026 : à défaut de ticket, on ouvre le véhicule du parc ERP. */}
+                {permissions.canOpenOdoo && (mission.odoo_ticket_id || mission.odoo_vehicle_id) && (
                   <a
-                    href={`https://verviers-depannage.odoo.com/web#id=${mission.odoo_ticket_id}&model=helpdesk.ticket&view_type=form`}
+                    href={mission.odoo_ticket_id
+                      ? `https://verviers-depannage.odoo.com/web#id=${mission.odoo_ticket_id}&model=helpdesk.ticket&view_type=form`
+                      : `https://verviers-depannage.odoo.com/web#id=${mission.odoo_vehicle_id}&model=fleet.vehicle&view_type=form`}
                     target="_blank"
                     rel="noopener"
                     className="flex items-center gap-2 justify-center py-2.5 rounded-xl bg-surface-2 hover:bg-surface-hover transition border text-ink-secondary hover:text-ink text-sm font-medium">

@@ -235,7 +235,7 @@ export async function POST(req: Request) {
         mission_id: mission.id,
         actor_id:   actor?.id || null,
         action:     'odoo_synced',
-        notes:      `Dossier Odoo créé : helpdesk #${odoo.ticketId}, task #${odoo.taskId}`,
+        notes:      `Véhicule relié dans l’ERP (parc #${odoo.vehicleId}) — sans ticket ni tâche`,
       })
     }
   } catch (e: any) {
