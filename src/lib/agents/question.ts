@@ -73,11 +73,13 @@ export async function answerAgentQuestion(id: string, userId: string, userName: 
   if (!p || p.kind !== 'question_olivier') return { ok: false, note: 'Question introuvable.' }
   const allowed = await answererIds(p.validator_user_id)
   if (!allowed.includes(userId)) return { ok: false, note: 'Cette question ne t’est pas adressée.' }
-  // Réponse libre (écran) : le texte d'Olivier devient la réponse.
-  const libre = key === 'libre' ? String(texte || '').trim().slice(0, 2000) : ''
-  if (key === 'libre' && (!libre || p.payload?.sujet !== 'libre')) return { ok: false, note: 'Réponse vide.' }
-  const a = libre ? { key: 'libre', label: libre } : answersFor(p.payload).find(x => x.key === key)
-  if (!a) return { ok: false, note: 'Réponse inconnue.' }
+  // Réponse libre (écran) : le texte d'Olivier devient la réponse — sur TOUTE question (08/12/2026 : avant, seulement
+  // les questions « libres », et la précision tapée à côté d'un choix était perdue). Choix + précision : les deux sont gardés.
+  const precision = String(texte || '').trim().slice(0, 2000)
+  if (key === 'libre' && !precision) return { ok: false, note: 'Réponse vide.' }
+  const choix = key === 'libre' ? { key: 'libre', label: precision } : answersFor(p.payload).find(x => x.key === key)
+  if (!choix) return { ok: false, note: 'Réponse inconnue.' }
+  const a = key !== 'libre' && precision ? { key: choix.key, label: `${choix.label} — ${precision}` } : choix
   if (p.status !== 'to_validate') return { ok: false, note: `Déjà répondu : ${p.result?.label || '?'} (${p.validated_by || '?'}).` }
   const now = new Date().toISOString()
   const { data: done } = await sb.from('agent_proposals').update({ status: 'answered', result: { choix: a.key, label: a.label, canal }, validated_by: userName, validated_at: now, updated_at: now })

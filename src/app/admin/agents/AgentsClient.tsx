@@ -180,13 +180,13 @@ export default function AgentsClient() {
                   <div className="space-y-2 pt-1">
                     <div className="flex flex-wrap gap-2">
                       {answersFor(p.payload).map(a => (
-                        <button key={a.key} type="button" disabled={busy === p.id} onClick={() => post({ op: 'answer', id: p.id, choix: a.key }, p.id)}
+                        <button key={a.key} type="button" disabled={busy === p.id} onClick={() => post({ op: 'answer', id: p.id, choix: a.key, texte: (text[p.id] || '').trim() || undefined }, p.id)}
                           className={`min-h-[44px] px-4 rounded-xl text-sm font-semibold disabled:opacity-50 ${a.key === 'encoder' || a.key === 'c1' ? 'bg-emerald-600 text-white' : a.key === 'deja_regle' ? 'bg-slate-100 border border-slate-300 text-slate-800' : 'bg-white border border-slate-300 text-slate-800'}`}>{busy === p.id ? '…' : a.label}</button>
                       ))}
                     </div>
-                    {p.payload?.sujet === 'libre' && (
+                    {(
                       <div className="flex flex-col sm:flex-row gap-2">
-                        <textarea value={text[p.id] || ''} onChange={e => setText(t => ({ ...t, [p.id]: e.target.value }))} rows={2} placeholder="Ou réponds avec tes mots…"
+                        <textarea value={text[p.id] || ''} onChange={e => setText(t => ({ ...t, [p.id]: e.target.value }))} rows={2} placeholder="Une précision pour l’agent (gardée avec le choix), ou réponds avec tes mots…"
                           className="flex-1 min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white" />
                         <button type="button" disabled={busy === p.id || !(text[p.id] || '').trim()} onClick={() => post({ op: 'answer', id: p.id, choix: 'libre', texte: text[p.id] }, p.id)}
                           className="min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-sky-700 text-white disabled:opacity-50">{busy === p.id ? '…' : 'Envoyer ma réponse'}</button>
