@@ -17,6 +17,7 @@ import { odooRpc }           from '@/lib/odoo'
 import { getLabelTemplate }  from '@/lib/print/zpl-templates'
 import { labelaryPreviewUrl } from '@/lib/print/zpl-templates/parc-label'
 import { printZPLRaw }       from '@/lib/print/zebra-raw'
+import { lignesTexteLibre }  from '@/lib/print/zpl-templates/texte-libre'
 
 const QR_BASE = process.env.NEXT_PUBLIC_APP_URL
   ? `${process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '')}/v`
@@ -136,6 +137,7 @@ async function fetchRelData(missionId: string) {
 async function buildZplForTemplate(templateKey: string, params: {
   ticket_id?: number | null
   mission_id?: string | null
+  texte?: string | null
 }): Promise<{ zpl: string; data: any }> {
   const template = getLabelTemplate(templateKey)
   if (!template) throw new Error(`Template "${templateKey}" inconnu`)
@@ -149,6 +151,10 @@ async function buildZplForTemplate(templateKey: string, params: {
     data = await fetchRelData(params.mission_id)
   } else if (template.data_source === 'static') {
     data = {}  // templates fixes (DOM, etc.) — aucune donnee dynamique
+  } else if (template.data_source === 'texte') {
+    // Texte libre (08/12/2026) : 1 ou 2 lignes tapées dans la page.
+    data = { lignes: lignesTexteLibre(params.texte || '') }
+    if (!data.lignes.length) throw new Error('Tape le texte à imprimer.')
   }
 
   const zpl = template.build(data)
@@ -166,17 +172,18 @@ export async function GET(req: Request) {
   const templateKey = searchParams.get('template_key') || ''
   const ticketId    = parseInt(searchParams.get('ticket_id')  || '0') || null
   const missionId   = searchParams.get('mission_id') || null
+  const texte       = searchParams.get('texte') || null
 
   if (!templateKey) return NextResponse.json({ error: 'template_key requis' }, { status: 400 })
 
   try {
-    const { zpl, data } = await buildZplForTemplate(templateKey, { ticket_id: ticketId, mission_id: missionId })
+    const { zpl, data } = await buildZplForTemplate(templateKey, { ticket_id: ticketId, mission_id: missionId, texte })
     return NextResponse.json({
       ok:           true,
       template_key: templateKey,
       label_data:   data,
       zpl,
-      preview_url:  labelaryPreviewUrl(zpl),
+      preview_url:  getLabelTemplate(templateKey)?.data_source === 'texte' ? undefined : labelaryPreviewUrl(zpl),
     })
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: e.message }, { status: 500 })
@@ -194,22 +201,24 @@ export async function POST(req: Request) {
   const templateKey = body.template_key
   const ticketId    = body.ticket_id  ? parseInt(body.ticket_id)  : null
   const missionId   = body.mission_id || null
+  const texte       = typeof body.texte === 'string' ? body.texte : null
   const qty         = Math.max(1, Math.min(20, parseInt(body.qty || '1')))  // 1..20
 
   if (!templateKey) return NextResponse.json({ error: 'template_key requis' }, { status: 400 })
 
   try {
-    const { zpl, data } = await buildZplForTemplate(templateKey, { ticket_id: ticketId, mission_id: missionId })
+    const { zpl, data } = await buildZplForTemplate(templateKey, { ticket_id: ticketId, mission_id: missionId, texte })
 
     // Étiquette fixe (Scratch…) : un seul envoi, l'imprimante répète elle-même (^PQ) — 20 étiquettes en
     // un passage, et en un seul ticket de file si le PC de l'imprimante ne répond pas (Olivier 02/12/2026).
     const template = getLabelTemplate(templateKey)
-    if (template?.data_source === 'static') {
+    if (template?.data_source === 'static' || template?.data_source === 'texte') {
       const zplQty = qty > 1 ? zpl.replace(/\^XZ\s*$/, `^PQ${qty}\n^XZ`) : zpl
       const r = await printZPLRaw(zplQty, { context: `label_${templateKey}` })
       return NextResponse.json({
         ok: r.ok, queued: !!r.queued, qty, ok_count: r.ok ? qty : 0, template_key: templateKey, label_data: data, zpl: zplQty,
-        preview_url: labelaryPreviewUrl(zpl), errors: r.ok || r.queued ? [] : [r.error],
+        // Texte libre : aperçu dessiné dans la page, rien n'est envoyé au site d'aperçu extérieur.
+        preview_url: template.data_source === 'texte' ? undefined : labelaryPreviewUrl(zpl), errors: r.ok || r.queued ? [] : [r.error],
       })
     }
 
