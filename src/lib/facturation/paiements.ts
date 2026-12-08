@@ -182,6 +182,17 @@ async function appliquerPaiements(sb: any, missions: any[], idx: { byId: Map<num
           }).then(() => {}, () => {})
           invalidateDossierCache(r.parent_mission_id || r.id)
         }
+        // Relivraison en attente du paiement du client (Olivier 08/12/2026) : la facture qui la porte est soldée →
+        // elle passe dans « à attribuer » et le dispatch est prévenu.
+        try {
+          const { data: enAttente } = await sb.from('incoming_missions').select('id')
+            .not('attente_paiement_at', 'is', null)
+            .or(`invoice_odoo_id.eq.${mv.id},invoice_number.eq."${String(mv.name).replace(/["\\,()]/g, '')}"`)
+          if (enAttente?.length) {
+            const { leverAttentePaiement } = await import('@/lib/missions/attente-paiement')
+            for (const r of enAttente) await leverAttentePaiement(sb, (r as any).id, { id: null, name: 'Facturation' }, 'facture', mv.name)
+          }
+        } catch (e: any) { out.errors.push(`relivraison en attente (${mv.name}) : ${e?.message || e}`) }
         // Mal garée : copie de la facture acquittée au policier (une fois par facture).
         if (rows?.[0]) {
           try { const { sendPaidInvoiceToOfficer } = await import('@/lib/restitution/officer-copy'); await sendPaidInvoiceToOfficer((rows[0] as any).parent_mission_id || rows[0].id, mv.id, mv.name) }

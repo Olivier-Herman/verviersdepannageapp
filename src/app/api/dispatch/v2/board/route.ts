@@ -39,7 +39,7 @@ export async function GET() {
       assigned_to, assigned_at, accepted_at, on_way_at, on_site_at, loaded_at, delivering_at,
       accept_call_at, kaze_cancelled_after_accept, needs_siabis_decision,
       paused_at, pause_until, pause_reason, pause_released_at, transfer_to,
-      address_change, rel_police, truck_id, transport_priorite,
+      address_change, rel_police, truck_id, transport_priorite, attente_paiement_at,
       assigned_user:users!assigned_to(id, name, phone)
     `)
     .in('status', ACTIFS)
@@ -76,8 +76,11 @@ export async function GET() {
   }
 
   const cmd: any[] = [], att: any[] = [], alertes: any[] = [], lances: any[] = []
+  // Relivraisons en attente du paiement du client (08/12/2026) : à part, rien à affecter ni d'alerte.
+  const attentePaiement: any[] = []
   for (const m of ms) {
     const carte = { ...m, assigned_user: m.assigned_user || null }
+    if (m.status === 'dispatching' && m.attente_paiement_at) { attentePaiement.push(carte); continue }
     if (m.status === 'new') {
       // Touring COMEX : 7 minutes pour accepter (sinon masquée puis annulée).
       const limite = m.source_format === 'comex' && m.received_at ? new Date(new Date(m.received_at).getTime() + 7 * 60_000).toISOString() : null
@@ -138,5 +141,5 @@ export async function GET() {
   const ids2 = new Set((journee || []).map((m: any) => m.id))
   const planning = [...(journee || []), ...lances.filter(m => !ids2.has(m.id))]
 
-  return NextResponse.json({ cmd, att, alertes, lances, planning, now: new Date(maintenant).toISOString() })
+  return NextResponse.json({ cmd, att, attente_paiement: attentePaiement, alertes, lances, planning, now: new Date(maintenant).toISOString() })
 }

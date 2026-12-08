@@ -50,10 +50,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   // Mission
   const { data: mission } = await sb
     .from('incoming_missions')
-    .select('id, external_id, source, mission_type, vehicle_brand, vehicle_model, vehicle_plate, incident_address, incident_city, odoo_task_id, status, assigned_to')
+    .select('id, external_id, source, mission_type, vehicle_brand, vehicle_model, vehicle_plate, incident_address, incident_city, odoo_task_id, status, assigned_to, attente_paiement_at')
     .eq('id', missionId)
     .single()
   if (!mission) return NextResponse.json({ error: 'Mission introuvable' }, { status: 404 })
+  if ((mission as any).attente_paiement_at) return NextResponse.json({ error: 'Relivraison en attente du paiement du client.' }, { status: 409 })
 
   const wasNew = mission.status === 'new'
 

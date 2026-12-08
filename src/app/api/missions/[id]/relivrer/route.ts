@@ -30,7 +30,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   //                          REL passe en 'touring'/'ethias'/etc.)
   //   - driver_comments    : instructions chauffeur (une par ligne) à semer sur
   //                          la nouvelle fiche REL → pop-up à l'acceptation.
-  let body: { redelivery_address?: string; source_override?: string | null; driver_comments?: string; imposed_htva?: number | null } = {}
+  //   - attente_paiement   : la REL est créée (facturable avec le dossier) mais
+  //                          ne s'attribue qu'après le paiement du client (08/12/2026).
+  let body: { redelivery_address?: string; source_override?: string | null; driver_comments?: string; imposed_htva?: number | null; attente_paiement?: boolean } = {}
   try { body = await req.json() } catch {}
 
   const sb = createAdminClient()
@@ -119,5 +121,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     )
   }
 
-  return NextResponse.json({ ok: true, mission_id: result.id })
+  // Relivraison en attente du paiement du client (Olivier 08/12/2026, 1VJF340) : hors de « à attribuer » jusqu'au paiement.
+  let attente = false
+  if (body.attente_paiement) {
+    const { mettreEnAttentePaiement } = await import('@/lib/missions/attente-paiement')
+    const u2 = session.user as any
+    try { await mettreEnAttentePaiement(sb, result.id, { id: u2.id || null, name: u2.name || 'Dispatch' }); attente = true }
+    catch (e: any) { return NextResponse.json({ ok: true, mission_id: result.id, attente_paiement: false, warning: `Relivraison créée, mais pas mise en attente du paiement : ${e?.message || e}` }) }
+  }
+
+  return NextResponse.json({ ok: true, mission_id: result.id, attente_paiement: attente })
 }

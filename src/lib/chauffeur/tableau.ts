@@ -57,7 +57,7 @@ export async function lireTableauChauffeur(email: string): Promise<TableauChauff
     sb.from('incoming_missions').select('id', { count: 'exact', head: true })
       .eq('assigned_to', u.id).in('status', ['completed', 'to_invoice', 'invoiced', 'parked']).gte('completed_at', minuitBruxelles()),
     sb.from('incoming_missions').select('id', { count: 'exact', head: true })
-      .in('status', ['new', 'dispatching']).is('assigned_to', null).is('touring_missing_since', null).is('pause_released_at', null)
+      .in('status', ['new', 'dispatching']).is('assigned_to', null).is('touring_missing_since', null).is('pause_released_at', null).is('attente_paiement_at', null)
       .gte('received_at', depuis),
     sb.from('mission_source_catalog').select('key, label, display_color_hex'),
   ])

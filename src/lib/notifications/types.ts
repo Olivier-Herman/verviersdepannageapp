@@ -420,6 +420,15 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
     defaultEnabled:  true,
   },
   {
+    // Relivraison en attente du paiement du client (Olivier 08/12/2026).
+    key:             'rel_paiement_recu',
+    label:           'Relivraison payée, à attribuer',
+    description:     'Dispatch : le client a payé, la relivraison qui attendait son paiement est à attribuer.',
+    category:        'dispatcher',
+    applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
+  {
     key:             'mission_transfert',
     label:           'Mission transférée par un collègue',
     description:     'Un autre chauffeur te transfère sa mission : à accepter ou refuser.',

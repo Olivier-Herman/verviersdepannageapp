@@ -93,7 +93,7 @@ export async function GET(req: Request) {
     cParc, cTerminees, cFacturees,
   ] = await Promise.all([
     countBy(q => q.eq('status', 'new').neq('source', VHU_SOURCE)),                       // En commande
-    countBy(q => exclFuture(q.eq('status', 'dispatching')).neq('source', VHU_SOURCE)),   // En attente
+    countBy(q => exclFuture(q.eq('status', 'dispatching')).neq('source', VHU_SOURCE).is('attente_paiement_at', null)),   // En attente
     countBy(q => q.in('status', ['assigned', 'accepted'])),                              // Assignées (toutes dates, Olivier 02/12)
     countBy(q => q.in('status', ['in_progress', 'delivering'])),                         // En cours (toutes dates)
     countBy(q => q.eq('status', 'to_invoice')),                                          // À facturer

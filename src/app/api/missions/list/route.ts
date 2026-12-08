@@ -57,6 +57,7 @@ export async function GET(req: Request) {
       is_rollable, transport_priorite,
       needs_siabis_decision,
       paused_at, pause_until, pause_reason, transfer_to, pause_released_at,
+      attente_paiement_at,
       assigned_user:users!assigned_to(id, name, avatar_url),
       released_by:users!pause_released_by(name)
     `)
@@ -97,6 +98,7 @@ export async function GET(req: Request) {
     // sont exclues car leurs adresses ne sont géocodées qu'à l'ouverture de la
     // fiche — donc affichage carte non pertinent à ce stade).
     query = query.in('status', ['dispatching', 'assigned', 'accepted', 'in_progress', 'parked', 'delivering'])
+      .is('attente_paiement_at', null)   // relivraison en attente du paiement : pas sur la carte (08/12/2026)
   } else if (status === 'new') {
     query = query.eq('status', 'new').neq('source', VHU_SOURCE)   // VHU → onglet dédié
   } else if (status === 'dispatching') {
@@ -343,7 +345,8 @@ export async function GET(req: Request) {
     countBy(q => q.eq('status', 'new').neq('source', VHU_SOURCE)),
     // Même règle que la liste de l'onglet « En attente » : toutes les 'new' +
     // les 'dispatching' du jour (hors VHU).
-    countBy(q => q.or(`status.eq.new,and(status.eq.dispatching,or(intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}))`).neq('source', VHU_SOURCE)),
+    // Les relivraisons en attente du paiement du client restent listées (bande à part) mais ne comptent pas (08/12/2026).
+    countBy(q => q.or(`status.eq.new,and(status.eq.dispatching,or(intervention_date.is.null,intervention_date.lte.${RDV_THRESHOLD}))`).neq('source', VHU_SOURCE).is('attente_paiement_at', null)),
     countBy(q => q.in('status', ['assigned', 'accepted'])),
     countBy(q => q.in('status', ['in_progress', 'delivering'])),
     countBy(q => q.in('status', ['completed', 'to_invoice'])),
