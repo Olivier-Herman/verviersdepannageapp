@@ -15,6 +15,8 @@ export const fr = {
     no:          'Non',
     ok:          'OK',
     loading:     'Chargement…',
+    retry:       '↻ Réessayer',
+    slow_network: 'Connexion lente : la réponse n’est pas arrivée. Vérifie le réseau puis réessaie.',
     error:       'Erreur',
     confirm:     'Confirmer',
     delete:      'Supprimer',

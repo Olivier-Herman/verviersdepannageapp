@@ -19,6 +19,8 @@ export const sq: Dictionary = {
     no:          'Jo',
     ok:          'Në rregull',
     loading:     'Duke ngarkuar…',
+    retry:       '↻ Provo përsëri',
+    slow_network: 'Lidhje e ngadaltë: përgjigjja nuk erdhi. Kontrollo rrjetin dhe provo përsëri.',
     error:       'Gabim',
     confirm:     'Konfirmo',
     delete:      'Fshi',

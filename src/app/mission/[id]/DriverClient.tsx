@@ -2324,7 +2324,13 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       const compressed = await compressPhoto(f)
       formData.append('files', compressed, f.name.replace(/\.[^.]+$/, '.jpg'))
     }
-    const r = await fetch('/api/missions/photos-upload', { method: 'POST', body: formData })
+    // Réseau faible (Fred Bovy, 08/12/2026) : sans délai, une réponse perdue laissait l'envoi tourner sans fin.
+    // 60 s puis erreur ; pas de renvoi automatique ici (doublons), l'envoi de fond reprend au retour du réseau.
+    const ctrl = new AbortController()
+    const minuteur = setTimeout(() => ctrl.abort(), 60_000)
+    const r = await fetch('/api/missions/photos-upload', { method: 'POST', body: formData, signal: ctrl.signal })
+      .catch((e: any) => { throw new Error(e?.name === 'AbortError' ? t('common.slow_network') : (e?.message || t('common.slow_network'))) })
+      .finally(() => clearTimeout(minuteur))
     if (!r.ok) {
       const text = await r.text()
       throw new Error(text.startsWith('{') ? JSON.parse(text).error : `Erreur ${r.status}`)
