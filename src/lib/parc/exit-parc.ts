@@ -12,7 +12,7 @@ import { releaseParcAndShift } from '@/lib/parc/release'
 
 export type ExitReason = 'enlevement_transporteur' | 'restitution' | 'sortie' | 'abandon'
 
-export async function exitParcNow(sb: any, rootId: string, actor: { id: string | null; name?: string | null }, reason: ExitReason, note?: string): Promise<{ ok: true; released: any } | { ok: false; error: string; status: number; exit_control_blocked?: boolean }> {
+export async function exitParcNow(sb: any, rootId: string, actor: { id: string | null; name?: string | null }, reason: ExitReason, note?: string, opts: { venteDomaine?: boolean } = {}): Promise<{ ok: true; released: any } | { ok: false; error: string; status: number; exit_control_blocked?: boolean }> {
   const { data: root } = await sb.from('incoming_missions').select('id, status, source, snc_scenario, mission_number, parc_zone_key, dossier_leg').eq('id', rootId).maybeSingle()
   if (!root) return { ok: false, error: 'Fiche introuvable', status: 404 }
   if (root.dossier_leg) return { ok: false, error: 'Cette fiche est le volet Gardiennage : agis sur la fiche principale.', status: 409 }
@@ -20,7 +20,9 @@ export async function exitParcNow(sb: any, rootId: string, actor: { id: string |
   if (['police_snc', 'sia_couvert'].includes(String(root.source || '')) && !root.snc_scenario) {
     return { ok: false, error: 'Scénario SNC requis avant la sortie : choisis-le sur la fiche.', status: 409 }
   }
-  const gate = await assertExitAllowed(sb, root.id, { via: 'restitution' })
+  // Vente ou remise au Domaine (08/12/2026, Nubira 1DSU737) : le Domaine vend le véhicule saisi, aucune levée n'est
+  // attendue — même règle que l'écran Domaine / destruction, qui ne passent pas « via » restitution.
+  const gate = await assertExitAllowed(sb, root.id, opts.venteDomaine ? {} : { via: 'restitution' })
   if (!gate.ok) return { ok: false, error: gate.error, status: 409, exit_control_blocked: true }
 
   const now = new Date().toISOString()

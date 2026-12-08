@@ -523,7 +523,7 @@ export async function resoudre(sb: Sb, itemId: string, user: { id: string; name:
     const { data: m } = await sb.from('incoming_missions').select('status').eq('id', it.mission_id).single()
     if (m?.status === 'parked') {
       const { exitParcNow } = await import('@/lib/parc/exit-parc')
-      const ex: any = await exitParcNow(sb, it.mission_id, { id: user.id, name: user.name }, r.choix === 'restitue' ? 'restitution' : 'sortie', `contrôle aléatoire : ${r.choix === 'restitue' ? 'restitué au propriétaire' : 'vendu ou remis au Domaine'}${memo}`)
+      const ex: any = await exitParcNow(sb, it.mission_id, { id: user.id, name: user.name }, r.choix === 'restitue' ? 'restitution' : 'sortie', `contrôle aléatoire : ${r.choix === 'restitue' ? 'restitué au propriétaire' : 'vendu ou remis au Domaine'}${memo}`, { venteDomaine: r.choix === 'domaine' })
       if (!ex.ok) return { ok: false, error: ex.error }
     }
     await sb.from('incoming_missions').update({ completed_at: date }).eq('id', it.mission_id)
