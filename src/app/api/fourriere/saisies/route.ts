@@ -27,7 +27,7 @@ function canAccess(session: any): boolean {
   return ['admin', 'superadmin'].includes(u.role || '') || (u.modules || []).includes('fourriere')
 }
 
-const SNAP = 'id, source, dossier_number, vehicle_plate, vehicle_brand, vehicle_model, client_name, parked_at, received_at, status, levee_saisie_at, levee_saisie_date, domaine_remise_date, domaine_enlevement_date, requisitoire_at, saisie_motif_code, saisie_motif_label'
+const SNAP = 'id, source, dossier_number, vehicle_plate, vehicle_brand, vehicle_model, client_name, parked_at, received_at, status, levee_saisie_at, levee_saisie_date, levee_saisie_type, domaine_remise_date, domaine_enlevement_date, requisitoire_at, saisie_motif_code, saisie_motif_label'
 
 function snapshotFromMission(m: any) {
   return {
@@ -69,7 +69,7 @@ export async function GET() {
   const leveeByMission = new Map<string, string | null>()   // levée réelle (la fiche fait foi)
   const liveByMission = new Map<string, any>()               // n° dossier / véhicule / motif : la fiche fait foi
   if (missionIds.length) {
-    const { data: ms } = await sb.from('incoming_missions').select('id, requisitoire_at, requisitoire_doc_path, levee_saisie_at, levee_saisie_date, levee_saisie_payer, dossier_number, vehicle_plate, vehicle_brand, vehicle_model, saisie_motif_code, saisie_motif_label').in('id', missionIds)
+    const { data: ms } = await sb.from('incoming_missions').select('id, requisitoire_at, requisitoire_doc_path, levee_saisie_at, levee_saisie_date, levee_saisie_type, levee_saisie_payer, dossier_number, vehicle_plate, vehicle_brand, vehicle_model, saisie_motif_code, saisie_motif_label').in('id', missionIds)
     // Réquisitoire valable = date posée + document PDF/JPG (jamais une capture de mail).
     for (const m of (ms || [])) { reqOk.set(m.id, hasValidRequisitoire(m)); leveeByMission.set(m.id, m.levee_saisie_at || m.levee_saisie_date || null); liveByMission.set(m.id, m) }
     // ── LA FICHE FAIT FOI (Olivier 09/09/2026, dossier 90698) : le n° de dossier,

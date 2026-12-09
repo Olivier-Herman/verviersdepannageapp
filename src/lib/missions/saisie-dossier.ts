@@ -57,7 +57,7 @@ export async function resolveRecipientEmail(recipient: SaisieRecipient, motifCod
 // À partir de la date `saisie_autointegrate_since` (app_settings), toute mission
 // police_saisie en parc crée automatiquement son dossier. Le parc antérieur reste
 // intégré à la main (tri). Olivier 2026-08-10.
-export const SAISIE_MISSION_SNAP = 'id, dossier_number, vehicle_plate, vehicle_brand, vehicle_model, parked_at, received_at, status, levee_saisie_at, levee_saisie_date, domaine_remise_date, domaine_enlevement_date, saisie_motif_code, saisie_motif_label'
+export const SAISIE_MISSION_SNAP = 'id, dossier_number, vehicle_plate, vehicle_brand, vehicle_model, parked_at, received_at, status, levee_saisie_at, levee_saisie_date, levee_saisie_type, domaine_remise_date, domaine_enlevement_date, saisie_motif_code, saisie_motif_label'
 
 export function snapshotSaisieMission(m: any) {
   return {
@@ -149,6 +149,10 @@ export function outOfParquetScope(m: any): { out: boolean; reason: string } {
   // Levée « frais de justice » (Olivier 09/09/2026, 1AJP474) : le dossier RESTE
   // au Parquet, l'état de frais final s'arrête à la date de levée.
   if (levee && m.levee_saisie_payer === 'frais_justice') return { out: false, reason: '' }
+  // Levée PROVISOIRE (Olivier 09/12/2026, S-Max 1TKW377) : le véhicule part chez le garagiste mais reste saisi ; à son
+  // retour il repasse au tarif saisie, payé par le Parquet (ou par le client s'il vient le rechercher). Le dossier
+  // reste donc ouvert : seule une levée DÉFINITIVE fait sortir du circuit Parquet.
+  if (levee && m.levee_saisie_type === 'temporaire') return { out: false, reason: '' }
   if (levee) return { out: true, reason: `Levée de saisie du ${fmtFR(String(levee))} — plus de facturation au Parquet.` }
   if (['completed', 'to_invoice', 'cancelled'].includes(String(m.status || '')))
     return { out: true, reason: 'Véhicule sorti / facturé hors circuit Parquet-Domaine.' }
