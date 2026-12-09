@@ -227,9 +227,12 @@ export async function fetchMailFull(opts: {
   // 2. Si pieces jointes : recupere la liste (id, name, size, contentType, isInline)
   let attachments: MailAttachment[] = []
   if (m.hasAttachments) {
-    const attUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(opts.mailbox)}/messages/${encodeURIComponent(opts.messageId)}/attachments?$select=id,name,contentType,size,isInline,contentId`
+    const attUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(opts.mailbox)}/messages/${encodeURIComponent(opts.messageId)}/attachments?$select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId`
+    // contentId seul n'est pas sélectionnable sur le type de base : Graph renvoyait 400 et la liste restait vide, sans
+    // erreur visible (aucune pièce jointe dans l'aperçu, l'assistant et le contrôle Siabis). Corrigé le 09/12/2026.
     const attRes = await fetch(attUrl, { headers: { Authorization: `Bearer ${token}` } })
-    if (attRes.ok) {
+    if (!attRes.ok) console.error(`[graph-mail] pièces jointes ${attRes.status}: ${(await attRes.text().catch(() => '')).slice(0, 200)}`)
+    else {
       const data = await attRes.json() as { value?: any[] }
       attachments = (data.value || []).map(a => ({
         id:          a.id,
