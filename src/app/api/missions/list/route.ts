@@ -116,6 +116,14 @@ export async function GET(req: Request) {
     // Onglet VHU : missions Car Parts & Recycling en attente de dispatch (new +
     // dispatching, jour ET futures), regroupées ici (retirées de En attente + RDV).
     query = query.eq('source', VHU_SOURCE).in('status', ['new', 'dispatching'])
+  } else if (status === 'huissier') {
+    // Onglet « Huissier Namur » (Olivier 09/12/2026) : tout le lot de saisies d'huissier, de « à attribuer »
+    // jusqu'à « au parc » — même liste que le lien d'Axel (sources du réglage portail_huissier). Ces missions
+    // restent aussi dans les onglets habituels.
+    const { lireReglagePortail } = await import('@/lib/huissier/portail')
+    const reg = await lireReglagePortail(supabase)
+    query = query.in('source', reg?.sources || ['huissier'])
+      .in('status', ['new', 'dispatching', 'assigned', 'accepted', 'in_progress', 'delivering', 'parked'])
   } else if (status === 'assigned') {
     query = query.in('status', ['assigned', 'accepted'])
   } else if (status === 'in_progress') {
@@ -341,7 +349,8 @@ export async function GET(req: Request) {
   // « En attente » exclut les missions pas encore assignées planifiées à +12h (onglet RDV) ; Assignées et En cours
   // comptent tout, quelle que soit la date (Olivier 02/12/2026).
   // 'new' compte TOUTES les commandes (y compris futures, restées en « En commande »).
-  const [cNew, cDisp, cAssigned, cInProg, cCompleted, cErrors, cRdv, cVhu] = await Promise.all([
+  const regHuissier = await (await import('@/lib/huissier/portail')).lireReglagePortail(supabase)
+  const [cNew, cDisp, cAssigned, cInProg, cCompleted, cErrors, cRdv, cVhu, cHuissier] = await Promise.all([
     countBy(q => q.eq('status', 'new').neq('source', VHU_SOURCE)),
     // Même règle que la liste de l'onglet « En attente » : toutes les 'new' +
     // les 'dispatching' du jour (hors VHU).
@@ -353,6 +362,8 @@ export async function GET(req: Request) {
     countBy(q => q.eq('status', 'parse_error')),
     countBy(q => q.gt('intervention_date', RDV_THRESHOLD).eq('status', 'dispatching').neq('source', VHU_SOURCE)),
     countBy(q => q.eq('source', VHU_SOURCE).in('status', ['new', 'dispatching'])),
+    // Onglet « Huissier Namur » : véhicules du lot pas encore rentrés au parc (Olivier 09/12/2026).
+    countBy(q => q.in('source', regHuissier?.sources || ['huissier']).in('status', ['new', 'dispatching', 'assigned', 'accepted', 'in_progress', 'delivering'])),
   ])
 
   const counters = {
@@ -365,6 +376,7 @@ export async function GET(req: Request) {
     rdv:         cRdv.count       || 0,
     errors:      cErrors.count    || 0,
     vhu:         cVhu.count       || 0,
+    huissier:    cHuissier.count  || 0,
   }
 
   // Compteurs par sous-parc de relivraison (hint du toggle K / K1 de l'onglet À

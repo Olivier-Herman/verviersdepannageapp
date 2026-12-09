@@ -98,10 +98,10 @@ export default function HuissierPortalClient({ token }: { token: string }) {
   )
 }
 
-const VIDE = { plaque: '', chassis: '', marque: '', modele: '', moto: false, date_saisie: '', lieu: '', depanneur: '', telephone: '', remarque: '' }
+const VIDE = { plaque: '', chassis: '', marque: '', modele: '', moto: false, lieu: '', depanneur: '', telephone: '', remarque: '' }
 
-// Ajout d'un véhicule : mêmes colonnes que le tableau de l'avocat (plaque, châssis, modèle, date de saisie,
-// lieu d'entreposage, contact).
+// Ajout d'un véhicule : colonnes du tableau de l'avocat (plaque, châssis, modèle, lieu d'entreposage, contact),
+// sans la date de saisie (la fiche est datée du jour, Olivier 09/12/2026).
 function Ajout({ token, onData }: { token: string; onData: (d: Data) => void }) {
   const [ouvert, setOuvert] = useState(false)
   const [f, setF]           = useState({ ...VIDE })
@@ -137,7 +137,6 @@ function Ajout({ token, onData }: { token: string; onData: (d: Data) => void }) 
         <Champ label="N° de châssis" value={f.chassis} onChange={champ('chassis')} placeholder="17 caractères" />
         <Champ label="Marque" value={f.marque} onChange={champ('marque')} placeholder="Peugeot" />
         <Champ label="Modèle" value={f.modele} onChange={champ('modele')} placeholder="Expert" />
-        <Champ label="Date de saisie" value={f.date_saisie} onChange={champ('date_saisie')} placeholder="01/12/2026" />
         <Champ label="Dépanneur ou garage qui le garde" value={f.depanneur} onChange={champ('depanneur')} placeholder="ML Dépannage" />
         <Champ label="Adresse du véhicule" value={f.lieu} onChange={champ('lieu')} placeholder="Chaussée de Louvain 530, 1930 Zaventem" large />
         <Champ label="Téléphone" value={f.telephone} onChange={champ('telephone')} placeholder="02 244 94 52" type="tel" />

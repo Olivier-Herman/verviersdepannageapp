@@ -5,7 +5,7 @@
 // Le jeton du lien est la clé (comme le portail police) : il vit dans app_settings (clé portail_huissier) et se
 // change en un coup si le lien fuit. Réglage (texte JSON) :
 //   { "token": "<aléatoire>", "actor_user_id": "<uuid de l'utilisateur au nom de qui on attribue>",
-//     "sources": ["huissier"], "titre": "Saisies huissier — Maître Namur",
+//     "sources": ["huissier"], "titre": "Saisies huissier — Maître Namur", "note": "Saisie Maître Namur",
 //     "destination": { "label": "…", "address": "…", "lat": …, "lng": … } }   ← où l'on ramène les véhicules
 // Le client facturé vient du catalogue des sources (default_billed_to_*), la facturation y est coupée (skip_facturation).
 
@@ -13,7 +13,7 @@ import crypto from 'crypto'
 
 export const CLE_REGLAGE = 'portail_huissier'
 
-export interface ReglagePortail { token: string; actor_user_id: string | null; sources: string[]; titre: string; destination: { label?: string; address?: string; lat?: number; lng?: number } | null }
+export interface ReglagePortail { token: string; actor_user_id: string | null; sources: string[]; titre: string; note: string; destination: { label?: string; address?: string; lat?: number; lng?: number } | null }
 
 export async function lireReglagePortail(sb: any): Promise<ReglagePortail | null> {
   const { data } = await sb.from('app_settings').select('value').eq('key', CLE_REGLAGE).maybeSingle()
@@ -26,6 +26,7 @@ export async function lireReglagePortail(sb: any): Promise<ReglagePortail | null
     actor_user_id: v.actor_user_id ? String(v.actor_user_id) : null,
     sources: Array.isArray(v.sources) && v.sources.length ? v.sources.map(String) : ['huissier'],
     titre: String(v.titre || 'Saisies huissier'),
+    note: String(v.note || 'Saisie huissier'),
     destination: v.destination && typeof v.destination === 'object' ? v.destination : null,
   }
 }
@@ -92,7 +93,7 @@ export async function chargerPortail(sb: any, r: ReglagePortail) {
 
 export interface NouveauVehicule {
   plaque?: string; chassis?: string; marque?: string; modele?: string; moto?: boolean
-  date_saisie?: string; lieu?: string; depanneur?: string; telephone?: string; remarque?: string
+  lieu?: string; depanneur?: string; telephone?: string; remarque?: string
 }
 
 const propre = (v: any, max = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max)
@@ -115,14 +116,16 @@ export async function ajouterVehicule(sb: any, r: ReglagePortail, n: NouveauVehi
   const { data: cat } = await sb.from('mission_source_catalog').select('default_billed_to_id, default_billed_to_name').eq('key', source).maybeSingle()
   // Adresse « rue n°, CP Commune » : la commune est ce qui suit le code postal.
   const cp = lieu.match(/\b(\d{4})\s+([^,]+)$/)
+  // Olivier 09/12/2026 : on ne reprend pas les dates de l'huissier (la fiche est datée du jour) ; une note
+  // « Saisie Maître Namur » (réglage note) en tête des remarques.
   const remarques = [
-    n.date_saisie ? `Saisie du ${propre(n.date_saisie, 30)}` : '',
+    r.note,
     propre(n.depanneur, 120) ? `Gardé chez ${propre(n.depanneur, 120)}` : '',
     propre(n.remarque, 500),
   ].filter(Boolean).join(' · ')
   const body = {
     actor_user_id: r.actor_user_id,
-    source, mission_type: 'REM', incident_type: 'saisie_huissier',
+    source, mission_type: 'REM',
     billed_to_id: cat?.default_billed_to_id || null, billed_to_name: cat?.default_billed_to_name || null,
     assisted_name: propre(n.depanneur, 120) || null, assisted_phone: propre(n.telephone, 40) || null,
     vehicle_plate: plaque || null, vehicle_vin: chassis || null,

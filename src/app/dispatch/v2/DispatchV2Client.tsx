@@ -419,7 +419,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   const [board, setBoard] = useState<Board | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const [filtre, setFiltre] = useState<'cours' | 'rdv' | 'vhu' | 'parked' | 'all'>('cours')
+  const [filtre, setFiltre] = useState<'cours' | 'rdv' | 'huissier' | 'vhu' | 'parked' | 'all'>('cours')
   const [vueCentre, setVueCentre] = useState<'liste' | 'planning' | 'carte'>('liste')
   const [autres, setAutres] = useState<M[] | null>(null)
   const [q, setQ] = useState('')
@@ -775,7 +775,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
               <input value={q} onChange={e => setQ(e.target.value)} type="search" placeholder="Plaque, client, adresse, n° de fiche…" aria-label="Chercher une mission"
                 className={`min-h-[44px] rounded-xl border border-stone-300 bg-stone-50 px-3 text-stone-900 ${vueCentre !== 'liste' ? 'lg:hidden' : ''}`} />
               <div className={`flex gap-1.5 flex-wrap ${vueCentre !== 'liste' ? 'lg:hidden' : ''}`}>
-                {([['cours', `En cours · ${nCours}`], ['rdv', 'Rendez-vous'], ['vhu', 'VHU'], ['parked', 'À relivrer'], ['all', 'Toutes']] as const).map(([k, l]) => (
+                {([['cours', `En cours · ${nCours}`], ['rdv', 'Rendez-vous'], ['huissier', 'Huissier Namur'], ['vhu', 'VHU'], ['parked', 'À relivrer'], ['all', 'Toutes']] as const).map(([k, l]) => (
                   <button key={k} type="button" onClick={() => setFiltre(k)}
                     className={`min-h-[40px] px-3.5 rounded-full border font-semibold text-sm ${filtre === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-900 border-stone-200'}`}>{l}</button>
                 ))}
