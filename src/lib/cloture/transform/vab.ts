@@ -642,13 +642,21 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     // Adresse de livraison sans rue : VAB refuse le remorquage. On la note pour que le filet
     // ne réessaie pas tant qu'elle n'a pas changé, et on la demande au chauffeur.
     const adresseIllisible = !codes.ok && codes.steps.some(x => x.startsWith('adresse illisible')) ? destAddr : null
+    // VAB a refusé le formulaire de remorquage (garage de destination hors de leur liste, champ manquant) :
+    // le rejouer donnerait le même refus. Le filet le laisse à la main et le dispatch le fait dans Comet.
+    const { REMORQUAGE_REFUSE } = await import('@/lib/vab/close-codes')
+    const remRefusé = !codes.ok && tow ? codes.steps.find(x => x.startsWith(REMORQUAGE_REFUSE)) || null : null
     await log(
       codes.ok ? 'vab_closed' : 'vab_close_failed',
       codes.ok
         ? `VAB : ${tow ? 'remorquage' : 'dépannage'} clôturé automatiquement en ${secs2}s (${étapes.join(' → ')})`
         : `VAB : clôture non aboutie après ${secs2}s — ${codes.error || 'raison inconnue'} (${étapes.join(' → ')})`,
-      { assignmentId, steps: étapes, error: codes.error ?? null, seconds: secs2, tow, ...(adresseIllisible != null ? { adresseIllisible } : {}) },
+      { assignmentId, steps: étapes, error: codes.error ?? null, seconds: secs2, tow, ...(adresseIllisible != null ? { adresseIllisible } : {}), ...(remRefusé ? { remorquageALaMain: true } : {}) },
     )
+    if (remRefusé) {
+      await alerteComet(input.missionId, 'remorquage à créer à la main',
+        `${remRefusé.replace(REMORQUAGE_REFUSE, 'VAB a refusé la demande de remorquage')}. Les codes sont faits : crée le remorquage dans Comet (destination : ${destAddr || '—'}). L'app ne réessaiera pas.`)
+    }
     if (adresseIllisible != null) {
       if (auParc) {
         // L'adresse finale est celle de relivraison : c'est elle que le dispatch complète (pas l'adresse de livraison
