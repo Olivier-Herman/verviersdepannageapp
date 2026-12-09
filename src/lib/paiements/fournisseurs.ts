@@ -139,7 +139,7 @@ export async function aTrier(C: number): Promise<Facture[]> {
     f.groupe = intra
     f.propose = !intra && !avant2026 && !f.carte && !!f.iban && !!f.due_date && f.due_date <= horizon
     return f
-  }).sort((a, b) => Number(!!a.groupe) - Number(!!b.groupe)).concat(await ncATrier(C))
+  }).concat(await ncATrier(C)).sort((a, b) => Number(!!a.groupe) - Number(!!b.groupe))   // NC clients au-dessus des sociétés du groupe (09/12/2026)
 }
 
 /** Notes de crédit ouvertes des clients particuliers : remboursées sur le compte de leur fiche (Olivier 22/10/2026). */
@@ -179,8 +179,10 @@ export async function listeAttente(C: number): Promise<EnAttente[]> {
   // Comme au tri : fournisseurs externes d'abord, sociétés du groupe en fin de liste (Olivier 19/10/2026).
   const societes: any[] = await odooRpcCompany(C, 'res.company', 'search_read', [[]], { fields: ['partner_id'] }).catch(() => [])
   const groupe = new Set(societes.map(x => x.partner_id?.[0]).filter(Boolean))
-  return live.map((r): EnAttente => { const f = toFacture(byId.get(r.move_id), bank); return { ...f, communication: r.communication || f.communication || null, groupe: groupe.has(f.partner_id), id: r.id, ajoute_le: r.ajoute_le } })
-    .sort((a, b) => Number(!!a.groupe) - Number(!!b.groupe)).concat(tropPercus)
+  // Remboursements (doubles paiements, NC clients) AVANT le tri : ils restent au-dessus des factures entre sociétés du
+  // groupe (Olivier 09/12/2026 : ils apparaissaient sous « Sociétés du groupe »). Tri stable : l'ordre d'échéance est gardé.
+  return [...live.map((r): EnAttente => { const f = toFacture(byId.get(r.move_id), bank); return { ...f, communication: r.communication || f.communication || null, groupe: groupe.has(f.partner_id), id: r.id, ajoute_le: r.ajoute_le } }), ...tropPercus]
+    .sort((a, b) => Number(!!a.groupe) - Number(!!b.groupe))
 }
 
 /** Doubles paiements dans la liste d'attente : relus sur leur ligne de trop-perçu (lettrée = sortie de la liste). */
