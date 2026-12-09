@@ -19,10 +19,13 @@ import { acceptKazeProposalBg, acceptAllianzBg } from '@/lib/missions/provider-a
 import { affectAxaBg }                  from '@/lib/axa/affect-bg'
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Appel interne (portail huissier, Olivier 09/12/2026) : même attribution que le Dispatch, au nom de l'utilisateur
+  // porté par le portail (actor_user_id). Seul le serveur connaît le secret.
+  const isInternal = !!process.env.NEXTAUTH_SECRET && req.headers.get('x-internal-secret') === process.env.NEXTAUTH_SECRET
+  const session = isInternal ? null : await getServerSession(authOptions)
+  if (!isInternal && !session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { mission_id, driver_id } = await req.json()
+  const { mission_id, driver_id, actor_user_id } = await req.json()
   if (!mission_id) return NextResponse.json({ error: 'mission_id requis' }, { status: 400 })
 
   const supabase = createAdminClient()
@@ -40,11 +43,9 @@ export async function POST(req: Request) {
   const wasNew = mission.status === 'new'
 
   // Résoudre l'acteur
-  const { data: actor } = await supabase
-    .from('users')
-    .select('id')
-    .eq('email', session.user.email!)
-    .single()
+  const { data: actor } = isInternal
+    ? (actor_user_id ? await supabase.from('users').select('id').eq('id', String(actor_user_id)).maybeSingle() : { data: null })
+    : await supabase.from('users').select('id').eq('email', session!.user.email!).single()
 
   const now = new Date().toISOString()
 

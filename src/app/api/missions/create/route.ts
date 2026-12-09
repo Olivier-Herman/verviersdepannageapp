@@ -9,17 +9,18 @@ import { createOdooDossierForMission } from '@/lib/missions/odoo-dossier'
 import { withOdooActor }      from '@/lib/odoo'
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Appel interne (portail huissier, Olivier 09/12/2026) : même création que le Dispatch, au nom de l'utilisateur
+  // porté par le portail (actor_user_id). Seul le serveur connaît le secret.
+  const isInternal = !!process.env.NEXTAUTH_SECRET && req.headers.get('x-internal-secret') === process.env.NEXTAUTH_SECRET
+  const session = isInternal ? null : await getServerSession(authOptions)
+  if (!isInternal && !session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json()
   const supabase = createAdminClient()
 
-  const { data: actor } = await supabase
-    .from('users')
-    .select('id, name')
-    .eq('email', session.user.email!)
-    .single()
+  const { data: actor } = isInternal
+    ? (body.actor_user_id ? await supabase.from('users').select('id, name').eq('id', String(body.actor_user_id)).maybeSingle() : { data: null })
+    : await supabase.from('users').select('id, name').eq('email', session!.user.email!).single()
 
   const now = new Date().toISOString()
 
