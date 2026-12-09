@@ -58,9 +58,10 @@ export async function POST(req: Request) {
   let realTimes: RealTimes | null = null
   const vdsoftMissionId = body.vdsoftMissionId ? String(body.vdsoftMissionId) : null
   if (vdsoftMissionId) {
+    // + arrivée vue par le GPS (Olivier 09/12/2026 : l'heure d'arrivée envoyée à Allianz doit être exacte).
     const { createAdminClient } = await import('@/lib/supabase')
-    const { data: m } = await createAdminClient().from('incoming_missions').select('on_way_at, on_site_at, completed_at, parked_at').eq('id', vdsoftMissionId).maybeSingle()
-    if (m) realTimes = m as RealTimes
+    const { lirePointagesCloture } = await import('@/lib/allianz/heures-reelles')
+    realTimes = await lirePointagesCloture(createAdminClient(), vdsoftMissionId)
   }
 
   const result = await closeAllianzAssignment({
@@ -105,8 +106,8 @@ export async function POST(req: Request) {
       try { await releaseParcAndShift(sb, vdsoftMissionId) } catch { /* hors parc : ok */ }
       await sb.from('mission_logs').insert({
         mission_id: vdsoftMissionId, actor_id: userId, action: 'invoiced',
-        notes: 'Auto-facturation (clôture Allianz Hexalite)',
-        metadata: { method: 'auto', allianz: true, assignmentId, heures: result.steps.find(st => st.step === 'heures')?.detail || null },
+        notes: `Auto-facturation (clôture Allianz Hexalite)${result.heures ? ` — heures envoyées : ${result.heures.detail}` : ''}`,
+        metadata: { method: 'auto', allianz: true, assignmentId, heures: result.heures?.detail || null, heures_origines: result.heures?.origines || null, heures_alertes: result.heures?.alertes || [] },
       }).then(() => {}, () => {})
       ;(result as any).vdsoft_autofactured = true
     } catch (e: any) {

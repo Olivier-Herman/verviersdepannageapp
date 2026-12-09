@@ -325,7 +325,10 @@ export default function AFacturerClient({ initial, autoById, comexById = {}, isS
       const km = await fetch(`/api/missions/${d.root_id}/km?calcul=oui`).then(r => r.json()).then(j => typeof j.total_km === 'number' ? j.total_km : null).catch(() => null)
       const mt = String(row.vdsoft.mission_type || '').toLowerCase()
       const isTow = !/depannage|dsp|reparation|trajet_vide|dpr/.test(mt)
-      if (!window.confirm(`Clôturer ${d.ref} · ${d.vehicle.plate || ''} dans Allianz (Hexalite) ?\n\nMission ${row.assignmentNumber} · ${km != null ? km + ' km' : 'km inconnus'} · ${isTow ? 'remorquage' : mt}. Action réelle et irréversible ; la facture suit automatiquement.`)) return
+      // Heures envoyées à Allianz + leur origine + alertes, lues avant de confirmer (Olivier 09/12/2026).
+      const h = await fetch(`/api/facturation/allianz/heures?missionId=${encodeURIComponent(d.root_id)}&receivedIso=${encodeURIComponent(row.dispatchTime || row.vdsoft.received_at || '')}`, { cache: 'no-store' }).then(r => r.json()).catch(() => null)
+      const heures = h?.ok ? `\n\nHeures envoyées : ${String(h.detail).split(' — ')[0]}${(h.alertes || []).length ? `\n\n⚠ À VÉRIFIER :\n• ${h.alertes.join('\n• ')}` : ''}` : '\n\n⚠ Heures non lues : elles seront calculées à l’envoi.'
+      if (!window.confirm(`Clôturer ${d.ref} · ${d.vehicle.plate || ''} dans Allianz (Hexalite) ?\n\nMission ${row.assignmentNumber} · ${km != null ? km + ' km' : 'km inconnus'} · ${isTow ? 'remorquage' : mt}.${heures}\n\nAction réelle et irréversible ; la facture suit automatiquement.`)) return
       const body: any = {
         assignmentId: row.assignmentId, caseId: row.caseId, missionType: row.vdsoft.mission_type,
         receivedIso: row.dispatchTime || row.vdsoft.received_at,

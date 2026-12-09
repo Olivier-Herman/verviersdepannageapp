@@ -224,36 +224,96 @@ function brusselsIso(d: Date): string {
 
 export interface ClosureTimes { start: string; arrival: string; end: string }
 
-// ─── Heures réelles du chauffeur (Olivier 08/09/2026) ────────────────────
+// ─── Heures réelles du chauffeur (Olivier 08/09/2026, revu le 09/12/2026) ───
 // « Au lieu d'inventer des heures pour respecter les règles d'Allianz, on pointe
-// les heures réelles du chauffeur. » Pointages VD Soft (stockés en UTC) :
-//   début = on_way_at (en route) · arrivée = on_site_at (sur place)
-//   fin   = completed_at (terminé) ou parked_at (mise en parc)
-// Rendus en heure de Bruxelles avec l'offset réel (+01:00 / +02:00). Un pointage
-// manquant est comblé à partir des voisins (jamais réordonné : début ≤ arrivée ≤ fin).
-export interface RealTimes { on_way_at?: string | null; on_site_at?: string | null; completed_at?: string | null; parked_at?: string | null }
+// les heures réelles du chauffeur. » Allianz (mail du 08/12/2026) suit l'heure
+// d'ARRIVÉE de près : ses clients (Ford…) la consultent. Règles :
+//   départ  = on_way_at (en route) ;
+//   arrivée = la PREMIÈRE des deux : position GPS à moins de 200 m du lieu
+//             (gps_on_site_at, positions envoyées toutes les 30 s pendant la mission)
+//             ou pointage « sur place » (on_site_at) ;
+//   fin     = la PREMIÈRE des deux : mise en parc (parked_at) ou « terminé » (completed_at).
+// L'arrivée n'est JAMAIS déplacée : un départ pointé après l'arrivée est recalculé.
+// Un pointage manquant est complété ; chaque heure porte son origine, et ce qui est
+// douteux remonte en alerte (affichée au bureau avant la clôture).
+// Rendus en heure de Bruxelles avec l'offset réel (+01:00 / +02:00).
+export interface RealTimes {
+  on_way_at?: string | null; on_site_at?: string | null; completed_at?: string | null; parked_at?: string | null
+  gps_on_site_at?: string | null
+}
+export type OrigineHeure = 'pointage' | 'gps' | 'calculee' | 'generee'
+export interface ClosureTimesResolved {
+  times:    ClosureTimes
+  source:   'pointages' | 'mixte' | 'generees'
+  origines: { start: OrigineHeure; arrival: OrigineHeure; end: OrigineHeure }
+  alertes:  string[]
+  detail:   string
+}
 
-export function resolveClosureTimes(receivedIso: string, real?: RealTimes | null, rand: () => number = Math.random): { times: ClosureTimes; source: 'pointages' | 'mixte' | 'generees'; detail: string } {
+const LIBELLE_ORIGINE: Record<OrigineHeure, string> = { pointage: 'pointé', gps: 'GPS', calculee: 'calculé', generee: 'inventé' }
+const hmBxl = (d: Date) => d.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })
+
+export function resolveClosureTimes(receivedIso: string, real?: RealTimes | null, rand: () => number = Math.random): ClosureTimesResolved {
   const toDate = (v?: string | null) => { if (!v) return null; const d = new Date(v); return isFinite(d.getTime()) ? d : null }
-  let start   = toDate(real?.on_way_at)
-  let arrival = toDate(real?.on_site_at)
-  let end     = toDate(real?.completed_at) || toDate(real?.parked_at)
-  const have = [start, arrival, end].filter(Boolean).length
-  if (have === 0) {
-    const t = generateClosureTimes(receivedIso, rand)
-    return { times: t, source: 'generees', detail: 'aucun pointage chauffeur : heures générées depuis la réception' }
-  }
   const M = 60_000
-  const missing: string[] = []
-  if (!start)   { missing.push('en route');  start   = arrival ? new Date(arrival.getTime() - 20 * M) : new Date(end!.getTime() - 35 * M) }
-  if (!arrival) { missing.push('sur place'); arrival = end ? new Date(Math.max(start.getTime() + M, end.getTime() - 15 * M)) : new Date(start.getTime() + 20 * M) }
-  if (!end)     { missing.push('fin');       end     = new Date(arrival.getTime() + 15 * M) }
-  // Ordre chronologique garanti (un pointage hors ordre = corrigé à la minute suivante).
-  if (arrival.getTime() < start.getTime()) arrival = new Date(start.getTime() + M)
-  if (end.getTime() < arrival.getTime())   end     = new Date(arrival.getTime() + M)
-  const hm = (d: Date) => d.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })
-  const detail = `pointages chauffeur (Europe/Brussels) : en route ${hm(start)} · sur place ${hm(arrival)} · fin ${hm(end)}` + (missing.length ? ` — ${missing.join(', ')} non pointé, complété` : '')
-  return { times: { start: brusselsIso(start), arrival: brusselsIso(arrival), end: brusselsIso(end) }, source: missing.length ? 'mixte' : 'pointages', detail }
+  const alertes: string[] = []
+  const recu    = toDate(receivedIso)
+  const enRoute = toDate(real?.on_way_at)
+  const pointe  = toDate(real?.on_site_at)
+  const gps     = toDate(real?.gps_on_site_at)
+  const fins    = [toDate(real?.parked_at), toDate(real?.completed_at)].filter((d): d is Date => !!d)
+
+  if (!enRoute && !pointe && !gps && !fins.length) {
+    const t = generateClosureTimes(receivedIso, rand)
+    const alerte = 'aucun pointage du chauffeur ni position GPS : heures inventées depuis la réception'
+    const f = (iso: string) => hmBxl(new Date(iso))
+    return {
+      times: t, source: 'generees', origines: { start: 'generee', arrival: 'generee', end: 'generee' }, alertes: [alerte],
+      detail: `en route ${f(t.start)} · sur place ${f(t.arrival)} · fin ${f(t.end)} (inventées) — ⚠ ${alerte}`,
+    }
+  }
+
+  // 1. Arrivée : la première entre le GPS et le pointage.
+  let arrival: Date | null = null
+  let oArr: OrigineHeure = 'calculee'
+  if (gps && (!pointe || gps.getTime() < pointe.getTime())) {
+    arrival = gps; oArr = 'gps'
+    if (pointe) { const ecart = Math.round((pointe.getTime() - gps.getTime()) / M); if (ecart > 5) alertes.push(`« sur place » pointé ${ecart} min après l’arrivée vue par le GPS : heure GPS envoyée`) }
+  } else if (pointe) { arrival = pointe; oArr = 'pointage' }
+
+  // 2. Fin : la première entre la mise en parc et « terminé », jamais avant l'arrivée.
+  let end: Date | null = null
+  let oEnd: OrigineHeure = 'calculee'
+  const finsApres = arrival ? fins.filter(d => d.getTime() >= arrival!.getTime()) : fins
+  if (finsApres.length) { end = new Date(Math.min(...finsApres.map(d => d.getTime()))); oEnd = 'pointage' }
+
+  // 3. Départ : le pointage « en route » s'il précède l'arrivée.
+  let start: Date | null = null
+  let oStart: OrigineHeure = 'calculee'
+  if (enRoute && (!arrival || enRoute.getTime() <= arrival.getTime())) { start = enRoute; oStart = 'pointage' }
+  else if (enRoute && arrival) { const n = Math.round((enRoute.getTime() - arrival.getTime()) / M); alertes.push(`« en route » pointé ${n ? `${n} min` : 'juste'} après l’arrivée : départ recalculé`) }
+
+  // 4. Compléter ce qui manque, sans jamais toucher une heure réelle.
+  if (!arrival) {
+    arrival = start && end ? new Date(Math.max(start.getTime() + M, end.getTime() - 15 * M))
+      : start ? new Date(start.getTime() + 20 * M)
+      : new Date(end!.getTime() - 15 * M)
+    alertes.push('« sur place » non pointé et pas de position GPS : arrivée calculée')
+  }
+  if (!start) {
+    let s = arrival.getTime() - 20 * M
+    if (recu && s < recu.getTime() + M) s = Math.min(arrival.getTime(), recu.getTime() + M)
+    start = new Date(s)
+  }
+  if (!end) end = new Date(arrival.getTime() + 15 * M)
+  if (oStart === 'pointage' && oArr === 'pointage' && arrival.getTime() - start.getTime() < 2 * M)
+    alertes.push('« en route » et « sur place » pointés à moins de 2 min d’écart : le chauffeur a sans doute tout pointé en arrivant')
+
+  const origines = { start: oStart, arrival: oArr, end: oEnd }
+  const reelles = Object.values(origines).every(o => o === 'pointage' || o === 'gps')
+  const detail = `en route ${hmBxl(start)} (${LIBELLE_ORIGINE[oStart]}) · sur place ${hmBxl(arrival)} (${LIBELLE_ORIGINE[oArr]}) · fin ${hmBxl(end)} (${LIBELLE_ORIGINE[oEnd]})`
+    + (alertes.length ? ` — ⚠ ${alertes.join(' ; ')}` : '')
+  return { times: { start: brusselsIso(start), arrival: brusselsIso(arrival), end: brusselsIso(end) }, source: reelles ? 'pointages' : 'mixte', origines, alertes, detail }
 }
 
 export function generateClosureTimes(receivedIso: string, rand: () => number = Math.random): ClosureTimes {
@@ -349,6 +409,7 @@ export interface CloseResult {
   ok:        boolean
   dryRun:    boolean
   steps:     Array<{ step: string; ok: boolean; detail?: string }>
+  heures?:   ClosureTimesResolved  // heures envoyées, leur origine et les alertes (Olivier 09/12/2026)
   payload?:  any       // le body expertreports (construit)
   tariffs?:  any[]     // les lignes renvoyées par Allianz
   error?:    string
@@ -412,7 +473,7 @@ export async function closeAllianzAssignment(input: CloseInput): Promise<CloseRe
     }
   }
   if (distanceKm == null || !Number.isFinite(distanceKm)) {
-    return { ok: false, dryRun, steps, error: 'Distance introuvable (ni VD Soft ni TowSoft)' }
+    return { heures: resolved, ok: false, dryRun, steps, error: 'Distance introuvable (ni VD Soft ni TowSoft)' }
   }
 
   // Géocodage de la destination (remorquage T uniquement) — Allianz exige des
@@ -428,7 +489,7 @@ export async function closeAllianzAssignment(input: CloseInput): Promise<CloseRe
   }
   // Garde-fou STRICT : remorquage (T) sans destination géocodée => on bloque.
   if (!dryRun && input.providedService === 'T' && !destGeo) {
-    return { ok: false, dryRun, steps, error: 'Destination du remorquage non géocodée — soumission bloquée (évite les montants à 0).' }
+    return { heures: resolved, ok: false, dryRun, steps, error: 'Destination du remorquage non géocodée — soumission bloquée (évite les montants à 0).' }
   }
 
   try {
@@ -447,7 +508,7 @@ export async function closeAllianzAssignment(input: CloseInput): Promise<CloseRe
     // Grille tarifaire Allianz (source_tariffs) → montants calculés.
     const rates = await loadAllianzRates()
     if (!rates) {
-      return { ok: false, dryRun, steps, error: 'Tarif Allianz non configuré (source_tariffs source=mondial). À ajouter dans /admin/tarifs.' }
+      return { heures: resolved, ok: false, dryRun, steps, error: 'Tarif Allianz non configuré (source_tariffs source=mondial). À ajouter dans /admin/tarifs.' }
     }
 
     // Distance déclarée = arrondi sup + 2 (règle Olivier). Sert au supplément distance.
@@ -504,17 +565,17 @@ export async function closeAllianzAssignment(input: CloseInput): Promise<CloseRe
     ;(payload as any)._totalHt = round2(finalTotal)   // info UI (retiré avant POST)
 
     if (dryRun) {
-      return { ok: true, dryRun: true, steps, payload, tariffs }
+      return { heures: resolved, ok: true, dryRun: true, steps, payload, tariffs }
     }
 
     // Garde-fou : ligne non calculable (Siabis…) => clôture manuelle.
     if (nonComputable.length) {
       steps.push({ step: 'montants', ok: false, detail: `non calculable : ${nonComputable.join(', ')}` })
-      return { ok: false, dryRun: false, steps, payload, tariffs, error: `Ligne tarifaire spéciale non automatisable (${nonComputable.join(', ')}) — à clôturer manuellement dans Allianz.` }
+      return { heures: resolved, ok: false, dryRun: false, steps, payload, tariffs, error: `Ligne tarifaire spéciale non automatisable (${nonComputable.join(', ')}) — à clôturer manuellement dans Allianz.` }
     }
     if (finalTotal <= 0) {
       steps.push({ step: 'montants', ok: false, detail: 'total à 0' })
-      return { ok: false, dryRun: false, steps, payload, tariffs, error: 'Montant total à 0 — soumission bloquée (vérifier la grille source_tariffs mondial).' }
+      return { heures: resolved, ok: false, dryRun: false, steps, payload, tariffs, error: 'Montant total à 0 — soumission bloquée (vérifier la grille source_tariffs mondial).' }
     }
     steps.push({ step: 'montants', ok: true, detail: `${round2(finalTotal)} € HT` })
     delete (payload as any)._totalHt
@@ -527,12 +588,12 @@ export async function closeAllianzAssignment(input: CloseInput): Promise<CloseRe
     const txt = (await res.text().catch(() => '')).slice(0, 400)
     if (!res.ok) {
       steps.push({ step: 'soumission', ok: false, detail: `HTTP ${res.status}: ${txt}` })
-      return { ok: false, dryRun: false, steps, payload, tariffs, error: `Soumission KO HTTP ${res.status}` }
+      return { heures: resolved, ok: false, dryRun: false, steps, payload, tariffs, error: `Soumission KO HTTP ${res.status}` }
     }
     steps.push({ step: 'soumission', ok: true, detail: `HTTP ${res.status}` })
-    return { ok: true, dryRun: false, steps, payload, tariffs }
+    return { heures: resolved, ok: true, dryRun: false, steps, payload, tariffs }
   } catch (e: any) {
     steps.push({ step: 'erreur', ok: false, detail: e.message })
-    return { ok: false, dryRun, steps, error: e.message }
+    return { heures: resolved, ok: false, dryRun, steps, error: e.message }
   }
 }

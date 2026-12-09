@@ -268,7 +268,12 @@ export default function AllianzClotureClient({ userRole, userName, userEmail, us
                         {busyId === row.assignmentId + ':dry' ? '⏳…' : '🧪 Tester'}
                       </button>
                       <button
-                        onClick={() => { if (confirm(`Clôturer la mission Allianz #${row.assignmentNumber} (${row.plate || '?'}) ?\nAffectation manuelle + soumission du résultat sur la plateforme Allianz.`)) runClose(row, false) }}
+                        onClick={async () => {
+                          // Heures envoyées + origine + alertes, lues avant de confirmer (Olivier 09/12/2026).
+                          const h = row.vdsoft ? await fetch(`/api/facturation/allianz/heures?missionId=${encodeURIComponent(row.vdsoft.id)}&receivedIso=${encodeURIComponent(row.dispatchTime || row.vdsoft.received_at || '')}`, { cache: 'no-store' }).then(r => r.json()).catch(() => null) : null
+                          const heures = h?.ok ? `\n\nHeures envoyées : ${String(h.detail).split(' — ')[0]}${(h.alertes || []).length ? `\n\n⚠ À VÉRIFIER :\n• ${h.alertes.join('\n• ')}` : ''}` : ''
+                          if (confirm(`Clôturer la mission Allianz #${row.assignmentNumber} (${row.plate || '?'}) ?\nAffectation manuelle + soumission du résultat sur la plateforme Allianz.${heures}`)) runClose(row, false)
+                        }}
                         disabled={!!busyId || (!row.vdsoft && !row.towsoft)}
                         className="px-3 py-1.5 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold disabled:opacity-50">
                         {busyId === row.assignmentId + ':real' ? '⏳…' : 'Clôturer'}
