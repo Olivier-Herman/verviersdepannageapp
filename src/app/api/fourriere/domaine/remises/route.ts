@@ -8,6 +8,7 @@
 // Le déplacement en zone Domaine passe par l'API de changement de zone, appelée par l'écran (un appel par véhicule).
 // Superadmin (comme l'écran Domaine).
 
+import { remisesARattacher } from '@/lib/domaine/remises-a-rattacher'
 import { NextResponse }      from 'next/server'
 import { getServerSession }  from 'next-auth'
 import { authOptions }       from '@/lib/auth'
@@ -29,17 +30,14 @@ export async function GET() {
   if (!(await superadmin())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const sb = createAdminClient()
   const zone = (await getBusinessText('domaine_zone_parc').catch(() => 'I')) || 'I'
-  const { data: lignes, error } = await sb.from('domaine_dates_in')
-    .select('id, received_at, remise_date, brand, model, vin, vin_tail, pv_remise_name, outcome')
-    .is('matched_mission_id', null).in('outcome', ['no_match', 'ambiguous'])
-    .order('remise_date', { ascending: false }).limit(200)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  let lignesUtiles: any[]
+  try { lignesUtiles = await remisesARattacher(sb) } catch (e: any) { return NextResponse.json({ error: e.message }, { status: 500 }) }
   // Fiches au parc sans date de remise : base des propositions.
   const { data: parc } = await sb.from('incoming_missions')
     .select('id, mission_number, vehicle_plate, vehicle_brand, vehicle_model, vehicle_vin, parc_zone_key, parked_at, source')
     .in('status', PARC).eq('dossier_leg', false).is('domaine_remise_date', null).limit(2000)
   const n = (s: any) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-  const aRattacher = (lignes || []).map((l: any) => {
+  const aRattacher = lignesUtiles.map((l: any) => {
     const tail = n(l.vin_tail || String(l.vin || '').slice(-5))
     const marque = n(l.brand)
     const cands = (parc || []).map((m: any) => {

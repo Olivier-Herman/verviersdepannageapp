@@ -6,6 +6,7 @@
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+import { remisesARattacher } from '@/lib/domaine/remises-a-rattacher'
 import { getServerSession } from 'next-auth'
 import { authOptions }      from '@/lib/auth'
 import { redirect }         from 'next/navigation'
@@ -27,7 +28,7 @@ export default async function FourriereDomainePage() {
     const sb = createAdminClient()
     const zone = (await getBusinessText('domaine_zone_parc').catch(() => 'I')) || 'I'
     const [{ count: aRattacher }, { data: hz }, { data: av }] = await Promise.all([
-      sb.from('domaine_dates_in').select('id', { count: 'exact', head: true }).is('matched_mission_id', null).in('outcome', ['no_match', 'ambiguous']),
+      remisesARattacher(sb).then(l => ({ count: l.length })).catch(() => ({ count: 0 })),
       sb.from('incoming_missions').select('parc_zone_key').in('status', ['parked', 'unlocated', 'awaiting_payment']).eq('dossier_leg', false).not('domaine_remise_date', 'is', null).is('domaine_vente_date', null),
       sb.from('domaine_ventes_epaves').select('vente_date').is('sortie_reelle_date', null).not('vente_date', 'is', null),
     ])
