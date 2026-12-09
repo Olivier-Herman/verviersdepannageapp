@@ -5,6 +5,7 @@
 // Même allure en clair (photo de jour) et en Vice (photo de nuit) : titres en caractères de jeu dans les deux modes.
 // Toutes les données sont réelles (src/lib/chauffeur/tableau.ts). Préversion chauffeur_v2.
 import Link from 'next/link'
+import MesAppelsPolice from '@/components/dispatch/MesAppelsPolice'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { endForMission, missionToLAState } from '@/lib/native/liveActivity'
@@ -143,6 +144,10 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
             </div>
           </div>
         </div>
+
+        {/* Appels police envoyés par le dispatch : manquaient sur ce tableau (Arthur, 09/12/2026 — l'appel
+            n'apparaissait nulle part s'il ratait la notification). Rien si la liste est vide. */}
+        <MesAppelsPolice />
 
         {d.liste.length ? (
           <div className="tbc-liste">
