@@ -432,6 +432,15 @@ export async function listVabMissions(session: SessionCookies): Promise<{ missio
     let missionNumber: string | null = null
     let scopeUsed = 'none'
 
+    // D'abord la CASE de la ligne qui ne contient que le n° de dossier. Le texte de la ligne colle le n° au type
+    // (« 8506835Panne ») : sans séparation, la recherche ci-dessous ne le voyait pas, passait au tableau entier et
+    // donnait à TOUTES les lignes le n° de la première (vu le 09/12/2026 : remorquages de 2EKA949 et 1YXQ564
+    // listés sous le dossier 8502082 ; la vérification « remorquage créé » se trompait).
+    cand.row.closest('tr').children('td').each((_i: number, td: any) => {
+      const t = $(td).text().replace(/\s+/g, ' ').trim()
+      if (!missionNumber && /^\d{6,10}$/.test(t) && t !== assignmentId) { missionNumber = t; scopeUsed = 'case-dossier' }
+    })
+
     const scopes: Array<{ name: string; el: any }> = [
       { name: 'closest-tr',    el: cand.row.closest('tr') },
       { name: 'closest-table', el: cand.row.closest('table') },
@@ -439,6 +448,7 @@ export async function listVabMissions(session: SessionCookies): Promise<{ missio
       { name: 'parent-3up',    el: cand.row.parent().parent().parent() },
     ]
     for (const scope of scopes) {
+      if (missionNumber) break
       if (!scope.el || scope.el.length === 0) continue
       const text = scope.el.text().replace(/\s+/g, ' ').trim()
       // Match un nombre 6-10 chiffres distinct de l'AssignmentId
