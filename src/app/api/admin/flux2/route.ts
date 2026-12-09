@@ -33,6 +33,8 @@ let PRIORITY: string[] = []   // tag « integration » du catalogue (ordre du ca
 //     flux : envoyé par le dispatch ou reclassé depuis une assistance, il suit
 //     le parcours chauffeur normal et passe donc par le flux 2 — avec
 //     l'encaissement avant clôture.
+// ⚠️ Même liste dans le déclencheur SQL flux2_cocher_nouvelle_assistance (migration 202612091930) : une nouvelle
+// source du catalogue y est cochée d'office pour tous les chauffeurs. Changer l'une, c'est changer l'autre.
 const POLICE_CALLS = ['police_mg', 'police_saisie', 'police_accident', 'police_avp', 'police_rodeo']
 const EXCLUDED = (k: string) =>
   k === 'allianz' || k === 'unknown' || k.startsWith('garage_') || POLICE_CALLS.includes(k)
