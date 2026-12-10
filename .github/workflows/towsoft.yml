@@ -1,8 +1,10 @@
 name: TowSoft Mission Creator
 
+# DÉSACTIVÉ le 10/12/2026 (Olivier : « désactive les workflows TowSoft » — TowSoft n'est plus utilisé depuis le
+# 08/12/2026, interrupteur towsoft_create coupé). Plus aucun déclenchement par l'app ; lancement manuel seulement.
+# Pour réactiver : remettre `repository_dispatch: types: [create-towsoft-mission]`.
 on:
-  repository_dispatch:
-    types: [create-towsoft-mission]
+  workflow_dispatch:
 
 jobs:
   create-mission:
