@@ -118,7 +118,9 @@ export default function Flux2GridClient() {
         ou des assurances sans intégration.<br />
         Les <b>appels police</b> (saisie, mal garée, accident, AVP, rodéo, Siabis) n'y figurent
         pas : ils gardent leur module et leurs écrans dédiés.<br />
-        Les superadmins voient toujours le flux 2, sans être cochés — pour pouvoir vérifier.
+        Les superadmins voient toujours le flux 2, sans être cochés — pour pouvoir vérifier.<br />
+        Un <b>nouveau chauffeur</b> reçoit d'office les mêmes cases que tous les autres chauffeurs,
+        dès que son compte est activé. Ses cases se modifient ensuite ici comme les autres.<br />
         Une modification s'applique en moins d'une minute, sans redéploiement.
       </p>
     </div>
