@@ -53,7 +53,7 @@ export default async function MissionListPage() {
 
   const { data: missions } = await supabase
     .from('incoming_missions')
-    .select('id, mission_number, external_id, dossier_number, source, mission_type, incident_type, incident_description, parent_mission_id, status, client_name, vehicle_plate, vehicle_brand, vehicle_model, incident_address, incident_city, received_at, assigned_at, completed_at, parked_at, awaiting_payment, amount_to_collect, payment_amount, paused_at, pause_until')
+    .select('id, mission_number, external_id, dossier_number, source, mission_type, incident_type, incident_description, parent_mission_id, status, client_name, vehicle_plate, vehicle_brand, vehicle_model, incident_address, incident_city, incident_lat, incident_lng, destination_lat, destination_lng, received_at, assigned_at, completed_at, parked_at, awaiting_payment, amount_to_collect, payment_amount, paused_at, pause_until')
     .eq('assigned_to', user.id)
     // Olivier 2026-06-17 : une mission 'parked' est en parc (fourrière) → elle
     // sort de la liste active du chauffeur. On garde le cas awaiting_payment
@@ -70,6 +70,8 @@ export default async function MissionListPage() {
     .limit(20)
 
   const active    = missions || []
+  // Repère 🪪 « hors du rayon de 100 km » (carte tachygraphe), comme au Dispatch (Olivier 10/12/2026).
+  await (await import('@/lib/dispatch/rayon-tachygraphe')).marquerHorsRayon(supabase, active as any[])
   const { count: pausedCount } = await supabase.from('incoming_missions').select('id', { count: 'exact', head: true })
     .not('pause_released_at', 'is', null).is('assigned_to', null).eq('status', 'dispatching')
   // Cartes iPhone à fermer : missions de ce chauffeur terminées ou annulées ces 2 derniers jours.

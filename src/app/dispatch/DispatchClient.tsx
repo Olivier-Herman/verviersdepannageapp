@@ -2,7 +2,6 @@
 // src/app/dispatch/DispatchClient.tsx
 // P6 — toggle liste/carte + panel statut chauffeurs + cartes colorées par urgence
 
-import { libelleHorsRayon } from '@/lib/dispatch/rayon-tachygraphe'
 import { AppelPoliceBouton, AppelsPoliceEnCours } from '@/components/dispatch/AppelPolice'
 import RaisonForcage from '@/components/missions/RaisonForcage'
 import { pollWhenVisible } from '@/lib/client/poll'
@@ -215,7 +214,7 @@ function MobileRow({ m, activeTab, drivers, driverStatuses, sources, onRefresh, 
         )}
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <span className="text-ink font-bold font-mono text-sm">{m.mission_number != null ? `#${m.mission_number}` : (m.dossier_number || m.external_id)}</span>
-          <span className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-extrabold text-white tracking-wide ${kindCls}`} title={typeLbl}>{kind}</span>{(m as any).hors_rayon_km ? <span title={libelleHorsRayon((m as any).hors_rayon_km)} aria-label={libelleHorsRayon((m as any).hors_rayon_km)} className="ml-1 text-[12px] leading-none opacity-60 cursor-help">🪪</span> : null}
+          <span className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-extrabold text-white tracking-wide ${kindCls}`} title={typeLbl}>{kind}</span>{(m as any).hors_rayon_km ? <span aria-hidden className="ml-1 text-[12px] leading-none opacity-60">🪪</span> : null}
           <span className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold text-white ${srcInfo.color}`}>{srcInfo.label}</span>
           {m.transport_priorite != null && <span className={`px-1.5 py-0.5 rounded text-[10.5px] font-extrabold tracking-wide ${m.transport_priorite === 1 ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-900'}`}>TGR Priorité {m.transport_priorite}</span>}
           {m.source === 'touring' && (m.source_format === 'comex'
@@ -2008,7 +2007,7 @@ export default function DispatchClient({
                               {(m.dossier_number || (m.mission_number != null && m.external_id)) && <p className="text-ink-secondary font-mono text-[11px] truncate" title={m.dossier_number || m.external_id}>{m.dossier_number || m.external_id}</p>}
                               <p className="mt-0.5"><span className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold text-white ${srcInfo.color}`}>{srcInfo.label}</span>{m.source === 'touring' && <span className={`ml-1 px-1 py-0.5 rounded text-[10px] font-bold ${m.source_format === 'comex' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}>{m.source_format === 'comex' ? 'COMEX' : 'Mail'}</span>}</p>
                             </div>
-                            <div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-md text-[10.5px] font-extrabold text-white tracking-wide ${kindCls}`} title={typeLbl}>{kind}</span>{(m as any).hors_rayon_km ? <span title={libelleHorsRayon((m as any).hors_rayon_km)} aria-label={libelleHorsRayon((m as any).hors_rayon_km)} className="ml-1 text-[12px] leading-none opacity-60 cursor-help">🪪</span> : null}{activeTab === 'parked' && <RollableMini v={m.is_rollable} />}</div>
+                            <div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-md text-[10.5px] font-extrabold text-white tracking-wide ${kindCls}`} title={typeLbl}>{kind}</span>{(m as any).hors_rayon_km ? <span aria-hidden className="ml-1 text-[12px] leading-none opacity-60">🪪</span> : null}{activeTab === 'parked' && <RollableMini v={m.is_rollable} />}</div>
                             <div className="min-w-0"><p className="text-ink font-bold font-mono text-xs">{m.vehicle_plate || '—'}</p><p className="text-ink-secondary text-[11.5px] truncate">{[m.vehicle_brand, m.vehicle_model].filter(Boolean).join(' ') || '—'}</p></div>
                             <div className="min-w-0 text-xs">
                               <p className="text-ink font-medium break-words">{m.incident_address || '—'}{m.incident_city ? <span className="text-ink-muted"> · {m.incident_city}</span> : null}</p>

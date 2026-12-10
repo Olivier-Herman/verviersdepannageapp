@@ -9,7 +9,6 @@
 // autoroute). La fiche en volet arrive à l'étape 2 : en attendant, une mission
 // s'ouvre dans la fiche actuelle.
 
-import { libelleHorsRayon } from '@/lib/dispatch/rayon-tachygraphe'
 import RelAttentePaiement from '@/components/dispatch/RelAttentePaiement'
 import { AppelPoliceBouton, useAppelsPolice, etatAppel, AnnulerAppel, Gyrophare } from '@/components/dispatch/AppelPolice'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -335,7 +334,7 @@ const trajetCourt = (m: M) => [commune(m.incident_address, m.incident_city), m.d
 
 // Repère discret : mission hors du rayon de 100 km du dépôt → carte tachygraphe théoriquement obligatoire (Olivier 10/12/2026).
 const HorsRayon = ({ m }: { m: any }) => m?.hors_rayon_km
-  ? <span title={libelleHorsRayon(m.hors_rayon_km)} aria-label={libelleHorsRayon(m.hors_rayon_km)} className="text-[12px] leading-none opacity-60 whitespace-nowrap cursor-help">🪪</span>
+  ? <span aria-hidden className="text-[12px] leading-none opacity-60 whitespace-nowrap">🪪</span>
   : null
 
 // Carte de la file : juste de quoi reconnaître la mission et agir. Le détail est dans le volet de droite.

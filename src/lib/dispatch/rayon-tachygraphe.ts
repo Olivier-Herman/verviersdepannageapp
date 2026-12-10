@@ -40,5 +40,3 @@ export async function marquerHorsRayon<T extends Record<string, any>>(sb: any, m
   return missions
 }
 
-export const libelleHorsRayon = (k: number) =>
-  `À ${k} km du dépôt à vol d’oiseau, hors du rayon de ${RAYON_TACHYGRAPHE_KM} km : carte de conducteur (tachygraphe) théoriquement obligatoire`

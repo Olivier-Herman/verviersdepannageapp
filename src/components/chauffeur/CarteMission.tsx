@@ -30,6 +30,7 @@ export type MissionCarte = {
   incident_city: string | null
   paused_at: string | null
   pause_until: string | null
+  hors_rayon_km?: number
 }
 
 // Même lecture que la fiche (DriverClient : isREM / isRELMission).
@@ -96,6 +97,8 @@ export default function CarteMission({ m, source, couleur, instructions, message
             {verrou && <span aria-hidden className="w-2 h-2 rounded-full bg-critical animate-pulse" />}
             <T k={STATUT_CLE[m.status] || 'driver_list.st_other'} />
           </span>
+          {/* Hors du rayon de 100 km du dépôt : petit rappel de la carte tachygraphe, sans texte (Olivier 10/12/2026). */}
+          {m.hors_rayon_km ? <span aria-hidden className="mr-auto text-[15px] leading-none opacity-80">🪪</span> : null}
           <span className="text-ink-muted text-xs font-mono">{numero}</span>
         </div>
 
