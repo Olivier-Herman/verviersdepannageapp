@@ -82,6 +82,19 @@ export default function ChromeVice({ modules, badges, userName, onPalette, onEsp
   const initiale = (userName || '?').trim().charAt(0).toUpperCase()
   const onglets = courant?.m.visibleSections || []
 
+  // Hauteur de la barre du bas publiée comme MobileTabBar : globals.css (.vd-tabbar) remonte d'autant toute barre
+  // d'action fixée en bas (« Créer le lot » des paiements était caché dessous — Olivier 10/12/2026).
+  const barreRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const el = barreRef.current
+    if (!el) return
+    const root = document.documentElement
+    const apply = () => { root.style.setProperty('--vd-tabbar-h', `${el.getBoundingClientRect().height}px`); root.classList.add('vd-tabbar') }
+    apply()
+    const ro = new ResizeObserver(apply); ro.observe(el)
+    return () => { ro.disconnect(); root.classList.remove('vd-tabbar'); root.style.removeProperty('--vd-tabbar-h') }
+  }, [])
+
   return (
     <>
       <header className="sticky top-0 z-30 bg-surface backdrop-blur border-b safe-top">
@@ -151,7 +164,7 @@ export default function ChromeVice({ modules, badges, userName, onPalette, onEsp
       </header>
 
       {/* Barre du bas (téléphone). */}
-      <nav aria-label="Raccourcis" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface backdrop-blur border-t grid grid-flow-col auto-cols-fr pb-[env(safe-area-inset-bottom)]">
+      <nav ref={barreRef} aria-label="Raccourcis" className="vd-tabbar-el lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface backdrop-blur border-t grid grid-flow-col auto-cols-fr pb-[env(safe-area-inset-bottom)]">
         {[
           { k: 'accueil', i: '🏠', l: 'Accueil', href: '/dashboard', actif: path === '/dashboard' },
           { k: 'operations', i: '📡', l: 'Dispatch', href: espaces.find(m => m.key === 'operations') ? lien(espaces.find(m => m.key === 'operations')!) : null, actif: courant?.m.key === 'operations' },
