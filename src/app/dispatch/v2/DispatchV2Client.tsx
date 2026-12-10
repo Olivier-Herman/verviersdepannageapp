@@ -9,6 +9,7 @@
 // autoroute). La fiche en volet arrive à l'étape 2 : en attendant, une mission
 // s'ouvre dans la fiche actuelle.
 
+import { libelleHorsRayon } from '@/lib/dispatch/rayon-tachygraphe'
 import RelAttentePaiement from '@/components/dispatch/RelAttentePaiement'
 import { AppelPoliceBouton, useAppelsPolice, etatAppel, AnnulerAppel, Gyrophare } from '@/components/dispatch/AppelPolice'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -332,6 +333,11 @@ const commune = (adr?: string | null, ville?: string | null) => {
 }
 const trajetCourt = (m: M) => [commune(m.incident_address, m.incident_city), m.destination_name || m.destination_address ? commune(m.destination_name ? null : m.destination_address, null) || court(m.destination_name) : ''].filter(Boolean).join(' → ')
 
+// Repère discret : mission hors du rayon de 100 km du dépôt → carte tachygraphe théoriquement obligatoire (Olivier 10/12/2026).
+const HorsRayon = ({ m }: { m: any }) => m?.hors_rayon_km
+  ? <span title={libelleHorsRayon(m.hors_rayon_km)} aria-label={libelleHorsRayon(m.hors_rayon_km)} className="text-[12px] leading-none opacity-60 whitespace-nowrap cursor-help">🪪</span>
+  : null
+
 // Carte de la file : juste de quoi reconnaître la mission et agir. Le détail est dans le volet de droite.
 const Carte = ({ m, sources, occupe, sel, onSel, titre, delai, delaiCls, niveau, detail, children, glissable, dansVolet, motifs }: { m: M; sources: SourceDisplay[]; occupe: string | null; sel: boolean; onSel: (m: M) => void; titre: string; delai?: string; delaiCls?: string; niveau: 'r' | 'a' | 'b'; detail?: React.ReactNode; children?: React.ReactNode; glissable?: boolean; dansVolet?: boolean; motifs?: string[] }) => (
   <div role="button" tabIndex={0} onClick={() => onSel(m)} draggable={glissable} onDragStart={glissable ? e => { e.dataTransfer.setData('text/vd-mission', m.id); e.dataTransfer.effectAllowed = 'move' } : undefined} onKeyDown={e => { if (e.key === 'Enter') onSel(m) }}
@@ -342,7 +348,7 @@ const Carte = ({ m, sources, occupe, sel, onSel, titre, delai, delaiCls, niveau,
       {delai && <span className={`font-extrabold text-[13px] tabular-nums whitespace-nowrap ${delaiCls || ''}`}>{delai}</span>}
     </div>
     <div className="flex items-center gap-1.5 min-w-0">
-      <Source m={m} sources={sources} />{m.transport_priorite != null && <span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-extrabold whitespace-nowrap ${m.transport_priorite === 1 ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-900'}`}>TGR Priorité {m.transport_priorite}</span>}<span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span>{!(m.vehicle_plate && titre.includes(m.vehicle_plate)) && <Plaque m={m} />}
+      <Source m={m} sources={sources} />{m.transport_priorite != null && <span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-extrabold whitespace-nowrap ${m.transport_priorite === 1 ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-900'}`}>TGR Priorité {m.transport_priorite}</span>}<span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span><HorsRayon m={m} />{!(m.vehicle_plate && titre.includes(m.vehicle_plate)) && <Plaque m={m} />}
       {Array.isArray(m.warnings) && m.warnings.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11.5px] font-bold" title={m.warnings.join(', ')}>⚠ {m.warnings.length}</span>}
       <span className={`text-stone-600 text-[13px] truncate min-w-0 ${detail ? '' : 'lg:hidden'}`}>{detail ?? trajetCourt(m)}</span>
     </div>
@@ -797,7 +803,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                     <div key={m.id} role="button" tabIndex={0} onClick={() => choisir(m)} onKeyDown={ev => { if (ev.key === 'Enter') choisir(m) }} className={`cursor-pointer text-left rounded-xl border p-2.5 flex flex-col gap-1.5 min-w-0 ${alertesPar.has(m.id) ? 'border-amber-500 border-2 vd-clignote' : `border-stone-200 ${couleurType(m).fond}`}`}>
                       {(alertesPar.get(m.id) || []).map(a => <span key={a.type} className="text-[13px] font-extrabold text-amber-900">⚠ {motifAlerte(a)}</span>)}
                       <div className="flex items-center justify-between gap-2"><b className="text-stone-900 text-[14px]">{m.assigned_user?.name || 'Sans chauffeur'}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${e.cls}`}>{e.txt}</span></div>
-                      <div className="flex items-center gap-1.5 min-w-0"><Source m={m} sources={sources} /><span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span><Plaque m={m} /><span className="text-stone-600 text-[13px] truncate">{trajetCourt(m)}</span></div>
+                      <div className="flex items-center gap-1.5 min-w-0"><Source m={m} sources={sources} /><span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span><HorsRayon m={m} /><Plaque m={m} /><span className="text-stone-600 text-[13px] truncate">{trajetCourt(m)}</span></div>
                       {m.status === 'assigned' && m.assigned_at && <span className={`text-[12.5px] font-bold ${minutesDepuis(m.assigned_at, now) >= 10 ? 'text-red-800' : 'text-amber-800'}`}>pas encore acceptée · {duree(minutesDepuis(m.assigned_at, now))}</span>}
                       <LigneRelivraison m={m} onglet={filtre === 'parked'} />
                       <DetailTel m={m} />
@@ -826,7 +832,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                             {m.status === 'assigned' && m.assigned_at && <div className={`mt-1 text-[12.5px] font-bold tabular-nums ${minutesDepuis(m.assigned_at, now) >= 10 ? 'text-red-800' : 'text-amber-800'}`}>{duree(minutesDepuis(m.assigned_at, now))}</div>}
                             {m.intervention_date && new Date(m.intervention_date).getTime() > now && <div className="mt-1 text-[12.5px] text-stone-600">{new Date(m.intervention_date).toLocaleString('fr-BE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' })}</div>}
                           </td>
-                          <td className="px-2 py-2"><div className="flex gap-1.5 items-center flex-wrap"><Source m={m} sources={sources} /><span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span></div>
+                          <td className="px-2 py-2"><div className="flex gap-1.5 items-center flex-wrap"><Source m={m} sources={sources} /><span className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${couleurType(m).pastille}`} title={couleurType(m).nom}>{typeCourt(m)}</span><HorsRayon m={m} /></div>
                             <div className="mt-1 flex gap-1.5 items-center flex-wrap"><Plaque m={m} /><span className="text-stone-600">{vehicule(m)}</span></div></td>
                           <td className="px-2 py-2 text-stone-800 max-w-[420px]"><div className="truncate">{lieu(m) || '—'}</div>{destination(m) && <div className="text-stone-700 truncate" title={destination(m)}>→ {destination(m)}</div>}<LigneRelivraison m={m} onglet={filtre === 'parked'} />{panneUtile(m) && <div className="text-stone-500 text-[12.5px] line-clamp-1" title={m.incident_description}>{panneUtile(m)}</div>}</td>
                           <td className="px-2 py-2 text-stone-900">{filtre === 'parked'

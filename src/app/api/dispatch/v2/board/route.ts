@@ -34,7 +34,7 @@ export async function GET() {
       client_name, client_phone, assisted_name, assisted_phone,
       vehicle_plate, vehicle_brand, vehicle_model,
       incident_address, incident_city, incident_lat, incident_lng,
-      destination_name, destination_address, redelivery_address, redelivery_source,
+      destination_name, destination_address, destination_lat, destination_lng, redelivery_address, redelivery_source,
       received_at, intervention_date, status,
       assigned_to, assigned_at, accepted_at, on_way_at, on_site_at, loaded_at, delivering_at,
       accept_call_at, kaze_cancelled_after_accept, needs_siabis_decision,
@@ -60,6 +60,8 @@ export async function GET() {
   const { data: missions, error } = await q
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   const ms = (missions || []) as any[]
+  // Repère « hors du rayon de 100 km » : carte tachygraphe théoriquement obligatoire (Olivier 10/12/2026).
+  await (await import('@/lib/dispatch/rayon-tachygraphe')).marquerHorsRayon(sb, ms)
   const ids = ms.map(m => m.id)
 
   // Dérogations de paiement en attente, et la notification « adresse modifiée »

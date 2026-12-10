@@ -43,7 +43,7 @@ export async function GET(req: Request) {
       assisted_name, assisted_phone,
       vehicle_plate, vehicle_brand, vehicle_model,
       incident_address, incident_city, incident_country,
-      incident_lat, incident_lng,
+      incident_lat, incident_lng, destination_lat, destination_lng,
       destination_name, destination_address, redelivery_address, redelivery_source,
       parc_zone_key, parked_at,
       amount_guaranteed, incident_at, received_at, intervention_date, rdv_at,
@@ -454,5 +454,7 @@ export async function GET(req: Request) {
     console.warn('[missions/list] détection véhicule déjà en parc KO (non bloquant):', e?.message)
   }
 
+  // Repère « hors du rayon de 100 km » : carte tachygraphe théoriquement obligatoire (Olivier 10/12/2026).
+  await (await import('@/lib/dispatch/rayon-tachygraphe')).marquerHorsRayon(supabase, visibleMissions as any[])
   return NextResponse.json({ missions: visibleMissions, counters, relZoneCounts })
 }
