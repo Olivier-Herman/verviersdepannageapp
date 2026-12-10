@@ -176,6 +176,13 @@ export async function POST(req: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
+  // Position calculée dès la création quand le formulaire n'en donne pas (lien huissier, adresse tapée sans
+  // suggestion) : sans elle, tarif « à calculer » et pas de repère tachygraphe (Olivier 10/12/2026). Sûr ou rien.
+  if (!primaryIncident?.lat || (primaryDestination?.address && !primaryDestination?.lat)) {
+    try { const { ensureMissionCoords } = await import('@/lib/geocode/server'); await ensureMissionCoords(supabase, mission.id) }
+    catch (e: any) { console.warn('[MissionCreate] position non calculée', e?.message) }
+  }
+
   await supabase.from('mission_logs').insert({
     mission_id: mission.id,
     actor_id:   actor?.id || null,

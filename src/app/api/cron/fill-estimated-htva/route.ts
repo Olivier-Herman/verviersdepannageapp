@@ -22,6 +22,33 @@ async function handleGET(req: Request) {
   }
   const sb = createAdminClient()
 
+  // Rattrapage des positions (Olivier 10/12/2026 : « il faut que les coordonnées soient bien présentes, sinon ça fausse
+  // les calculs de tarif » — et le repère tachygraphe du Dispatch). Toute fiche active qui a une adresse mais pas de
+  // position, quel que soit le chemin de création (mail, PDF, police, lien huissier…) : même géocodeur sûr que la
+  // facturation (ensureMissionCoords). Une adresse introuvable n'est retentée qu'une fois par jour (quota).
+  const geocode = { tried: 0, placed: 0 }
+  try {
+    const { ensureMissionCoords } = await import('@/lib/geocode/server')
+    const depuis = new Date(Date.now() - 60 * 864e5).toISOString()
+    const { data: sansPos } = await sb.from('incoming_missions')
+      .select('id')
+      .in('status', ['new', 'dispatching', 'assigned', 'accepted', 'in_progress', 'delivering', 'parked', 'to_invoice'])
+      .eq('dossier_leg', false).is('archived_at', null).gte('created_at', depuis)
+      .or('and(incident_lat.is.null,incident_address.not.is.null),and(destination_lat.is.null,destination_address.not.is.null)')
+      .order('created_at', { ascending: false }).limit(40)
+    const ids = (sansPos || []).map((m: any) => m.id)
+    const { data: essais } = ids.length
+      ? await sb.from('mission_logs').select('mission_id').eq('action', 'geocode_tentative').in('mission_id', ids).gte('created_at', new Date(Date.now() - 864e5).toISOString())
+      : { data: [] as any[] }
+    const dejaEssaye = new Set((essais || []).map((e: any) => e.mission_id))
+    for (const m of (sansPos || []).filter((x: any) => !dejaEssaye.has(x.id)).slice(0, 10)) {
+      geocode.tried++
+      const r = await ensureMissionCoords(sb, m.id)
+      if (r.incident || r.destination) geocode.placed++
+      else await sb.from('mission_logs').insert({ mission_id: m.id, action: 'geocode_tentative', notes: 'Position introuvable pour l’adresse de la fiche (nouvel essai demain) : à préciser sur la fiche si elle reste sans position.' }).then(() => {}, () => {})
+    }
+  } catch (e: any) { console.error('[fill-estimated-htva] rattrapage des positions', e?.message) }
+
   // Missions clôturées, sans facture Odoo, sans CA figé → à calculer.
   const { data: missions } = await sb.from('incoming_missions')
     .select('*')   // les constructeurs de lignes lisent la fiche complète (forcés, Siabis, brouillons)
@@ -60,7 +87,7 @@ async function handleGET(req: Request) {
     if (htva > 0) computed++; else zero++
   }
 
-  return NextResponse.json({ ok: true, processed: (missions || []).length, computed, zero, skipped, deferred, more: (missions || []).length >= BATCH })
+  return NextResponse.json({ ok: true, geocode, processed: (missions || []).length, computed, zero, skipped, deferred, more: (missions || []).length >= BATCH })
 }
 
 
