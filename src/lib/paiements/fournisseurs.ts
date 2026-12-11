@@ -64,11 +64,16 @@ async function fournisseursDomicilies(C: number): Promise<Set<number>> {
   const depuis = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10)
   const [pay, banque]: any[][] = await Promise.all([
     odooRpcCompany(C, 'account.payment', 'search_read', [[['payment_type', '=', 'outbound'], '|', ['payment_method_line_id.name', 'ilike', 'domicil'], ['memo', 'ilike', 'domicil']]], { fields: ['partner_id'], limit: 5000 }),
-    odooRpcCompany(C, 'account.bank.statement.line', 'search_read', [[['amount', '<', 0], ['date', '>=', depuis], ['payment_ref', 'ilike', 'domiciliation'], ['partner_id', '!=', false]]], { fields: ['partner_id'], limit: 5000 }),
+    odooRpcCompany(C, 'account.bank.statement.line', 'search_read', [[['amount', '<', 0], ['date', '>=', depuis], ['payment_ref', 'ilike', 'domiciliation']]], { fields: ['partner_id', 'move_id'], limit: 5000 }),
   ])
+  // Le prélèvement peut porter un autre nom que le fournisseur de la facture qu'il solde (Circle K Belgium prélève les
+  // factures de Circle K Luxembourg, proposées au virement le 11/12/2026) : on prend aussi le fournisseur des lignes
+  // fournisseur de ces mêmes écritures de banque.
+  const moves = banque.map(r => r.move_id?.[0]).filter(Boolean)
+  const soldes: any[] = moves.length ? await odooRpcCompany(C, 'account.move.line', 'search_read', [[['move_id', 'in', moves], ['account_id.account_type', '=', 'liability_payable'], ['partner_id', '!=', false]]], { fields: ['partner_id'], limit: 10000 }) : []
   const { getBusinessList } = await import('@/lib/settings/business')
   const annules = new Set((await getBusinessList('paiements_mandat_annule_partner_ids').catch(() => [] as string[])).map(Number))
-  return new Set([...pay, ...banque].map(r => r.partner_id?.[0]).filter((id: number) => id && !annules.has(id)))
+  return new Set([...pay, ...banque, ...soldes].map(r => r.partner_id?.[0]).filter((id: number) => id && !annules.has(id)))
 }
 
 type Compte = { id: number; acc: string; ok: boolean }
