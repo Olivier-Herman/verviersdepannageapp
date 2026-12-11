@@ -65,6 +65,11 @@ async function handleGET(req: Request) {
     const { loginVab, listVabMissions, vabTaskTypes, estVehiculeRemplacementVab, vabDossierOuvert } = await import('@/lib/vab/scraper')
     const session = await loginVab()
     const { missions } = await listVabMissions(session)
+    // Demandes de remorquage pas encore visibles chez VAB juste après l'envoi : seconde vérification (10/12/2026).
+    try {
+      const { recontrolerRemorquagesVab } = await import('@/lib/cloture/transform/vab')
+      await recontrolerRemorquagesVab(missions as any[])
+    } catch (e: any) { console.warn('[cron vab-close-retry] recontrôle remorquages', e?.message) }
     const tous = (missions as any[])
       .map(m => String(m.detailHref || '').replace(/.*AssignmentId=/, '').trim())
       .filter(Boolean)

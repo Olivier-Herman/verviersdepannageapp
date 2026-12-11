@@ -291,10 +291,18 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
     if (!rues.some(r => r.v === m[1])) rues.push({ v: m[1], nom })
   }
   if (!rues.length) { steps.push(`aucune rue renvoyée par VAB pour ${commune.zip} ${commune.ville}`); return false }
-  const cible = plat(a.street)
-  const mots = cible.split(' ').filter(w => w.length > 2 && !['RUE', 'AVENUE', 'CHAUSSEE', 'PLACE', 'ROUTE', 'BOULEVARD', 'STRASSE', 'STR'].includes(w))
-  const rue = rues.find(r => plat(r.nom) === cible)
-    || rues.find(r => mots.length > 0 && mots.every(w => plat(r.nom).includes(w)))
+  // Abréviations courantes des adresses (« Rte de Waimes » chez nous, « ROUTE DE WAIMES » chez VAB : 1GQS300,
+  // 4 refus le 10/12/2026) : on compare les rues écrites en entier.
+  const ABREV: Record<string, string> = {
+    R: 'RUE', RTE: 'ROUTE', AV: 'AVENUE', AVE: 'AVENUE', BD: 'BOULEVARD', BLD: 'BOULEVARD', BOUL: 'BOULEVARD',
+    CH: 'CHAUSSEE', CHSS: 'CHAUSSEE', CHAUS: 'CHAUSSEE', PL: 'PLACE', SQ: 'SQUARE', IMP: 'IMPASSE', ALL: 'ALLEE',
+    STR: 'STRASSE', ST: 'SAINT', STE: 'SAINTE', STWG: 'STEENWEG', LN: 'LAAN',
+  }
+  const entier = (s: string) => plat(s).split(' ').map(w => ABREV[w] || w).join(' ')
+  const cible = entier(a.street)
+  const mots = cible.split(' ').filter(w => w.length > 2 && !['RUE', 'AVENUE', 'CHAUSSEE', 'PLACE', 'ROUTE', 'BOULEVARD', 'STRASSE', 'IMPASSE', 'ALLEE', 'SQUARE', 'STEENWEG', 'LAAN'].includes(w))
+  const rue = rues.find(r => entier(r.nom) === cible)
+    || rues.find(r => mots.length > 0 && mots.every(w => entier(r.nom).includes(w)))
   if (!rue) { steps.push(`rue introuvable dans la liste VAB : « ${a.street} » (${commune.zip} ${commune.ville})`); return false }
 
   // 3 — le reste du formulaire, puis « Créer ».

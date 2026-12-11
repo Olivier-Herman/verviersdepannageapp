@@ -829,6 +829,9 @@ export const sq: Dictionary = {
     depot_verviers:      '📍 Depoja Verviers',
     depot_labo:          '🔬 Zona Labo (Pepinster)',
     depot_cyclo:         '🛵 Rachid — ciklomotorë (zona S)',
+    depot_ecart_title:   'Cila depo saktësisht?',
+    depot_ecart_text:    'Pozicioni yt është te depoja e {proche}, por ke zgjedhur {choisi}. Ku e lë mjetin?',
+    depot_ecart_btn:     'Depoja {nom}',
   },
 
   key_loc: {
