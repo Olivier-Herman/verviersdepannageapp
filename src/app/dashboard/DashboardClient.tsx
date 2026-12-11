@@ -1,6 +1,7 @@
 'use client'
 
 import MesAppelsPolice from '@/components/dispatch/MesAppelsPolice'
+import { AlerteMesDocuments } from '@/components/documents/EtatDocuments'
 import { useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -77,6 +78,7 @@ export default function DashboardClient({
       <AmbientBackground>
         <div className="px-4 lg:px-8 py-5 lg:py-8 max-w-5xl mx-auto">
           <GardeBanner />
+          <AlerteMesDocuments />
           <MesAppelsPolice />
           {!enChauffeur && <NightSwitchCard />}
           <TalkieEntry />

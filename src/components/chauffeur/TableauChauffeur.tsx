@@ -6,6 +6,7 @@
 // Toutes les données sont réelles (src/lib/chauffeur/tableau.ts). Préversion chauffeur_v2.
 import Link from 'next/link'
 import MesAppelsPolice from '@/components/dispatch/MesAppelsPolice'
+import { AlerteMesDocuments } from '@/components/documents/EtatDocuments'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { endForMission, missionToLAState } from '@/lib/native/liveActivity'
@@ -147,6 +148,8 @@ export default function TableauChauffeur({ d, tuiles }: { d: Donnees; tuiles: Tu
 
         {/* Appels police envoyés par le dispatch : manquaient sur ce tableau (Arthur, 09/12/2026 — l'appel
             n'apparaissait nulle part s'il ratait la notification). Rien si la liste est vide. */}
+        {/* Documents périmés, absents ou bientôt échus (Olivier 11/12/2026) : alerte, jamais bloquante. */}
+        <AlerteMesDocuments />
         <MesAppelsPolice />
 
         {d.liste.length ? (

@@ -20,7 +20,7 @@ import { HighwaySiabisModal, shouldOfferSiabis } from '../HighwaySiabisModal'
 import { getSourceLabel, getSourceColor, getSourceColorHex, type SourceDisplay } from '@/lib/missions/source-display'
 import { pollWhenVisible } from '@/lib/client/poll'
 import FicheComplete from './FicheComplete'
-import { useEtatDocuments, PictoDocuments, BandeauDocuments } from '@/components/documents/EtatDocuments'
+import { useEtatDocuments, PictoDocuments, BandeauDocuments, AlerteDocumentsDispatch } from '@/components/documents/EtatDocuments'
 import './dispatch-vice.css'
 import dynamic from 'next/dynamic'
 const CarteDispatch = dynamic(() => import('./CarteDispatch'), { ssr: false, loading: () => <p className="text-stone-500 text-sm">Chargement de la carte…</p> })
@@ -746,6 +746,8 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
             {!board ? <p className="px-3 pb-3 text-stone-500">Chargement…</p> : <>
               {/* Rien d'épinglé (Olivier 12/11) : En commande et En attente en tête, puis Alertes ; toute la colonne défile d'un bloc. */}
               <div className="px-3 pb-3 flex flex-col gap-2 lg:overflow-y-auto min-h-0">
+                {/* Documents des chauffeurs pas en ordre ou bientôt échus (Olivier 11/12/2026) : en tête, comme une alerte. */}
+                <AlerteDocumentsDispatch noms={Object.fromEntries((drivers || []).map((d: any) => [d.id, d.name]))} />
                 <Section titre="En commande" sous="à valider" nb={board.cmd.length} vide="Rien à valider.">{board.cmd.map(carteCmd)}</Section>
                 <Section titre="En attente" sous="à affecter" nb={board.att.length} vide="Toutes les missions ont un chauffeur.">{board.att.map(carteAtt)}</Section>
                 <RelAttentePaiement items={(board.attente_paiement || []) as any} onDone={charger} />

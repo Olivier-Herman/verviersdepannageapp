@@ -36,12 +36,14 @@ export async function alertesEcheances(): Promise<{ alertes: number; erreurs: st
     if (jours <= 30 && jours >= 0 && !doc.alert_1m_sent) niveau = '1m'
     else if (jours <= 90 && jours > 30 && !doc.alert_3m_sent) niveau = '3m'
     else if (jours <= 180 && jours > 90 && !doc.alert_6m_sent) niveau = '6m'
+    // Carte de conducteur : pas avant 2 mois, on ne peut pas la recommander plus tôt (Olivier 11/12/2026).
+    if (doc.doc_type === 'driver_card' && jours > 60) niveau = null
     if (!niveau) continue
 
     const nom = doc.user?.name || 'Chauffeur'
     const libelle = LIBELLES[doc.doc_type] || doc.doc_type
     const date = exp.toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' })
-    const delai = { '6m': '6 mois', '3m': '3 mois', '1m': '1 mois' }[niveau]
+    const delai = doc.doc_type === 'driver_card' && niveau === '3m' ? '2 mois' : { '6m': '6 mois', '3m': '3 mois', '1m': '1 mois' }[niveau]
     const couleur = niveau === '1m' ? '#b91c1c' : niveau === '3m' ? '#c2410c' : '#a16207'
     const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1f2937">
       <h2 style="color:${couleur};margin:0 0 12px">Document à renouveler dans ${delai}</h2>
