@@ -212,8 +212,47 @@ async function verifierRemorquageVab(missionId: string, aidPanne: string) {
     await sb.from('mission_logs').insert({ mission_id: missionId, action: 'vab_rem_cree', notes: `VAB : mission de remorquage ${trouvee} bien créée chez VAB.`, metadata: { assignmentId: trouvee } }).then(() => {}, () => {})
     return
   }
-  await sb.from('mission_logs').insert({ mission_id: missionId, action: 'vab_rem_absent', notes: 'VAB : la demande de remorquage est partie, mais aucune mission de remorquage n’apparaît chez VAB après 1 minute — à vérifier ou à faire dans Comet.', metadata: { dossier } }).then(() => {}, () => {})
-  await alerteComet(missionId, 'demande de remorquage pas reçue par VAB', `Aucune mission de remorquage n'apparaît chez VAB pour le dossier ${dossier || '?'}. À vérifier dans Comet, ou à demander à VAB par téléphone.`)
+  // VAB met parfois plusieurs minutes à créer le remorquage (2DMQ193, 1UBD040, H491PJ : 3 fausses alertes les 09-10/12/2026).
+  // Pas d'alerte ici : le filet du quart d'heure revérifie et n'alerte qu'après 10 minutes (recontrolerRemorquagesVab).
+  await sb.from('mission_logs').insert({ mission_id: missionId, action: 'vab_rem_verif', notes: 'VAB : demande de remorquage partie, mission de remorquage pas encore visible chez VAB — nouvelle vérification dans le quart d’heure.', metadata: { dossier, aidPanne } }).then(() => {}, () => {})
+}
+
+/** Délai laissé à VAB pour créer le remorquage avant d'alerter le dispatch. */
+const DELAI_REMORQUAGE_MS = 10 * 60 * 1000
+
+/**
+ * Seconde vérification, par le filet (cron vab-close-retry), des demandes de remorquage pas encore visibles chez VAB :
+ * trouvée dans la liste → rattachée (vab_rem_cree) ; toujours absente après 10 minutes → vab_rem_absent + alerte.
+ * `missions` = la liste VAB déjà lue par le filet (pas de connexion de plus).
+ */
+export async function recontrolerRemorquagesVab(missions: any[]): Promise<void> {
+  const sb = createAdminClient()
+  const { data: attentes } = await sb.from('mission_logs').select('mission_id, created_at, metadata')
+    .eq('action', 'vab_rem_verif').gte('created_at', new Date(Date.now() - 24 * 3600e3).toISOString())
+  if (!attentes?.length) return
+  const ids = [...new Set((attentes as any[]).map(a => a.mission_id))]
+  const { data: suites } = await sb.from('mission_logs').select('mission_id, created_at, action, metadata')
+    .in('mission_id', ids).in('action', ['vab_rem_cree', 'vab_rem_absent', 'vab_closed'])
+  for (const a of attentes as any[]) {
+    const après = ((suites || []) as any[]).filter(x => x.mission_id === a.mission_id && x.created_at > a.created_at)
+    if (après.some(x => x.action === 'vab_rem_cree' || x.action === 'vab_rem_absent')) continue
+    const dossier = String(a.metadata?.dossier || '')
+    const aidPanne = String(a.metadata?.aidPanne || '')
+    const m = missions.find((x: any) => /TowAssignments/i.test(String(x.detailHref || '')) && (!dossier || String(x.missionNumber) === dossier) && !String(x.detailHref).includes(aidPanne))
+    // Déjà clôturé par le filet entre-temps : c'est qu'il existait.
+    const close = après.find(x => x.action === 'vab_closed' && x.metadata?.assignmentId && String(x.metadata.assignmentId) !== aidPanne)
+    const trouvee = m ? String(m.detailHref).replace(/.*AssignmentId=/, '') : close ? String(close.metadata.assignmentId) : null
+    if (trouvee) {
+      const { data: f } = await sb.from('incoming_missions').select('vab_assignment_ids').eq('id', a.mission_id).maybeSingle()
+      const idsF: string[] = Array.isArray((f as any)?.vab_assignment_ids) ? (f as any).vab_assignment_ids : []
+      if (!idsF.includes(trouvee)) await sb.from('incoming_missions').update({ vab_assignment_ids: [...idsF, trouvee], updated_at: new Date().toISOString() }).eq('id', a.mission_id)
+      await sb.from('mission_logs').insert({ mission_id: a.mission_id, action: 'vab_rem_cree', notes: `VAB : mission de remorquage ${trouvee} bien créée chez VAB (apparue après quelques minutes).`, metadata: { assignmentId: trouvee } }).then(() => {}, () => {})
+      continue
+    }
+    if (Date.now() - Date.parse(a.created_at) < DELAI_REMORQUAGE_MS) continue
+    await sb.from('mission_logs').insert({ mission_id: a.mission_id, action: 'vab_rem_absent', notes: 'VAB : la demande de remorquage est partie, mais aucune mission de remorquage n’apparaît chez VAB après 10 minutes — à vérifier ou à faire dans Comet.', metadata: { dossier } }).then(() => {}, () => {})
+    await alerteComet(a.mission_id, 'demande de remorquage pas reçue par VAB', `Aucune mission de remorquage n'apparaît chez VAB pour le dossier ${dossier || '?'}. À vérifier dans Comet, ou à demander à VAB par téléphone.`)
+  }
 }
 
 /** Échec de la clôture sur place : le dispatch le sait tout de suite (avant, seul le journal le disait). */
@@ -527,7 +566,16 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
     const tow = auParc || /remorquage|rem\b/i.test(String((f as any)?.mission_type || ''))
     let destName = String((f as any)?.destination_name || '')
     let destAddr = String((f as any)?.destination_address || '')
-    if (auParc) {
+    // Destination = NOTRE dépôt sans que la fiche soit marquée au parc (H491PJ, 10/12/2026 : accident déposé rue Lefin,
+    // remorquage déclaré vers le dépôt) : même règle que le parc, on attend l'adresse finale. Dépôts lus en base.
+    let versDepot = false
+    if (!auParc && tow && destAddr) {
+      try {
+        const { isOwnDepotAddress } = await import('@/lib/parc/relivraison-zone')
+        versDepot = await isOwnDepotAddress(sb, destAddr) || await isOwnDepotAddress(sb, `${destName} ${destAddr}`)
+      } catch { /* doute : on garde la destination de la fiche, comme avant */ }
+    }
+    if (auParc || versDepot) {
       // Olivier 29/11/2026 (1DXU171) : « l'adresse à indiquer à VAB est toujours l'adresse finale de destination. Le
       // passage par le dépôt est interne. » Remplace la consigne du 12/09 (« rem avec adresse dépôt »). Fiche au parc :
       // la destination finale est l'adresse de relivraison ; absente ou incomplète, la demande ne part pas (« adresse
