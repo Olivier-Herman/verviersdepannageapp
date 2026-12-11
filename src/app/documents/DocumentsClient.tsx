@@ -3,13 +3,15 @@
 
 import { useState, useEffect, useRef } from 'react'
 import AppShell from '@/components/layout/AppShell'
+import AssistantDocuments from '@/components/obligations/AssistantDocuments'
 
 // ── Config ─────────────────────────────────────────────────
 export const DOC_TYPES = [
   { value: 'id_card',         label: "Carte d'identité",    icon: '🪪' },
   { value: 'driving_license', label: 'Permis de conduire',  icon: '🚗' },
-  { value: 'driver_card',     label: 'Carte chauffeur',     icon: '💳' },
   { value: 'medical',         label: 'Sélection médicale',  icon: '🏥' },
+  { value: 'cap',             label: 'CAP (code 95)',       icon: '🎓' },
+  { value: 'driver_card',     label: 'Carte de conducteur (tachygraphe)', icon: '💳' },
 ]
 
 // Types nécessitant recto + verso
@@ -57,6 +59,8 @@ export default function DocumentsClient({ user }: { user: any }) {
   const userModules = (user?.modules ?? []) as string[]
 
   const [documents,  setDocuments]  = useState<DriverDocument[]>([])
+  // Mise à jour par photos, lues par l'app (Olivier 11/12/2026) : les 3 cartes donnent les 5 échéances.
+  const [assistant,  setAssistant]  = useState(false)
   const [loading,    setLoading]    = useState(true)
   const [editDoc,    setEditDoc]    = useState<string | null>(null) // doc_type en cours d'édition
   const [viewDoc,    setViewDoc]    = useState<DriverDocument | null>(null)
@@ -168,6 +172,23 @@ export default function DocumentsClient({ user }: { user: any }) {
     <AppShell title="Mes Documents" userRole={userRole} userName={userName} userModules={userModules}>
       <div className="px-4 lg:px-8 py-6 max-w-6xl">
 
+        <button type="button" onClick={() => setAssistant(true)}
+          className="mb-5 w-full sm:w-auto min-h-[48px] px-5 rounded-2xl bg-brand text-white font-bold">
+          📷 Mettre à jour avec des photos
+        </button>
+        {assistant && (
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-[95] bg-page overflow-y-auto">
+            <div className="max-w-md mx-auto px-4 py-8">
+              <div className="flex justify-end mb-2">
+                <button type="button" onClick={() => setAssistant(false)} aria-label="Fermer"
+                  className="w-11 h-11 rounded-full border border-default text-ink text-lg">✕</button>
+              </div>
+              <AssistantDocuments cartes={['id_card', 'driving_license', 'driver_card']}
+                onFini={() => { setAssistant(false); loadDocuments() }} />
+            </div>
+          </div>
+        )}
+
         {success && (
           <div className="bg-green-500/10 border border-green-500/30 text-green-400
                           rounded-xl px-4 py-3 mb-4 text-sm">
@@ -175,7 +196,7 @@ export default function DocumentsClient({ user }: { user: any }) {
           </div>
         )}
 
-        {/* Grille des 4 documents */}
+        {/* Grille des 5 documents */}
         {loading ? (
           <p className="text-ink-muted text-sm text-center py-8">Chargement…</p>
         ) : (
