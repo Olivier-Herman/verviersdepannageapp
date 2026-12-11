@@ -40,6 +40,8 @@ interface DriverEta {
  * Réutilisable depuis n'importe quel écran qui a un missionId (et optionnellement
  * les coords incident pour bypasser la lecture DB).
  */
+import { useEtatDocuments, PictoDocuments, BandeauDocuments } from '@/components/documents/EtatDocuments'
+
 export default function DriverPickerModal({ missionId, incidentLat, incidentLng, onPick, onClose }: {
   missionId:    string
   incidentLat?: number | null
@@ -50,6 +52,10 @@ export default function DriverPickerModal({ missionId, incidentLat, incidentLng,
   const [drivers, setDrivers] = useState<DriverEta[]>([])
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState<string | null>(null)
+  // Documents des chauffeurs (Olivier 11/12/2026) : pastille sur chaque ligne ; un document périmé ou une carte
+  // de conducteur absente affiche un bandeau avant d'attribuer, sans jamais l'empêcher.
+  const docs = useEtatDocuments()
+  const [aConfirmer, setAConfirmer] = useState<DriverEta | null>(null)
 
   useEffect(() => {
     (async () => {
@@ -129,6 +135,15 @@ export default function DriverPickerModal({ missionId, incidentLat, incidentLng,
         </div>
 
         <div className="p-4 space-y-2">
+          {aConfirmer && (
+            <div className="sticky top-[72px] z-10 flex flex-col gap-2 bg-surface pb-2">
+              <BandeauDocuments nom={aConfirmer.name} etat={docs[aConfirmer.id]} />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setAConfirmer(null)} className="flex-1 min-h-[44px] rounded-xl border border-strong text-ink font-semibold">Choisir un autre</button>
+                <button type="button" onClick={() => { const d = aConfirmer; setAConfirmer(null); onPick(d.id) }} className="flex-1 min-h-[44px] rounded-xl bg-red-700 text-white font-bold">Attribuer quand même</button>
+              </div>
+            </div>
+          )}
           {loading && (
             <p className="text-ink-muted text-sm text-center py-8">⏳ Calcul des temps de trajet…</p>
           )}
@@ -178,6 +193,7 @@ export default function DriverPickerModal({ missionId, incidentLat, incidentLng,
                   if (isOffDuty) {
                     if (!window.confirm(`${d.name} n'est pas de garde actuellement. Confirmer son attribution ?`)) return
                   }
+                  if (docs[d.id]?.niveau === 'probleme') { setAConfirmer(d); return }
                   onPick(d.id)
                 }}
                 className={`w-full text-left p-4 rounded-card border transition-all hover:shadow-md hover:-translate-y-px ${skinCls}`}
@@ -196,6 +212,7 @@ export default function DriverPickerModal({ missionId, incidentLat, incidentLng,
                         {isOffDuty && <span className="ml-2 text-[10px] uppercase font-bold text-ink-muted">⏸ Pas de garde</span>}
                         {isStalePosition && !isOffDuty && <span className="ml-2 text-[10px] uppercase font-bold text-warning-700">⚠ Position datée</span>}
                       </p>
+                      {docs[d.id] && docs[d.id].niveau !== 'ok' && <div className="mb-0.5"><PictoDocuments etat={docs[d.id]} /></div>}
                       {free ? (
                         <p className={`${isOffDuty ? 'text-ink-muted' : isStalePosition ? 'text-warning-700' : 'text-success'} text-xs`}>
                           Libre {d.has_position && d.location_age_seconds != null && `· position ${fmtAge(d.location_age_seconds)}${isStalePosition ? ' — peut être ailleurs maintenant' : ''}`}

@@ -20,6 +20,7 @@ import { HighwaySiabisModal, shouldOfferSiabis } from '../HighwaySiabisModal'
 import { getSourceLabel, getSourceColor, getSourceColorHex, type SourceDisplay } from '@/lib/missions/source-display'
 import { pollWhenVisible } from '@/lib/client/poll'
 import FicheComplete from './FicheComplete'
+import { useEtatDocuments, PictoDocuments, BandeauDocuments } from '@/components/documents/EtatDocuments'
 import './dispatch-vice.css'
 import dynamic from 'next/dynamic'
 const CarteDispatch = dynamic(() => import('./CarteDispatch'), { ssr: false, loading: () => <p className="text-stone-500 text-sm">Chargement de la carte…</p> })
@@ -600,6 +601,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
   // Appels police du dispatch (Olivier 18/11) : des lignes de « En cours » tant que le chauffeur n'a pas créé la fiche.
   const { appels: appelsPolice, annuler: annulerAppel } = useAppelsPolice()
   const appelsVus = filtre === 'cours' ? appelsPolice.filter(a => !q || `${a.address} ${a.driver_name || ''}`.toLowerCase().includes(q.toLowerCase())) : []
+  const docsChauffeurs = useEtatDocuments()   // documents des chauffeurs (11/12/2026), jamais bloquant
   const listeChauffeurs = () => (<>
     {!etatsChauffeurs ? <p className="text-stone-500">Chargement…</p> : etatsChauffeurs.length === 0 ? <p className="text-stone-500">Aucun chauffeur.</p> : etatsChauffeurs.map((d: any) => {
                 const ms = (board?.lances || []).filter(m => m.assigned_to === d.id)
@@ -607,6 +609,7 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                 return (
                   <div key={d.id} className="rounded-xl border border-stone-200 bg-white p-2.5 flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2"><b className="text-stone-900">{d.name}</b><span className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${st[1]}`}>{st[0]}</span></div>
+                    {docsChauffeurs[d.id] && docsChauffeurs[d.id].niveau !== 'ok' && <div><PictoDocuments etat={docsChauffeurs[d.id]} /></div>}
                     {(d.schedule_day || d.schedule_night) && <span className="text-stone-500 text-[12.5px]">De garde {d.schedule_day && d.schedule_night ? 'jour et nuit' : d.schedule_day ? 'de jour' : 'de nuit'}</span>}
                     {ms.map(m => <button key={m.id} type="button" onClick={() => choisir(m)} className="min-h-[44px] rounded-lg border border-stone-200 px-2.5 text-left text-[13px] text-stone-800"><b>{m.vehicle_plate || '—'}</b> · {etat(m).txt} · {trajetCourt(m)}</button>)}
                   </div>
@@ -911,11 +914,12 @@ export default function DispatchV2Client({ userName, userEmail, userId, userRole
                               <span className="w-9 h-9 rounded-xl bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center flex-none">{String(p0.nom).split(' ').map((x: string) => x[0]).join('').slice(0, 2)}</span>
                               <span className="min-w-0"><b className="text-stone-900">{p0.nom}{p0.eta_min != null ? ` · sur place dans ${p0.eta_min} min` : ''}</b><br /><span className="text-stone-600 text-[13px]">{p0.raison}</span></span>
                             </div>
+                            {docsChauffeurs[p0.id]?.niveau === 'probleme' ? <BandeauDocuments nom={p0.nom} etat={docsChauffeurs[p0.id]} /> : <PictoDocuments etat={docsChauffeurs[p0.id]} />}
                             <Btn ton="g" disabled={occupe === sel.id} onClick={() => affecter(sel, p0.id)}>{sel.status === 'new' ? 'Valider et affecter' : 'Affecter'} à {String(p0.nom).split(' ')[0]}</Btn>
                           </>) })()}
                         {prop.data.propositions.slice(1).map((p: any) => (
                           <div key={p.id} className="flex items-center gap-2 border-t border-dashed border-emerald-200 pt-2">
-                            <span className="flex-1 min-w-0 text-[13px]"><b className="text-stone-900">{p.nom}</b>{p.eta_min != null ? ` · ${p.eta_min} min` : ''} <span className="text-stone-600">{p.raison.split(', ')[0]}</span></span>
+                            <span className="flex-1 min-w-0 text-[13px]"><b className="text-stone-900">{p.nom}</b>{p.eta_min != null ? ` · ${p.eta_min} min` : ''} <span className="text-stone-600">{p.raison.split(', ')[0]}</span> <PictoDocuments etat={docsChauffeurs[p.id]} /></span>
                             <Btn disabled={occupe === sel.id} onClick={() => affecter(sel, p.id)}>Choisir</Btn>
                           </div>
                         ))}

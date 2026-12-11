@@ -2389,8 +2389,6 @@ export const fr = {
     erreur_reseau: 'Pas de réseau : réessaie dans un instant.',
     docs_titre: 'Complète tes documents',
     docs_sous: 'Prends en photo le recto et le verso de chaque carte. L’app lit les dates, tu vérifies.',
-    docs_jours: 'encore {n} jours',
-    docs_obligatoire: 'Tes documents sont obligatoires pour continuer à utiliser l’app.',
     plus_tard: 'Plus tard',
     carte_id_card: 'Carte d’identité',
     carte_driving_license: 'Permis de conduire',

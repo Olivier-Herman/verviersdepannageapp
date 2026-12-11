@@ -2373,8 +2373,6 @@ export const sq: Dictionary = {
     erreur_reseau: 'Nuk ka rrjet: provo përsëri pas pak.',
     docs_titre: 'Plotëso dokumentet e tua',
     docs_sous: 'Bëj foto pjesën e përparme dhe të pasme të çdo karte. Aplikacioni lexon datat, ti i kontrollon.',
-    docs_jours: 'edhe {n} ditë',
-    docs_obligatoire: 'Dokumentet e tua janë të detyrueshme për të vazhduar të përdorësh aplikacionin.',
     plus_tard: 'Më vonë',
     carte_id_card: 'Letërnjoftimi',
     carte_driving_license: 'Patenta',

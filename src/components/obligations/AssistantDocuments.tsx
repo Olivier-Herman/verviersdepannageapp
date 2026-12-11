@@ -53,7 +53,7 @@ function Photo({ label, url, busy, onFile }: { label: string; url?: string; busy
 export default function AssistantDocuments({ cartes, onFini, plusTard }: {
   cartes: Carte[]
   onFini: () => void
-  plusTard?: { jours: number; onClick: () => void } | null
+  plusTard?: (() => void) | null
 }) {
   const { t } = useI18n()
   const [i, setI] = useState(0)
@@ -191,8 +191,8 @@ export default function AssistantDocuments({ cartes, onFini, plusTard }: {
           </button>
         ))}
         {plusTard && (
-          <button type="button" onClick={plusTard.onClick} className="min-h-[44px] rounded-2xl text-ink-secondary font-semibold">
-            {t('obligations.plus_tard')} · {t('obligations.docs_jours', { n: plusTard.jours })}
+          <button type="button" onClick={plusTard} className="min-h-[44px] rounded-2xl text-ink-secondary font-semibold">
+            {t('obligations.plus_tard')}
           </button>
         )}
       </div>

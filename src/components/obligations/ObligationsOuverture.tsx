@@ -2,8 +2,8 @@
 // src/components/obligations/ObligationsOuverture.tsx
 //
 // À l'ouverture de l'app (Olivier 11/12/2026) : d'abord « Choisis ton code de signature » (obligatoire),
-// puis « Complète tes documents » pour ceux qui conduisent (bouton « Plus tard » pendant le délai fixé au
-// réglage `obligations_ouverture`, ensuite obligatoire). Jamais pendant une mission en cours. Écran plein,
+// puis « Complète tes documents » pour ceux qui conduisent, avec « Plus tard » toujours possible : l'app ne bloque
+// jamais le chauffeur (Olivier 11/12/2026), le Dispatch voit qui n'est pas en ordre. Jamais pendant une mission. Écran plein,
 // fermé seulement par ses boutons. Passe devant le choix de la dépanneuse, qui suit une fois l'écran terminé. Revérifié quand l'app revient au premier plan (au plus toutes les 10 min).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -19,7 +19,7 @@ const PLUS_TARD_H = 12
 
 interface Obl {
   code: boolean
-  documents: null | { cartes: ('id_card' | 'driving_license' | 'driver_card')[]; obligatoire: boolean; echeance: string }
+  documents: null | { cartes: ('id_card' | 'driving_license' | 'driver_card')[] }
   en_mission: boolean
 }
 
@@ -54,12 +54,11 @@ export default function ObligationsOuverture() {
   if (!obl || obl.en_mission || HORS.some(p => path.startsWith(p))) return null
 
   const docs = obl.documents
-  const reporte = !!docs && !docs.obligatoire && Date.now() < plusTardJusqua
+  const reporte = !!docs && Date.now() < plusTardJusqua
   const montrerCode = obl.code
   const montrerDocs = !montrerCode && !!docs && docs.cartes.length > 0 && !reporte
   if (!montrerCode && !montrerDocs) return null
 
-  const joursRestants = docs ? Math.max(1, Math.ceil((new Date(docs.echeance).getTime() - Date.now()) / 86400_000)) : 0
   const plusTard = () => {
     const jusqua = Date.now() + PLUS_TARD_H * 3600_000
     try { localStorage.setItem(cle, String(jusqua)) } catch { /* stockage indisponible : reproposé à la prochaine ouverture */ }
@@ -77,8 +76,7 @@ export default function ObligationsOuverture() {
           : <AssistantDocuments
               cartes={docs!.cartes}
               onFini={() => { setObl(o => o ? { ...o, documents: null } : o) }}
-              plusTard={docs!.obligatoire ? null : { jours: joursRestants, onClick: plusTard }} />}
-        {montrerDocs && docs!.obligatoire && <p className="text-center text-xs text-ink-muted mt-4">{t('obligations.docs_obligatoire')}</p>}
+              plusTard={plusTard} />}
       </div>
     </div>
   )

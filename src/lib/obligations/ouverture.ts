@@ -2,8 +2,10 @@
 //
 // Écrans obligatoires à l'ouverture de l'app (Olivier 11/12/2026) :
 //  - « Choisis ton code de signature » : tout compte interne actif sans code (pas les garages ni partenaires) ;
-//  - « Complète tes documents » : ceux qui conduisent, tant qu'un document manque ou est périmé.
-// Départ, délai « Plus tard », pilotes et comptes exclus : réglage `obligations_ouverture` (app_settings).
+//  - « Complète tes documents » : ceux qui conduisent, tant qu'un document manque ou est périmé. JAMAIS bloquant
+//    (Olivier 11/12/2026 : « on ne bloque absolument pas l'app ») : « Plus tard » reste toujours possible, et c'est
+//    le Dispatch qui voit qu'un chauffeur n'est pas en ordre (components/documents/EtatDocuments).
+// Départ, pilotes et comptes exclus : réglage `obligations_ouverture` (app_settings).
 // Jamais pendant une mission en cours : le chauffeur n'est pas interrompu sur la route.
 
 import { createAdminClient } from '@/lib/supabase'
@@ -18,7 +20,7 @@ export const CARTES: Record<'id_card' | 'driving_license' | 'driver_card', TypeD
   driver_card:     ['driver_card'],
 }
 
-interface Config { debut: string; plus_tard_jours: number; pilotes: string[]; exclus: string[] }
+interface Config { debut: string; pilotes: string[]; exclus: string[] }
 
 export interface Obligations {
   code: boolean
@@ -26,8 +28,6 @@ export interface Obligations {
     manquants: TypeDocument[]
     perimes:   TypeDocument[]
     cartes:    ('id_card' | 'driving_license' | 'driver_card')[]
-    obligatoire: boolean          // délai « Plus tard » dépassé
-    echeance: string              // fin du délai « Plus tard »
   }
   en_mission: boolean
 }
@@ -42,7 +42,7 @@ async function config(sb: ReturnType<typeof createAdminClient>): Promise<Config 
   try {
     const c = JSON.parse(String(data.value))
     if (!c?.debut) return null
-    return { debut: c.debut, plus_tard_jours: Number(c.plus_tard_jours) || 7, pilotes: c.pilotes || [], exclus: c.exclus || [] }
+    return { debut: c.debut, pilotes: c.pilotes || [], exclus: c.exclus || [] }
   } catch { return null }
 }
 
@@ -67,15 +67,14 @@ export async function obligationsPour(userId: string): Promise<Obligations> {
     const aujourdhui = new Date().toISOString().slice(0, 10)
     const par = new Map((docs || []).map((d: any) => [d.doc_type, d.expires_at as string | null]))
     // « Pas de carte de conducteur » déclaré = document périmé (Olivier 11/12/2026 : il doit l'avoir sur lui pour
-    // rouler, même dans les 100 km où il ne l'introduit pas). Le bureau est prévenu, et l'app continue à la demander.
+    // rouler, même dans les 100 km où il ne l'introduit pas). Le bureau est prévenu, et l'app la redemande.
     const absents = new Set((docs || []).filter((d: any) => d.absent).map((d: any) => d.doc_type))
     const manquants = DOCUMENTS_REQUIS.filter(t => !par.get(t) && !absents.has(t))
     const perimes = DOCUMENTS_REQUIS.filter(t => { const e = par.get(t); return absents.has(t) || (!!e && e < aujourdhui) })
     if (manquants.length || perimes.length) {
       const aFaire = new Set<TypeDocument>([...manquants, ...perimes])
       const cartes = (Object.keys(CARTES) as (keyof typeof CARTES)[]).filter(k => CARTES[k].some(t => aFaire.has(t)))
-      const echeance = new Date(new Date(c.debut).getTime() + c.plus_tard_jours * 86400_000)
-      out.documents = { manquants, perimes, cartes, obligatoire: maintenant >= echeance.getTime(), echeance: echeance.toISOString() }
+      out.documents = { manquants, perimes, cartes }
     }
   }
 
