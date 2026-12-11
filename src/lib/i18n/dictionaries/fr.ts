@@ -2416,9 +2416,8 @@ export const fr = {
     aide_driving_license: 'Au verso, sur la ligne C : la colonne 11 donne la sélection médicale, la colonne 12 « 95(…) » donne le CAP.',
     categories: 'Catégories lues',
     sans_carte: 'Je n’ai pas de carte de conducteur',
-    sans_carte_texte: 'Sans carte de conducteur, tu ne peux pas conduire une dépanneuse à plus de 100 km du dépôt. Le bureau va être prévenu pour faire le nécessaire avec toi.',
+    sans_carte_texte: 'Sans carte de conducteur, tu ne peux pas rouler : tu dois toujours l’avoir sur toi, même dans les 100 km du dépôt où tu ne l’introduis pas. Le bureau va être prévenu pour faire le nécessaire avec toi, et l’app te la redemandera tant que tu ne l’as pas.',
     sans_carte_confirme: 'Je confirme',
-    sans_carte_etat: 'Pas de carte : le bureau est prévenu',
     valider: 'Valider cette carte',
   },
 }

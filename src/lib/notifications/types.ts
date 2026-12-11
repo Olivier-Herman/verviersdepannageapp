@@ -157,7 +157,7 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
     // Chauffeur sans carte de conducteur (Olivier 11/12/2026) : le bureau fait le nécessaire.
     key:             'chauffeur_sans_carte_tachygraphe',
     label:           'Chauffeur sans carte de conducteur',
-    description:     'Un chauffeur a indiqué dans ses documents qu\'il n\'a pas de carte de conducteur (tachygraphe) : au-delà de 100 km du dépôt, il ne peut pas conduire une dépanneuse.',
+    description:     'Un chauffeur a indiqué dans ses documents qu\'il n\'a pas de carte de conducteur (tachygraphe). Il doit l\'avoir sur lui pour rouler, même dans les 100 km du dépôt.',
     category:        'dispatcher',
     applicableRoles: ['dispatcher', 'admin', 'superadmin'],
     defaultEnabled:  true,

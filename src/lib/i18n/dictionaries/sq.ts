@@ -2400,9 +2400,8 @@ export const sq: Dictionary = {
     aide_driving_license: 'Prapa, në rreshtin C: kolona 11 jep kontrollin mjekësor, kolona 12 « 95(…) » jep CAP-in.',
     categories: 'Kategoritë e lexuara',
     sans_carte: 'Nuk kam kartë shoferi',
-    sans_carte_texte: 'Pa kartë shoferi nuk mund të ngasësh një kamion rimorkimi më shumë se 100 km larg depos. Zyra do të njoftohet për ta rregulluar me ty.',
+    sans_carte_texte: 'Pa kartë shoferi nuk mund të ngasësh: duhet ta kesh gjithmonë me vete, edhe brenda 100 km nga depoja ku nuk e fut në takograf. Zyra do të njoftohet për ta rregulluar me ty, dhe aplikacioni do të ta kërkojë sërish derisa ta kesh.',
     sans_carte_confirme: 'E konfirmoj',
-    sans_carte_etat: 'Pa kartë: zyra është njoftuar',
     valider: 'Vërteto këtë kartë',
   },
 }

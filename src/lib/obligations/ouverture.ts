@@ -66,10 +66,11 @@ export async function obligationsPour(userId: string): Promise<Obligations> {
     const { data: docs } = await sb.from('driver_documents').select('doc_type, expires_at, absent').eq('user_id', userId)
     const aujourdhui = new Date().toISOString().slice(0, 10)
     const par = new Map((docs || []).map((d: any) => [d.doc_type, d.expires_at as string | null]))
-    // « Pas de carte de conducteur » déclaré : ce n'est plus un document manquant (le bureau a été prévenu).
+    // « Pas de carte de conducteur » déclaré = document périmé (Olivier 11/12/2026 : il doit l'avoir sur lui pour
+    // rouler, même dans les 100 km où il ne l'introduit pas). Le bureau est prévenu, et l'app continue à la demander.
     const absents = new Set((docs || []).filter((d: any) => d.absent).map((d: any) => d.doc_type))
     const manquants = DOCUMENTS_REQUIS.filter(t => !par.get(t) && !absents.has(t))
-    const perimes = DOCUMENTS_REQUIS.filter(t => { const e = par.get(t); return !!e && e < aujourdhui })
+    const perimes = DOCUMENTS_REQUIS.filter(t => { const e = par.get(t); return absents.has(t) || (!!e && e < aujourdhui) })
     if (manquants.length || perimes.length) {
       const aFaire = new Set<TypeDocument>([...manquants, ...perimes])
       const cartes = (Object.keys(CARTES) as (keyof typeof CARTES)[]).filter(k => CARTES[k].some(t => aFaire.has(t)))

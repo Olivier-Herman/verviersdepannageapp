@@ -1,6 +1,7 @@
 // POST /api/documents/sans-carte — le chauffeur indique qu'il n'a pas de carte de conducteur (tachygraphe).
-// Le bureau est prévenu une seule fois, par mail et par notification au dispatch, pour faire le nécessaire
-// (Olivier 11/12/2026). Sans cette carte, pas de dépanneuse au-delà de 100 km du dépôt.
+// Le bureau est prévenu une seule fois, par mail et par notification au dispatch, pour faire le nécessaire.
+// Pas de carte = document périmé (Olivier 11/12/2026) : le chauffeur doit l'avoir sur lui pour rouler, même dans
+// les 100 km du dépôt où il ne l'introduit pas dans le tachygraphe. L'app continue donc à la lui demander.
 import { NextResponse }              from 'next/server'
 import { getServerSession }          from 'next-auth'
 import { authOptions }               from '@/lib/auth'
@@ -25,7 +26,7 @@ export async function POST() {
   if (avant?.absent) return NextResponse.json({ ok: true })
 
   const nom = (session?.user as any)?.name || 'Un chauffeur'
-  const texte = `${nom} a indiqué qu'il n'a pas de carte de conducteur (tachygraphe). Sans elle, il ne peut pas conduire une dépanneuse au-delà de 100 km du dépôt : à régler avec lui.`
+  const texte = `${nom} a indiqué qu'il n'a pas de carte de conducteur (tachygraphe). Il doit l'avoir sur lui pour rouler, même dans les 100 km du dépôt où il ne l'introduit pas : à régler avec lui.`
   const erreurs: string[] = []
   try {
     const a = await getBusinessList('documents_echeance_destinataires')

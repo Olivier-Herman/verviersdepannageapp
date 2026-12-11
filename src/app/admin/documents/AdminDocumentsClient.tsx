@@ -56,7 +56,8 @@ export default function AdminDocumentsClient({
 
   // Stats globales
   const allDocs  = documents.filter(d => !d.absent && d.expires_at)
-  const expired  = allDocs.filter(d => daysUntilExpiry(d.expires_at) < 0).length
+  // « Pas de carte de conducteur » compte comme un document périmé (Olivier 11/12/2026).
+  const expired  = allDocs.filter(d => daysUntilExpiry(d.expires_at) < 0).length + documents.filter(d => d.absent).length
   const critical = allDocs.filter(d => { const days = daysUntilExpiry(d.expires_at); return days >= 0 && days <= 30 }).length
   const warning  = allDocs.filter(d => { const days = daysUntilExpiry(d.expires_at); return days > 30 && days <= 90 }).length
   const missing  = drivers.length * DOC_TYPES.length - documents.length
@@ -122,7 +123,7 @@ export default function AdminDocumentsClient({
               )
               if (doc.absent) return (
                 <div key={dt.value} className="text-center">
-                  <span className="text-amber-800 dark:text-amber-300 text-xs font-semibold">Pas de carte</span>
+                  <span className="inline-block px-2 py-1 rounded-lg text-xs font-semibold bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300">Pas de carte</span>
                 </div>
               )
               const days = daysUntilExpiry(doc.expires_at)

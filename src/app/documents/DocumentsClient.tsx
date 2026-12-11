@@ -226,7 +226,7 @@ export default function DocumentsClient({ user }: { user: any }) {
                   </div>
 
                   {sansCarte ? (
-                    <p className="text-amber-800 dark:text-amber-300 text-xs font-semibold mb-3">Pas de carte : le bureau est prévenu.</p>
+                    <p className="text-red-700 dark:text-red-300 text-xs font-semibold mb-3">Pas de carte : obligatoire pour rouler, à avoir toujours sur toi. Le bureau est prévenu.</p>
                   ) : doc ? (
                     <>
                       <div className="space-y-1 mb-3">
