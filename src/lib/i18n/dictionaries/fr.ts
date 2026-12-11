@@ -844,6 +844,9 @@ export const fr = {
     depot_verviers:      '📍 Dépôt Verviers',
     depot_labo:          '🔬 Zone Labo (Pepinster)',
     depot_cyclo:         '🛵 Rachid — cyclos (zone S)',
+    depot_ecart_title:   'Quel dépôt, exactement ?',
+    depot_ecart_text:    'Ta position est au dépôt de {proche}, mais tu as choisi {choisi}. Où déposes-tu le véhicule ?',
+    depot_ecart_btn:     'Dépôt {nom}',
   },
 
   key_loc: {

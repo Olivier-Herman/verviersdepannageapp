@@ -436,6 +436,21 @@ export async function POST(req: Request) {
     else if (depotChoice === 'S') parkZone = 'S'
     if (parkZone) updatePayload.parc_zone_key = parkZone
     if (park_data?.key_location) updatePayload.key_location  = park_data.key_location
+    // Téléphone à un AUTRE dépôt que celui choisi : le chauffeur a confirmé lequel (Olivier 11/12/2026).
+    // Trace visible du dispatch sur la fiche, sans notification.
+    const ecart = (park_data as any)?.depot_ecart
+    if (ecart?.proche && ecart?.retenu) {
+      const maintenu = ecart.retenu !== ecart.proche
+      try {
+        await supabase.from('mission_logs').insert({
+          mission_id, actor_id: actor.id, action: 'park_depot_ecart',
+          notes: maintenu
+            ? `⚠️ Mise au parc : le téléphone du chauffeur était au dépôt ${ecart.proche} (${ecart.distance_m} m), il a maintenu « ${ecart.retenu} ». À vérifier.`
+            : `Mise au parc : le chauffeur avait choisi ${ecart.choisi} ; localisé au dépôt ${ecart.proche}, il a corrigé en « ${ecart.retenu} ».`,
+          metadata: ecart,
+        })
+      } catch { /* trace non bloquante */ }
+    }
     // Roulant / non roulant — obligatoire (demande Axel 2026-07-05).
     if (park_data?.is_rollable != null) updatePayload.is_rollable = park_data.is_rollable
     // Note : la bascule destination<->relivraison + adresse du parc est faite

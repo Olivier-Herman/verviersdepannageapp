@@ -1169,6 +1169,8 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
   // Saisie judiciaire : avant de parquer, le chauffeur choisit J ou LABO dans
   // un modal une touche. On mémorise le dépôt visé le temps du choix.
   const [judicialPrompt,    setJudicialPrompt]    = useState<VrLoc | null>(null)
+  // Position au dépôt X alors que le chauffeur a choisi le dépôt Y (Olivier 11/12/2026) : il confirme lequel.
+  const [depotEcart,        setDepotEcart]        = useState<null | { proche: VrLoc; choisi: VrLoc; vrArg: VrLoc; zone?: string; geo: { lat: number; lng: number }; distance: number }>(null)
   // Emplacement de la clé à la mise en parc (Olivier 2026-06-18).
   // Rien de coché d'office : le chauffeur DOIT choisir (Olivier 30/11/2026 : « il faut obliger le chauffeur à renseigner
   // la clé ») — avant, « Dans le véhicule » était présélectionné et la règle ne bloquait jamais.
@@ -2575,7 +2577,9 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
 
   // ── Mise en parc ──────────────────────────────────────────────────────────
   const isJudicial = M.source === 'police_saisie' && M.saisie_motif_code === 'SAISIE_JUDICIAIRE'
-  const doPark = async (vr: VrLoc, zoneChoice?: string) => {
+  type ParkOpts = { verifie?: boolean; fixeVr?: boolean; geo?: { lat: number; lng: number } | null; ecart?: { proche: string; choisi: string; retenu: string; distance_m: number } }
+  const doPark = async (vr: VrLoc, zoneChoice?: string, opts: ParkOpts = {}) => {
+    const vrArg = vr
     // Roulant / non roulant OBLIGATOIRE (demande Axel 2026-07-05).
     if (isRollable === null) { setErr(t('mission_detail.rollable_required')); return }
     // Où va le véhicule ? Dépôt Pepinster / Dépôt Verviers / Zone Labo / Rachid (cyclos, zone S) — pour toute mise
@@ -2587,8 +2591,30 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
     if (!zoneChoice && !avecRelivraison && !accident) { setJudicialPrompt(vr); return }
     if (accident && !zoneChoice) zoneChoice = 'Transit'
     const depotChoice = zoneChoice && ['PEP', 'VERVIERS', 'LABO', 'S'].includes(zoneChoice) ? zoneChoice : undefined
-    if (depotChoice === 'VERVIERS') vr = vrLocs.find(v => /verviers/i.test(v.name)) || vr
+    if (opts.fixeVr) { /* dépôt confirmé par le chauffeur après l'alerte de position */ }
+    else if (depotChoice === 'VERVIERS') vr = vrLocs.find(v => /verviers/i.test(v.name)) || vr
     else if (depotChoice) vr = vrLocs.find(v => /pepinster/i.test(v.name)) || vr
+
+    // ── Bon dépôt ? (Olivier 11/12/2026) ─────────────────────────────────────
+    // Le téléphone est à moins de 500 m d'un AUTRE de nos dépôts que celui choisi : on demande lequel. Pas de
+    // position, position loin de tout dépôt : rien, la mise en parc n'est jamais bloquée.
+    let geoPark: { lat: number; lng: number } | null = opts.geo ?? null
+    if (!opts.verifie) {
+      setLoading(true)
+      geoPark = await captureGeo()
+      setLoading(false)
+      if (geoPark) {
+        const RAYON = 500
+        const proche = vrLocs.filter(v => v.lat != null && v.lng != null)
+          .map(v => ({ v, d: distanceMeters(geoPark!, { lat: v.lat!, lng: v.lng! }) }))
+          .sort((a, b) => a.d - b.d)[0]
+        const dChoisi = vr.lat != null && vr.lng != null ? distanceMeters(geoPark, { lat: vr.lat, lng: vr.lng }) : Infinity
+        if (proche && proche.d <= RAYON && proche.v.id !== vr.id && dChoisi > RAYON) {
+          setDepotEcart({ proche: proche.v, choisi: vr, vrArg, zone: zoneChoice, geo: geoPark, distance: Math.round(proche.d) })
+          return
+        }
+      }
+    }
     const zoneKey = depotChoice === 'PEP' ? (isJudicial ? 'J' : undefined) : depotChoice === 'VERVIERS' ? 'Verviers' : depotChoice || zoneChoice
     setLoading(true); setErr('')
     try {
@@ -2601,7 +2627,6 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       // n'héritait pas de la capture GPS — le pointage le plus important, celui
       // qui dit OÙ le véhicule a été laissé, était le seul sans position.
       // Olivier 2026-08-14.
-      const geoPark = await captureGeo()
       const r = await fetch('/api/missions/driver-action', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2635,6 +2660,7 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
             is_rollable:        isRollable != null ? isRollable : undefined,
             is_right_direction: isPoliceAccident ? !!isRightDirection : undefined,
             key_location:       keyLocation || undefined,
+            depot_ecart:        opts.ecart || undefined,
           },
           park_address: vr.address, park_lat: vr.lat, park_lng: vr.lng,
           // Relivraison confirmée dans le modal (dispatch REM) ; sinon repli sur
@@ -6047,6 +6073,40 @@ export default function DriverClient({ mission: init, currentUserId, userRole, i
       )}
 
       {/* ── Modal Adresse de destination (DSP→REM, SNC/SC REM) ───────────── */}
+      {depotEcart && (() => {
+        const e = depotEcart
+        const nom = (v: VrLoc) => v.name.replace(/^d[ée]p[oô]t\s+/i, '')
+        const ecart = (retenu: VrLoc) => ({ proche: e.proche.name, choisi: e.choisi.name, retenu: retenu.name, distance_m: e.distance })
+        const garderProche = () => {
+          setDepotEcart(null)
+          const p = e.proche
+          const z = /verviers/i.test(p.name) ? 'VERVIERS' : /pepinster/i.test(p.name) ? (e.zone === 'VERVIERS' ? 'PEP' : e.zone) : e.zone
+          doPark(p, z, { verifie: true, fixeVr: true, geo: e.geo, ecart: ecart(p) })
+        }
+        const garderChoisi = () => {
+          setDepotEcart(null)
+          doPark(e.vrArg, e.zone, { verifie: true, geo: e.geo, ecart: ecart(e.choisi) })
+        }
+        return (
+          <div className="fixed inset-0 bg-black/80 z-[70] flex items-end" role="dialog" aria-modal="true" aria-label={t('close.depot_ecart_title')}>
+            <div className="bg-surface w-full rounded-t-3xl p-6 space-y-4">
+              <div className="flex justify-between items-start gap-3">
+                <h2 className="text-ink font-semibold text-lg"><T k="close.depot_ecart_title" /></h2>
+                <button onClick={() => setDepotEcart(null)} aria-label={t('close.cancel')} className="min-h-[44px] min-w-[44px] text-ink-muted text-2xl">×</button>
+              </div>
+              <p className="text-ink text-base">{t('close.depot_ecart_text', { proche: nom(e.proche), choisi: nom(e.choisi) })}</p>
+              <button onClick={garderProche} disabled={loading}
+                className="w-full min-h-[56px] py-4 rounded-2xl text-base font-bold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
+                📍 {t('close.depot_ecart_btn', { nom: nom(e.proche) })}
+              </button>
+              <button onClick={garderChoisi} disabled={loading}
+                className="w-full min-h-[56px] py-4 rounded-2xl text-base font-bold bg-surface-2 border-2 border-strong text-ink disabled:opacity-50">
+                {t('close.depot_ecart_btn', { nom: nom(e.choisi) })}
+              </button>
+            </div>
+          </div>
+        )
+      })()}
       {judicialPrompt && (
         <div className="fixed inset-0 bg-black/80 z-[70] flex items-end">
           <div className="bg-surface w-full rounded-t-3xl p-6 space-y-4" onClick={e => e.stopPropagation()}>
