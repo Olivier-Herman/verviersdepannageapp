@@ -14,6 +14,7 @@ import { runAxaImport } from '@/lib/axa/import'
 import { recordAxaPollResult } from '@/lib/axa/health'
 import { runAxaRelogin, axaReloginConfigured } from '@/lib/axa/relogin-run'
 import { withAiContext } from '@/lib/ai/usage'
+import { AXA_PORTAIL_COUPE, AXA_COUPE_MESSAGE } from '@/lib/axa/coupe'
 
 // Jeton refusé (invalid_grant = les 24 h sont passées) → on se reconnecte
 // tout de suite avec les identifiants du portail, puis on rejoue le tour.
@@ -33,6 +34,7 @@ async function handleGET(req: Request) {
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  if (AXA_PORTAIL_COUPE) return NextResponse.json({ ok: true, disabled: true, reason: AXA_COUPE_MESSAGE })
   if (process.env.DISABLE_AXA_POLL === 'true') {
     return NextResponse.json({ ok: true, disabled: true, reason: 'DISABLE_AXA_POLL=true' })
   }

@@ -25,6 +25,7 @@
 //
 // Cf [[project_axa_goassist_integration]]. Modèles : Kaze / Allianz (Hexalite).
 
+import { assertAxaPortailOuvert } from './coupe'
 import { createAdminClient } from '@/lib/supabase'
 
 export type AxaContext = 'web' | 'mobile'
@@ -75,6 +76,7 @@ export async function setAxaRefreshToken(ctx: AxaContext, refreshToken: string):
  * sinon échange le refresh_token et persiste le nouveau (rotation).
  */
 export async function getAxaAccessToken(ctx: AxaContext = 'web'): Promise<string> {
+  assertAxaPortailOuvert()   // demande d'AXA du 11/12/2026 : plus aucun accès à go&assist
   const sb = createAdminClient()
   const clientId = CLIENT_IDS[ctx]
   if (!clientId) throw new Error(`AXA : client_id manquant pour le contexte '${ctx}' (à renseigner depuis la capture).`)

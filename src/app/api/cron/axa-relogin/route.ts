@@ -11,11 +11,13 @@ export const maxDuration = 300
 import { NextResponse } from 'next/server'
 import { runAxaRelogin } from '@/lib/axa/relogin-run'
 import { withAiContext } from '@/lib/ai/usage'
+import { AXA_PORTAIL_COUPE, AXA_COUPE_MESSAGE } from '@/lib/axa/coupe'
 
 async function handleGET(req: Request) {
   if (req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  if (AXA_PORTAIL_COUPE) return NextResponse.json({ ok: true, disabled: true, reason: AXA_COUPE_MESSAGE })
   const r = await runAxaRelogin('cron')
   return NextResponse.json(r, { status: r.ok ? 200 : 500 })
 }

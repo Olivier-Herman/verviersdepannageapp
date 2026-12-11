@@ -9,6 +9,7 @@
 // seule) : l'acceptation (accept) et l'affectation (dispatch) sont déclenchées
 // ailleurs (validation fiche / assignation chauffeur).
 
+import { AXA_PORTAIL_COUPE } from './coupe'
 import { createAdminClient } from '@/lib/supabase'
 import { sendNotification, sendNotificationToRoles } from '@/lib/notifications/send'
 import { getMissions, filterActionable, getMission } from './goassist'
@@ -118,6 +119,8 @@ function mapServiceToType(serviceCode: string): string {
  * les nouvelles fiches (dédup par external_id = missionOrderId, non annulées).
  */
 export async function runAxaImport({ mode = 'preview' }: { mode?: ImportMode } = {}): Promise<AxaImportResult> {
+  // go&assist coupé à la demande d'AXA (11/12/2026) : les missions AXA arrivent par mail.
+  if (AXA_PORTAIL_COUPE) return { ok: true, mode, awaiting: 0, news: 0, items: [], imported: 0, skipped: 0, linked: 0, errors: [] }
   const sb = createAdminClient()
   const errors: string[] = []
 

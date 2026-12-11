@@ -18,6 +18,7 @@
 // Garde-fou connu : go&assist répond souvent 200 avec `{isSuccess:false}` — le
 // client le traduit déjà en `ok:false`, on journalise le message tel quel.
 
+import { AXA_PORTAIL_COUPE, AXA_COUPE_MESSAGE } from './coupe'
 import { closeMissionAuto, postReport, getMission, postInterventionStep, reportMovementForNothing, acceptMission, dispatchMission } from '@/lib/axa/goassist'
 import { computeMissionKm } from '@/lib/missions/estimate-price'
 
@@ -134,6 +135,13 @@ export async function closeAxaBg(
   const log = (action: string, notes: string, metadata: any = {}) =>
     sb.from('mission_logs').insert({ mission_id: missionId, actor_id: actorId, action, notes, metadata })
       .then(() => {}, () => {})
+
+  // go&assist coupé à la demande d'AXA (11/12/2026) : rien ne part plus vers leur portail ; la clôture chez AXA
+  // suit leur procédure par mail. Trace sur la fiche, sans fausse alerte.
+  if (AXA_PORTAIL_COUPE) {
+    await log('axa_close_coupe', `${AXA_COUPE_MESSAGE} Clôture chez AXA à faire selon leur procédure par mail.`)
+    return { ok: false, error: AXA_COUPE_MESSAGE }
+  }
 
   try {
     const { data: m } = await sb.from('incoming_missions')

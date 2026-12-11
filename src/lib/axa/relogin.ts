@@ -11,6 +11,7 @@
 // connexion : on le lit dans la boîte du compte (lib/axa/mfa-code.ts) et on le
 // tape. Une passkey ou un code introuvable : on s'arrête et on le dit.
 
+import { assertAxaPortailOuvert } from './coupe'
 import { launchBrowser } from '@/lib/vab/sign-browser'
 import { setAxaRefreshToken, getAxaAccessToken } from '@/lib/axa/auth'
 import { waitAxaMfaCode, deleteAxaMfaMails } from '@/lib/axa/mfa-code'
@@ -66,6 +67,7 @@ async function readRefreshToken(page: any): Promise<string | null> {
 export interface ReloginOptions { askCaptcha?: (pngBase64: string) => Promise<string | null> }
 
 export async function reloginAxa(onStep?: (steps: string[]) => Promise<void> | void, opts: ReloginOptions = {}): Promise<AxaReloginResult> {
+  assertAxaPortailOuvert()   // demande d'AXA du 11/12/2026
   const email = process.env.AXA_PORTAL_EMAIL, password = process.env.AXA_PORTAL_PASSWORD
   const raw: string[] = []
   // Chaque étape est écrite tout de suite (console + trace) : si la fonction est

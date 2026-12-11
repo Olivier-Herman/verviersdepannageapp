@@ -5,6 +5,7 @@
 // acceptations fournisseur (cf provider-accept-bg.ts). PATCH /mission/dispatch,
 // appointmentAt = assignation + 1h (convention Olivier). Best-effort / idempotent.
 
+import { AXA_PORTAIL_COUPE } from './coupe'
 import type { createAdminClient } from '@/lib/supabase'
 
 async function bg(run: () => Promise<void>) {
@@ -25,7 +26,7 @@ export async function acceptAxaBg(
   actorId:        string | null,
   supabase:       ReturnType<typeof createAdminClient>,
 ) {
-  if (!missionOrderId) return
+  if (!missionOrderId || AXA_PORTAIL_COUPE) return   // go&assist coupé à la demande d'AXA (11/12/2026)
   await bg(async () => {
     try {
       const { getMissionStatus, acceptMission } = await import('@/lib/axa/goassist')
@@ -67,7 +68,7 @@ export async function affectAxaBg(
   actorId:        string | null,
   supabase:       ReturnType<typeof createAdminClient>,
 ) {
-  if (!missionOrderId) return
+  if (!missionOrderId || AXA_PORTAIL_COUPE) return   // go&assist coupé à la demande d'AXA (11/12/2026)
   await bg(async () => {
     try {
       const { getMissionStatus, acceptMission, dispatchMission } = await import('@/lib/axa/goassist')

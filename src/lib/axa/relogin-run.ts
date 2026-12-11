@@ -1,4 +1,5 @@
 // Orchestration de la reconnexion go&assist : verrou, trace, santé.
+import { AXA_PORTAIL_COUPE, AXA_COUPE_MESSAGE } from './coupe'
 import { createAdminClient } from '@/lib/supabase'
 import { reloginAxa } from '@/lib/axa/relogin'
 import { recordAxaPollResult } from '@/lib/axa/health'
@@ -42,6 +43,7 @@ export async function readAxaReloginLast(sb: any = createAdminClient()): Promise
 export async function runAxaRelogin(trigger: 'cron' | 'poll' | 'manual', opts: { surServeur?: boolean } = {}): Promise<{ ok: boolean; steps: string[]; error?: string; at: string }> {
   const sb = createAdminClient()
   const at = new Date().toISOString()
+  if (AXA_PORTAIL_COUPE) return { ok: false, steps: [AXA_COUPE_MESSAGE], error: AXA_COUPE_MESSAGE, at }
   // Reconnexion automatique confiée au serveur de secours quand il est en forme et qu'il sait la faire (Olivier
   // 14/11/2026 : toujours depuis la même adresse, comme un PC — AXA ne doit plus voir un appareil inconnu chaque jour).
   if (trigger !== 'manual' && !opts.surServeur) {

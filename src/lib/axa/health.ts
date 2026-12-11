@@ -10,6 +10,7 @@
 // 6 h, une notif de retour à la normale. Affiché sur /admin (carte rouge),
 // /admin/axa (page dédiée) et pastille menu (/api/nav-badges).
 
+import { AXA_PORTAIL_COUPE } from './coupe'
 import { createAdminClient } from '@/lib/supabase'
 import { sendNotificationToRoles } from '@/lib/notifications/send'
 
@@ -28,6 +29,7 @@ export interface AxaHealth {
 }
 
 export async function readAxaHealth(sb: any = createAdminClient()): Promise<AxaHealth | null> {
+  if (AXA_PORTAIL_COUPE) return null   // liaison coupée volontairement (AXA, 11/12/2026) : pas d'alerte « déconnecté »
   const { data } = await sb.from('app_settings').select('value').eq('key', AXA_HEALTH_KEY).maybeSingle()
   if (!data?.value) return null
   try { return typeof data.value === 'string' ? JSON.parse(data.value) : data.value } catch { return null }
