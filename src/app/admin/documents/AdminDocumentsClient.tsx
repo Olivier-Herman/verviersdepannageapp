@@ -9,14 +9,15 @@ interface Document {
   id:         string
   user_id:    string
   doc_type:   string
-  expires_at: string
+  expires_at: string | null
   file_url:   string
+  absent?:    boolean        // « pas de carte de conducteur » déclaré par le chauffeur (11/12/2026)
   notes?:     string
   user:       { name: string; email: string }
 }
 
-function daysUntilExpiry(expiresAt: string): number {
-  const exp = new Date(expiresAt); const now = new Date()
+function daysUntilExpiry(expiresAt: string | null): number {
+  const exp = new Date(expiresAt || 0); const now = new Date()
   exp.setHours(0,0,0,0); now.setHours(0,0,0,0)
   return Math.ceil((exp.getTime() - now.getTime()) / 86400000)
 }
@@ -54,11 +55,11 @@ export default function AdminDocumentsClient({
     : byDriver
 
   // Stats globales
-  const allDocs  = documents
+  const allDocs  = documents.filter(d => !d.absent && d.expires_at)
   const expired  = allDocs.filter(d => daysUntilExpiry(d.expires_at) < 0).length
   const critical = allDocs.filter(d => { const days = daysUntilExpiry(d.expires_at); return days >= 0 && days <= 30 }).length
   const warning  = allDocs.filter(d => { const days = daysUntilExpiry(d.expires_at); return days > 30 && days <= 90 }).length
-  const missing  = drivers.length * 4 - allDocs.length
+  const missing  = drivers.length * DOC_TYPES.length - documents.length
 
   return (
     <div>
@@ -92,7 +93,7 @@ export default function AdminDocumentsClient({
       {/* Tableau */}
       <div className="bg-surface-2 border border rounded-2xl overflow-hidden">
         {/* Header tableau */}
-        <div className="grid grid-cols-5 gap-4 px-4 py-3 border-b border
+        <div className="grid grid-cols-6 gap-4 px-4 py-3 border-b border
                         text-ink-muted text-xs uppercase tracking-wider">
           <div>Chauffeur</div>
           {DOC_TYPES.map(dt => (
@@ -103,7 +104,7 @@ export default function AdminDocumentsClient({
         {/* Lignes */}
         {filtered.map(({ driver, docMap }) => (
           <div key={driver.id}
-            className="grid grid-cols-5 gap-4 px-4 py-3 border-b border
+            className="grid grid-cols-6 gap-4 px-4 py-3 border-b border
                        hover:bg-surface-hover transition-colors items-center">
             {/* Chauffeur */}
             <div>
@@ -119,6 +120,11 @@ export default function AdminDocumentsClient({
                   <span className="text-ink-faint text-xs">Manquant</span>
                 </div>
               )
+              if (doc.absent) return (
+                <div key={dt.value} className="text-center">
+                  <span className="text-amber-800 dark:text-amber-300 text-xs font-semibold">Pas de carte</span>
+                </div>
+              )
               const days = daysUntilExpiry(doc.expires_at)
               const cfg  = statusConfig(days)
               return (
@@ -129,7 +135,7 @@ export default function AdminDocumentsClient({
                     <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
                     {days < 0
                       ? `Expiré`
-                      : new Date(doc.expires_at).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit' })
+                      : new Date(doc.expires_at!).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit' })
                     }
                   </button>
                 </div>
@@ -141,10 +147,9 @@ export default function AdminDocumentsClient({
 
       {/* Modal vue document */}
       {viewDoc && (
-        <div className="fixed inset-0 bg-ink/80 z-50 flex items-center justify-center p-4"
-          onClick={() => setViewDoc(null)}>
+        <div className="fixed inset-0 bg-ink/80 z-50 flex items-center justify-center p-4">
           <div className="bg-surface-2 rounded-2xl max-w-lg w-full p-5 max-h-[90vh] overflow-y-auto"
-            onClick={e => e.stopPropagation()}>
+            >
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-ink font-bold">
@@ -152,14 +157,14 @@ export default function AdminDocumentsClient({
                 </h2>
                 <p className="text-ink-muted text-sm">{viewDoc.user?.name}</p>
               </div>
-              <button onClick={() => setViewDoc(null)} className="text-ink-muted text-2xl">×</button>
+              <button onClick={() => setViewDoc(null)} aria-label="Fermer" className="w-11 h-11 rounded-full text-ink-muted text-2xl">✕</button>
             </div>
             <img src={viewDoc.file_url} alt="Document"
               className="w-full rounded-xl border border mb-4 object-contain max-h-96 bg-surface" />
             <div className="space-y-2">
               {[
                 ['Chauffeur',   viewDoc.user?.name],
-                ['Expiration',  new Date(viewDoc.expires_at).toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })],
+                ['Expiration',  new Date(viewDoc.expires_at || 0).toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })],
                 ['Notes',       viewDoc.notes],
               ].filter(r => r[1]).map(([label, value]) => (
                 <div key={label} className="flex justify-between py-2 border-b border">

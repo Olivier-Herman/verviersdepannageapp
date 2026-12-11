@@ -154,6 +154,15 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
     defaultEnabled:  true,
   },
   {
+    // Chauffeur sans carte de conducteur (Olivier 11/12/2026) : le bureau fait le nécessaire.
+    key:             'chauffeur_sans_carte_tachygraphe',
+    label:           'Chauffeur sans carte de conducteur',
+    description:     'Un chauffeur a indiqué dans ses documents qu\'il n\'a pas de carte de conducteur (tachygraphe) : au-delà de 100 km du dépôt, il ne peut pas conduire une dépanneuse.',
+    category:        'dispatcher',
+    applicableRoles: ['dispatcher', 'admin', 'superadmin'],
+    defaultEnabled:  true,
+  },
+  {
     // Appel police lancé par le dispatch (Olivier 18/11/2026).
     key:             'appel_police_dispatch',
     label:           'Appel police envoyé par le dispatch',

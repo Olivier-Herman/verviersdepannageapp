@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const lignes = types.map(t => ({
     user_id: userId, doc_type: t, expires_at: dates[t], file_url: recto, file_url_verso: verso,
     numero: numero || null, categories: carte === 'driving_license' && Array.isArray(categories) ? categories : null,
-    lecture: lecture || null, updated_at: maintenant,
+    lecture: lecture || null, updated_at: maintenant, absent: false,
     // Nouvelle date = nouvelles alertes ; même date (simple nouvelle photo) = on ne renvoie pas les alertes déjà parties.
     ...(ancien.get(t) !== dates[t] ? { alert_6m_sent: false, alert_3m_sent: false, alert_1m_sent: false } : {}),
   }))

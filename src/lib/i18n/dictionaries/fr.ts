@@ -2415,6 +2415,10 @@ export const fr = {
     date_driver_card: 'Expire le (ligne 4b)',
     aide_driving_license: 'Au verso, sur la ligne C : la colonne 11 donne la sélection médicale, la colonne 12 « 95(…) » donne le CAP.',
     categories: 'Catégories lues',
+    sans_carte: 'Je n’ai pas de carte de conducteur',
+    sans_carte_texte: 'Sans carte de conducteur, tu ne peux pas conduire une dépanneuse à plus de 100 km du dépôt. Le bureau va être prévenu pour faire le nécessaire avec toi.',
+    sans_carte_confirme: 'Je confirme',
+    sans_carte_etat: 'Pas de carte : le bureau est prévenu',
     valider: 'Valider cette carte',
   },
 }

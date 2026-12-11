@@ -60,6 +60,7 @@ export default function AssistantDocuments({ cartes, onFini, plusTard }: {
   const [etats, setEtats] = useState<Record<string, Etat>>(() => Object.fromEntries(cartes.map(c => [c, { dates: {} }])))
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sansCarte, setSansCarte] = useState(false)   // confirmation « pas de carte de conducteur »
   const carte = cartes[i]
   const e = etats[carte] || { dates: {} }
   const maj = (p: Partial<Etat>) => setEtats(s => ({ ...s, [carte]: { ...s[carte], ...p } }))
@@ -96,8 +97,21 @@ export default function AssistantDocuments({ cartes, onFini, plusTard }: {
         body: JSON.stringify({ carte, recto: e.recto, verso: e.verso, dates: e.dates, categories: e.categories, numero: e.numero, lecture: e.brut }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { setErr(j.error || t('common.error')); return }
-      maj({ fait: true })
-      if (i + 1 < cartes.length) setI(i + 1); else onFini()
+      maj({ fait: true }); suivante()
+    } catch { setErr(t('obligations.erreur_reseau')) }
+    finally { setBusy(false) }
+  }
+
+  const suivante = () => { setSansCarte(false); if (i + 1 < cartes.length) setI(i + 1); else onFini() }
+
+  // Pas de carte de conducteur : déclaré, et le bureau est prévenu (Olivier 11/12/2026).
+  const declarerSansCarte = async () => {
+    setBusy(true); setErr('')
+    try {
+      const r = await fetch('/api/documents/sans-carte', { method: 'POST' })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { setErr(j.error || t('common.error')); return }
+      maj({ fait: true }); suivante()
     } catch { setErr(t('obligations.erreur_reseau')) }
     finally { setBusy(false) }
   }
@@ -163,6 +177,19 @@ export default function AssistantDocuments({ cartes, onFini, plusTard }: {
           className="min-h-[52px] rounded-2xl bg-brand text-white font-bold disabled:opacity-40 inline-flex items-center justify-center gap-2">
           <Check size={18} /> {busy ? t('obligations.enregistrement') : t('obligations.valider')}
         </button>
+        {carte === 'driver_card' && !pretALire && (sansCarte ? (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-3">
+            <p className="text-sm text-amber-900 dark:text-amber-200">{t('obligations.sans_carte_texte')}</p>
+            <div className="flex gap-2 mt-3">
+              <button type="button" onClick={() => setSansCarte(false)} disabled={busy} className="flex-1 min-h-[44px] rounded-xl border border-strong text-ink font-semibold">{t('common.cancel')}</button>
+              <button type="button" onClick={declarerSansCarte} disabled={busy} className="flex-1 min-h-[44px] rounded-xl bg-amber-600 text-white font-bold">{busy ? t('obligations.enregistrement') : t('obligations.sans_carte_confirme')}</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setSansCarte(true)} className="min-h-[44px] rounded-2xl border border-default text-ink font-semibold">
+            {t('obligations.sans_carte')}
+          </button>
+        ))}
         {plusTard && (
           <button type="button" onClick={plusTard.onClick} className="min-h-[44px] rounded-2xl text-ink-secondary font-semibold">
             {t('obligations.plus_tard')} · {t('obligations.docs_jours', { n: plusTard.jours })}

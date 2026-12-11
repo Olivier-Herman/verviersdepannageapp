@@ -2399,6 +2399,10 @@ export const sq: Dictionary = {
     date_driver_card: 'Skadon më (rreshti 4b)',
     aide_driving_license: 'Prapa, në rreshtin C: kolona 11 jep kontrollin mjekësor, kolona 12 « 95(…) » jep CAP-in.',
     categories: 'Kategoritë e lexuara',
+    sans_carte: 'Nuk kam kartë shoferi',
+    sans_carte_texte: 'Pa kartë shoferi nuk mund të ngasësh një kamion rimorkimi më shumë se 100 km larg depos. Zyra do të njoftohet për ta rregulluar me ty.',
+    sans_carte_confirme: 'E konfirmoj',
+    sans_carte_etat: 'Pa kartë: zyra është njoftuar',
     valider: 'Vërteto këtë kartë',
   },
 }

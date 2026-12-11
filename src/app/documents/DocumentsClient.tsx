@@ -202,7 +202,10 @@ export default function DocumentsClient({ user }: { user: any }) {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {DOC_TYPES.map(dt => {
-              const doc    = getDoc(dt.value)
+              const trouve = getDoc(dt.value)
+              // « Pas de carte de conducteur » déclaré (11/12/2026) : pas d'échéance à afficher.
+              const sansCarte = !!(trouve as any)?.absent
+              const doc    = sansCarte ? undefined : trouve
               const days   = doc ? daysUntilExpiry(doc.expires_at) : null
               const status = days !== null ? expiryStatus(days) : null
               const cfg    = status ? STATUS_CONFIG[status] : null
@@ -222,7 +225,9 @@ export default function DocumentsClient({ user }: { user: any }) {
                     )}
                   </div>
 
-                  {doc ? (
+                  {sansCarte ? (
+                    <p className="text-amber-800 dark:text-amber-300 text-xs font-semibold mb-3">Pas de carte : le bureau est prévenu.</p>
+                  ) : doc ? (
                     <>
                       <div className="space-y-1 mb-3">
                         <p className="text-ink-secondary text-xs">
