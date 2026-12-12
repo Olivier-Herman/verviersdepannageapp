@@ -287,7 +287,12 @@ export async function createTowAssignment(cookie: string, input: VabCodeInput, s
   const rz = await ajax(base(), nZip, `1400,1314,${toId(nZip)},0,0,0,0,0,0,`, 'Change')
   const rues: { v: string; nom: string }[] = []
   for (const m of rz.matchAll(/<option value=\\?"([A-Z]\d+)\\?"[^>]*>([^<]+)</g)) {
-    const nom = m[2].replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim()
+    // VAB code les accents (« Avenue de Norv&#232;ge ») : sans décodage, toute rue accentuée était « introuvable »
+    // (2GEZ948, 12/12/2026, une boucle d'essais toute la nuit).
+    const nom = m[2]
+      .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').trim()
     if (!rues.some(r => r.v === m[1])) rues.push({ v: m[1], nom })
   }
   if (!rues.length) { steps.push(`aucune rue renvoyée par VAB pour ${commune.zip} ${commune.ville}`); return false }

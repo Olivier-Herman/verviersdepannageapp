@@ -581,8 +581,11 @@ export async function POST(req: Request) {
     // Destination prevue (avant ecrasement) : explicite du client, sinon celle de la mission
     const plannedDest  = (body.redelivery_address || '').trim() || ((mission as any).destination_address || '').trim()
     const alreadyReliv = ((mission as any).redelivery_address || '').trim()
+    // Jamais un de nos dépôts en adresse de relivraison (UN5122, 12/12/2026 : VAB annonçait « Lefin 18 », pris pour
+    // l'adresse finale car différent de « Rue Lefin 12 » à la lettre → remorquage déclaré chez VAB vers notre dépôt).
     if (!alreadyReliv && plannedDest && (!parcAddress || plannedDest !== parcAddress)) {
-      updatePayload.redelivery_address = plannedDest
+      const { isRealRedelivery } = await import('@/lib/parc/relivraison-zone')
+      if (await isRealRedelivery(supabase as any, plannedDest)) updatePayload.redelivery_address = plannedDest
     }
     if (parcAddress) updatePayload.destination_address = parcAddress
   }

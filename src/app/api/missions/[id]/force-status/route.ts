@@ -328,8 +328,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
     const plannedDest  = ((m as any)?.destination_address || '').trim() || null
     const alreadyReliv = ((m as any)?.redelivery_address  || '').trim() || null
+    // Jamais un de nos dépôts en adresse de relivraison (UN5122, 12/12/2026).
     if (!alreadyReliv && plannedDest && (!parcAddress || plannedDest !== parcAddress)) {
-      update.redelivery_address = plannedDest
+      const { isRealRedelivery } = await import('@/lib/parc/relivraison-zone')
+      if (await isRealRedelivery(sb as any, plannedDest)) update.redelivery_address = plannedDest
     }
     if (parcAddress) update.destination_address = parcAddress
   }

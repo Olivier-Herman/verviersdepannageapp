@@ -582,6 +582,14 @@ export async function runVabTowClose(input: VabTowCloseInput): Promise<void> {
       // illisible » → le chauffeur et le dispatch sont prévenus, le filet réessaie quand elle change). Jamais le dépôt.
       destName = ''
       destAddr = String((f as any)?.redelivery_address || '')
+      // Une « relivraison » qui est en fait notre dépôt (UN5122, 12/12/2026 : « Rue Lefin 18 ») n'est pas l'adresse
+      // finale : on attend la vraie, comme si elle manquait.
+      if (destAddr) {
+        try {
+          const { isOwnDepotAddress } = await import('@/lib/parc/relivraison-zone')
+          if (await isOwnDepotAddress(sb, destAddr)) destAddr = ''
+        } catch { /* doute : on garde l'adresse */ }
+      }
     }
 
     // ── LE MOTIF DE LA FICHE DEVIENT LE CODE PANNE DE VAB ────────────────────
